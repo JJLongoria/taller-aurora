@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { answerNextFolderDialog, createSandbox, goTo, launchApp, LEGACY_FIXTURES, readList, readPreviousVersionFile, removeSandbox, rowAction, Sandbox, seedData, seedLegacyData } from './app';
+import { answerNextFolderDialog, createSandbox, goTo, launchApp, LEGACY_FIXTURES, readList, readPreviousVersionFile, removeSandbox, rowAction, Sandbox, seedData, seedLegacyData, expectNoAppErrors, seedDemoData, allowAppErrors, clickNew, numberInput } from './app';
+import { DEMO } from '../fixtures/demo-data';
 
 const MATERIALS = [
   { id: 'm1', code: 'R1', name: 'Resina epoxi', description: '', lowPrice: 0.02, highPrice: 0.025, priceCalculation: 'g', categoryIds: [], quantity: 1500, obsolete: false },
@@ -16,6 +17,7 @@ test.beforeEach(() => {
 
 test.afterEach(() => {
   removeSandbox(sandbox);
+  expectNoAppErrors();
 });
 
 test('trae los datos de la versión anterior a la carpeta nueva, sin borrar los antiguos, y hace una copia', async () => {
@@ -100,13 +102,14 @@ test('si un fichero de la versión anterior está dañado, avisa, no deja guarda
   const corrupted = '[{"id": "m1", "name": "Resina epo';
   seedData(sandbox, { 'materials.json': corrupted });
   const { app, page } = await launchApp(sandbox);
+  allowAppErrors(/DataReadError/); // la lista dañada no se puede leer: es lo que se prueba
   try {
     await expect(page.getByText('No he podido leer tus materiales')).toBeVisible();
 
     await goTo(page, 'Materiales');
-    await page.locator('app-button a', { hasText: 'Nuevo' }).click();
+    await clickNew(page);
     await page.locator('app-text-input[label="Nombre"] input').fill('Pigmento azul');
-    await page.locator('app-number-input', { hasText: 'Cantidad' }).locator('input').fill('10');
+    await numberInput(page, 'Cantidad que tienes').fill('10');
     await page.getByRole('button', { name: 'Guardar', exact: true }).click();
 
     await expect(page.getByText('No se ha guardado ningún cambio en materiales')).toBeVisible();
@@ -197,18 +200,12 @@ test('la ventana cabe en un portátil de 1366×768', async () => {
   }
 });
 
-test('todas las pantallas cargan sus estilos y no piden nada fuera de la app (ventana aislada)', async () => {
-  seedLegacyData(sandbox);
+test('todas las pantallas y fichas se abren enteras, con sus estilos y sin pedir nada fuera de la app (ventana aislada)', async () => {
+  seedDemoData(sandbox);
   const { app, page } = await launchApp(sandbox);
   const problems: string[] = [];
-  page.on('console', (message) => {
-    if (message.type() === 'error' && /Content Security Policy|Refused to|Not allowed to load/i.test(message.text())) {
-      problems.push(message.text());
-    }
-  });
   page.on('requestfailed', (request) => problems.push(`${request.url()}: ${request.failure()?.errorText}`));
   try {
-    await page.getByRole('button', { name: 'Entendido' }).click();
     const menu = page.locator('app-header a.nav-link');
     const count = await menu.count();
     expect(count).toBeGreaterThan(8);
@@ -216,6 +213,32 @@ test('todas las pantallas cargan sus estilos y no piden nada fuera de la app (ve
       await menu.nth(i).click();
       await page.locator('app-page, app-home-page').first().waitFor();
     }
+    // Cada ficha, en modo consulta y en modo edición, y cada formulario nuevo. Los errores de consola
+    // (por ejemplo, de la CSP) se comprueban al terminar, en expectNoAppErrors.
+    const fichas = [
+      `material/view/${DEMO.material.resina}`, `material/edit/${DEMO.material.ganchos}`, 'material/new',
+      `tool/view/${DEMO.tool.pistola}`, 'tool/new',
+      'purchase/view/demo-com-2', 'purchase/new',
+      `product/view/${DEMO.product.pendientes}`, 'product/new',
+      `client/view/${DEMO.client.lucia}`, 'client/new',
+      'order/view/demo-enc-1', 'order/edit/demo-enc-4', 'order/new',
+      'sale/view/demo-ven-1', 'sale/new',
+    ];
+    for (const ficha of fichas) {
+      await page.evaluate((hash) => { location.hash = hash; }, `#/${ficha}`);
+      await page.locator('app-page').first().waitFor();
+      await page.waitForTimeout(150);
+    }
+    // El formulario de un encargo se rellena entero (antes, un error lo dejaba sin cliente ni piezas).
+    await page.evaluate(() => { location.hash = '#/order/view/demo-enc-4'; });
+    await expect(page.locator('app-search-input[label="Cliente"] input').first()).toHaveValue('Carmen López');
+    // Una ventana de consulta se cierra con la × sin dejar errores (antes quedaba una promesa rechazada).
+    await page.evaluate(() => { location.hash = '#/purchase/view/demo-com-2'; });
+    await page.locator('app-purchase-material-selector app-search-input app-button button').first().click();
+    const viewer = page.locator('.modal-dialog');
+    await expect(viewer).toBeVisible();
+    await viewer.locator('.modal-header .btn-close').click();
+    await expect(viewer).toHaveCount(0);
     // La hoja de estilos de la app está aplicada (si la CSP la bloquea, la app sale sin estilos y casi todo sigue «funcionando»).
     const applied = await page.evaluate(() => [...document.styleSheets].some((sheet) =>
       !!sheet.href && /styles\.[^/]*\.css$/.test(sheet.href) && sheet.media.mediaText !== 'print' && sheet.cssRules.length > 100));

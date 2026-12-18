@@ -33,3 +33,27 @@ export function daysBetween(from: DateLike, to: DateLike | null | undefined): nu
   }
   return end - start;
 }
+
+/** Las dos fechas caen en el mismo mes (del mismo año), como días del calendario. */
+export function sameMonth(a: DateLike | null | undefined, b: DateLike | null | undefined): boolean {
+  const first = toDateInputValue(a);
+  return first !== '' && first.slice(0, 7) === toDateInputValue(b).slice(0, 7);
+}
+
+/** Día de una fecha como lo usan los campos de fecha («2026-12-18»). Vacío si no hay fecha. */
+export function toDateInputValue(value: DateLike | null | undefined): string {
+  const day = calendarDay(value);
+  return day === undefined ? '' : new Date(day * MS_PER_DAY).toISOString().slice(0, 10);
+}
+
+/** Fecha elegida en un campo de fecha, guardada a medianoche UTC (así se lee siempre como ese día). */
+export function fromDateInputValue(value: DateLike | null | undefined): Date | undefined {
+  const text = toDateInputValue(value);
+  return text ? new Date(`${text}T00:00:00.000Z`) : undefined;
+}
+
+/** «18/12/2026»: el día de una fecha (como `calendarDay`). Vacío si no hay fecha. */
+export function formatDay(value: DateLike | null | undefined, options: Intl.DateTimeFormatOptions = {}): string {
+  const day = calendarDay(value);
+  return day === undefined ? '' : new Date(day * MS_PER_DAY).toLocaleDateString('es-ES', { ...options, timeZone: 'UTC' });
+}

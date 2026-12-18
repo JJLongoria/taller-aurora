@@ -1,17 +1,14 @@
-import { Component, Input, OnInit } from '@angular/core';
+import { Component, Input } from '@angular/core';
 
 @Component({
   selector: 'app-page',
   templateUrl: './page.component.html',
   styleUrls: ['./page.component.css']
 })
-export class PageComponent implements OnInit {
+export class PageComponent {
 
   @Input() title?: string;
-
-  constructor() { }
-
-  ngOnInit(): void {
-  }
+  /** Tema de la ayuda que explica esta pantalla («materials» → «/help/materials»). */
+  @Input() help?: string;
 
 }

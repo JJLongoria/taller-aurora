@@ -1,13 +1,60 @@
-<h2>Encargos</h2>
-<p>Un <strong>encargo</strong> es un pedido que te hace una clienta para entregárselo más adelante: qué productos quiere, cuántos y para cuándo.</p>
+<article class="help-topic">
+    <h2>Encargos</h2>
+    <p class="lead">
+        Un encargo es algo que alguien te ha pedido para un día: «Seis posavasos dorados para la tienda»,
+        «Unos pendientes azules para el cumpleaños de su hija»... La app te recuerda los que tienes pendientes
+        y, cuando lo entregas, apunta lo que te pagaron.
+    </p>
 
-<h3>Crear un encargo</h3>
-<ol>
-    <li>Elige la clienta (si no está, créala antes en Clientes).</li>
-    <li>Añade los productos y la cantidad de cada uno. La app calcula el coste y un precio de venta sugerido.</li>
-    <li>Pon la <strong>fecha de entrega prevista</strong>. En la pantalla de inicio verás los encargos que vencen en los próximos 7 días y los que ya van con retraso.</li>
-</ol>
+    <h3>Apuntar un encargo</h3>
+    <p>Pulsa <strong>Nuevo encargo</strong> y rellena:</p>
+    <dl>
+        <dt>Cliente</dt>
+        <dd>Para quién es. Tiene que estar apuntada antes en <a routerLink="/clients">Clientes</a>.</dd>
+        <dt>Para cuándo</dt>
+        <dd>El día que quedasteis. Saldrá en el inicio cuando se acerque.</dd>
+        <dt>Qué te ha pedido</dt>
+        <dd>Con tus palabras, para acordarte bien.</dd>
+        <dt>Piezas</dt>
+        <dd>Qué producto, qué variante y cuántas. Con <strong>Añadir una pieza</strong> pones más.</dd>
+        <dt>Precio acordado</dt>
+        <dd>
+            Lo que habéis quedado que te pagará. Debajo ves lo que te cuesta hacerlo y el PVP sugerido;
+            con <strong>Usar este precio</strong> lo copias y luego lo cambias si quieres.
+            Al lado verás lo que ganarás, más o menos.
+        </dd>
+    </dl>
+    <figure>
+        <img src="./assets/img/help/encargo.png"
+             alt="La ficha de un encargo con sus piezas y su precio">
+    </figure>
 
-<h3>Entregar un encargo</h3>
-<p>Cuando lo entregues, abre el encargo y pulsa <strong>Encargo entregado</strong>. Indica cuánto te ha pagado y la fecha de entrega: el encargo queda como pagado, cuenta en tus ingresos y sus piezas cuentan como vendidas.</p>
-<p>En ese mismo paso, la casilla <strong>«Descontar del almacén los materiales de estas piezas»</strong> resta del stock lo que llevan, igual que «Añadir producción». Desmárcala si ya las habías registrado con «Añadir producción» o si las tenías hechas de antes, para no descontarlas dos veces.</p>
+    <h3>La lista</h3>
+    <figure>
+        <img src="./assets/img/help/encargos.png"
+             alt="La lista de encargos pendientes">
+        <figcaption>
+            Al abrirla ves los <strong>Pendientes</strong>, con su estado: «Retrasado», «Para hoy», «Mañana»...
+            En <strong>Mostrar</strong> puedes ver también los entregados.
+        </figcaption>
+    </figure>
+
+    <h3>Cuando lo entregas</h3>
+    <p>Abre el encargo y pulsa <strong>Encargo entregado</strong>. Se abre una ventana donde pones:</p>
+    <ul>
+        <li><strong>Lo que te han pagado</strong> (sale ya el precio acordado) y <strong>cuándo lo entregaste</strong>.</li>
+        <li>
+            <strong>Restar de lo que tienes los materiales de estas piezas</strong>: déjalo marcado para que se resten
+            los materiales, como al apuntar <a routerLink="/help/production">piezas hechas</a>.
+            Desmárcalo si ya las apuntaste como piezas hechas o si las tenías hechas de antes.
+        </li>
+    </ul>
+    <figure>
+        <img src="./assets/img/help/encargo-entregado.png"
+             alt="La ventana para marcar un encargo como entregado">
+    </figure>
+    <p>
+        Al guardar, el encargo pasa a entregado, sus piezas cuentan como vendidas y lo cobrado se suma
+        a «Encargos cobrados» en el inicio. Si te equivocaste con lo cobrado, pulsa <strong>Cambiar lo cobrado</strong>.
+    </p>
+</article>

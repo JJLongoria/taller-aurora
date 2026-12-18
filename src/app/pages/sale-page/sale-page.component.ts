@@ -1,62 +1,57 @@
-import { formatDate } from '@angular/common';
 import { Component, OnInit } from '@angular/core';
 import { FormArray, FormControl, FormGroup, Validators } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
+import { DetailPage } from 'src/app/base/detail-page/detail-page';
 import { OperationsService } from 'src/app/services/operations.service';
 import { SaleService } from 'src/app/services/sale.service';
+import { firstValue, formatMoney, fromDateInputValue, toDateInputValue } from 'src/libs/domain';
+import { saleTotals } from 'src/libs/domain/sales';
 import { IProductSale, ISale, ISaleInput } from 'src/libs/types/sale.interface';
 import { CoreUtils } from 'src/libs/utils/core.utils';
-import { saleTotals } from 'src/libs/domain/sales';
+
+/** Una línea de la venta: producto, variante, cuántas piezas y lo que te pagaron por ellas. */
+function saleLine() {
+  return new FormGroup({
+    product: new FormControl<string | string[] | null>(null, [Validators.required]),
+    productVariant: new FormControl<string | string[] | null>(null, [Validators.required]),
+    units: new FormControl<number | null>(null, [Validators.required, Validators.min(1)]),
+    price: new FormControl<number | null>(null, [Validators.required, Validators.min(0)]),
+    unitPrice: new FormControl<number | null>(null),
+    profit: new FormControl<number | null>(null),
+  });
+}
 
 @Component({
   selector: 'app-sale-page',
   templateUrl: './sale-page.component.html',
   styleUrls: ['./sale-page.component.css']
 })
-export class SalePageComponent implements OnInit {
+export class SalePageComponent extends DetailPage implements OnInit {
 
-  action: string = 'new';
   sale: ISaleInput = {} as ISaleInput;
   oldSale: ISaleInput = {} as ISaleInput;
   form = new FormGroup({
     id: new FormControl<string | null>(null),
     name: new FormControl<string | null>(null),
-    products: new FormArray([
-      new FormGroup({
-        product: new FormControl<string | string[] | null>(null, [Validators.required]),
-        productVariant: new FormControl<string | string[] | null>(null, [Validators.required]),
-        units: new FormControl<number | null>(null, [Validators.required, Validators.min(1)]),
-        price: new FormControl<number | null>(null, [Validators.required, Validators.min(0)]),
-        unitPrice: new FormControl<number | null>(null),
-        profit: new FormControl<number | null>(null),
-      }),
-    ]),
+    products: new FormArray([saleLine()]),
     units: new FormControl<number | null>(null),
     price: new FormControl<number | null>(null),
     profit: new FormControl<number | null>(null),
     salesDate: new FormControl<string | null>(null, [Validators.required]),
   });
 
+  readonly money = (value: number | null | undefined) => formatMoney(value ?? 0);
+
   get title(): string {
     if (this.action === 'new') {
-      return 'Nueva Venta';
+      return 'Nueva venta';
     }
-    if (this.action === 'edit') {
-      return 'Editar Venta: ' + this.sale.name;
-    }
-    return 'Detalles de la Venta: ' + this.sale.name;
+    return this.action === 'edit' ? 'Editar la venta ' + this.sale.name : 'Venta ' + this.sale.name;
   }
 
-  get isViewAction() {
-    return this.action === 'view';
-  }
-
-  get isEditAction() {
-    return this.action === 'edit';
-  }
-
-  get isNewAction() {
-    return this.action === 'new';
+  get piecesText(): string {
+    const units = this.form.controls.units.value || 0;
+    return units === 1 ? '1 pieza' : `${units} piezas`;
   }
 
   constructor(
@@ -64,7 +59,7 @@ export class SalePageComponent implements OnInit {
     private readonly operationsService: OperationsService,
     private readonly activatedRoute: ActivatedRoute
   ) {
-
+    super();
   }
 
   ngOnInit(): void {
@@ -76,39 +71,54 @@ export class SalePageComponent implements OnInit {
       setTimeout(() => {
         this.mapSaleToForm();
       }, 20);
+      return;
     }
+    this.startNewSale();
+    // Desde la ficha de un producto («Apuntar venta»): la variante ya elegida.
+    const query = this.activatedRoute.snapshot.queryParamMap;
+    const product = query.get('product');
+    const variant = query.get('variant');
+    if (product && variant) {
+      // Como al abrir una venta: los buscadores tienen que estar ya listos.
+      setTimeout(() => {
+        const line = this.form.controls.products.at(0);
+        line.controls.product.setValue(product);
+        line.controls.productVariant.setValue(variant);
+      }, 20);
+    }
+  }
+
+  /** Una venta nueva es casi siempre de hoy. */
+  private startNewSale() {
+    this.form.controls.salesDate.setValue(toDateInputValue(new Date()));
   }
 
   
 
   async save(createNew: boolean) {
+    if (!this.formIsReady()) {
+      return;
+    }
     this.mapFormToSale();
+    const sale = this.sale as ISale;
     // Las unidades vendidas de cada variante se recalculan con todas las ventas (L3, L4).
-    if (!await this.operationsService.saveSale(this.sale as ISale, this.isNewAction)) {
+    if (!await this.operationsService.saveSale(sale, this.isNewAction)) {
       return; // no se ha guardado: ya se ha avisado y el formulario sigue como estaba
     }
     if (createNew) {
       this.sale = {} as ISaleInput;
       this.oldSale = {} as ISaleInput;
-      this.action = 'new';
       this.form.reset();
-    } else {
-      window.history.back();
+      this.form.controls.products.clear();
+      this.form.controls.products.push(saleLine());
+      this.startNewSale();
     }
+    this.afterSave('Venta guardada', `La venta ${sale.name} está guardada.`, createNew);
   }
 
   private mapSaleToForm() {
     this.form.controls.products.clear();
-    this.sale.products?.forEach((product) => {
-      this.form.controls.products.push(new FormGroup({
-        product: new FormControl<string | string[] | null>(null, [Validators.required]),
-        productVariant: new FormControl<string | string[] | null>(null, [Validators.required]),
-        units: new FormControl<number | null>(null, [Validators.required, Validators.min(1)]),
-        price: new FormControl<number | null>(null, [Validators.required, Validators.min(0)]),
-        unitPrice: new FormControl<number | null>(null),
-        profit: new FormControl<number | null>(null),
-      }));
-    });
+    this.sale.products?.forEach(() => this.form.controls.products.push(saleLine()));
     this.oldSale = CoreUtils.clone(this.sale);
     this.form.patchValue({
       id: this.sale.id,
@@ -116,7 +126,7 @@ export class SalePageComponent implements OnInit {
       units: this.sale.units,
       price: this.sale.price,
       profit: this.sale.profit,
-      salesDate: this.sale.salesDate ? formatDate(this.sale.salesDate, 'yyyy-MM-dd', 'en') : null,
+      salesDate: toDateInputValue(this.sale.salesDate) || null,
       products: this.sale.products?.map((product: IProductSale) => {
         return {
           product: product.product,
@@ -137,8 +147,8 @@ export class SalePageComponent implements OnInit {
       number: this.sale.number,
       products: this.form.controls.products.controls?.map((control: any) => {
         return {
-          product: Array.isArray(control.controls.product.value) ? control.controls.product.value[0] : control.controls.product.value,
-          productVariant: Array.isArray(control.controls.productVariant.value) ? control.controls.productVariant.value[0] : control.controls.productVariant.value,
+          product: firstValue(control.controls.product.value) || '',
+          productVariant: firstValue(control.controls.productVariant.value) || '',
           units: control.controls.units.value || 0,
           price: control.controls.price.value || 0,
           unitPrice: control.controls.unitPrice.value || 0,
@@ -148,13 +158,8 @@ export class SalePageComponent implements OnInit {
       units: this.form.controls.units.value || 0,
       price: this.form.controls.price.value || 0,
       profit: this.form.controls.profit.value || 0,
-      salesDate: this.form.controls.salesDate.value ? new Date(this.form.controls.salesDate.value) : new Date(),
+      salesDate: fromDateInputValue(this.form.controls.salesDate.value) ?? fromDateInputValue(new Date())!,
     };
-  }
-
-  cancel() {
-    this.form.reset();
-    window.history.back();
   }
 
   edit() {
@@ -165,20 +170,12 @@ export class SalePageComponent implements OnInit {
   }
 
   addProduct() {
-    this.form.controls.products.push(
-      new FormGroup({
-        product: new FormControl<string | string[] | null>(null, [Validators.required]),
-        productVariant: new FormControl<string | string[] | null>(null, [Validators.required]),
-        units: new FormControl<number | null>(null, [Validators.required, Validators.min(1)]),
-        price: new FormControl<number | null>(null, [Validators.required, Validators.min(0)]),
-        unitPrice: new FormControl<number | null>(null),
-        profit: new FormControl<number | null>(null),
-      }),
-    );
+    this.form.controls.products.push(saleLine());
   }
 
   removeProduct(index: number) {
     this.form.controls.products.removeAt(index);
+    this.form.markAsDirty();
     this.updatePrices();
   }
 

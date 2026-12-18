@@ -24,6 +24,7 @@ node node_modules/electron/install.js
 | `npm test` | Tests unitarios (Vitest), en `tests/unit/`. Tardan unos segundos. |
 | `npm run test:watch` | Los mismos tests, repitiéndose al guardar. |
 | `npm run test:e2e` | Compila y ejecuta las pruebas de extremo a extremo (Playwright + Electron real), en `tests/e2e/`. |
+| `npm run capturas-ayuda` | Rehace las capturas de la ayuda (`src/assets/img/help/`) con los datos de demostración y vuelve a compilar. Ejecútalo cuando cambie una pantalla que sale en la ayuda. |
 | `npm run package` | Compila y genera la app para Windows en `release/`. |
 
 ## Dónde se guardan los datos
@@ -55,10 +56,15 @@ Para tener datos de prueba en desarrollo, copia `tests/fixtures/legacy-data/` co
 
 - **Unitarios** (`tests/unit/`): el núcleo de negocio (`tests/unit/domain/`, con fábricas de datos en `factories.ts`), las utilidades, los servicios y el proceso principal sin Electron: `electron/database.js` (la base de datos), `electron/store.js` (arranque, migración, copias) y `electron/storage.js` (ficheros). Importan el código con rutas `src/...`, igual que la app.
   - Los tests de servicios construyen los servicios de verdad con un IPC falso en memoria (`tests/unit/services/fake-ipc.ts`), que guarda cada conjunto de cambios y puede simular fallos al guardar o listas que no se pudieron leer.
-- **Extremo a extremo** (`tests/e2e/`): `datos.spec.ts` (migración, copias, ficheros dañados) y `recorridos.spec.ts` (compras, producción, ventas, encargos, ajustes). `tests/e2e/app.ts` tiene utilidades para crear una carpeta temporal, poner datos, arrancar la app, navegar por el menú, usar las acciones de las tablas, elegir en los buscadores (`pickFromSearch`) y encontrar campos numéricos por su etiqueta (`numberInput`).
+- **Extremo a extremo** (`tests/e2e/`): `datos.spec.ts` (migración, copias, ficheros dañados), `recorridos.spec.ts` (compras, producción, ventas, encargos, ajustes) y `fichas.spec.ts` (cómo se comportan las fichas, las ventanas, el inicio y la ayuda). `tests/e2e/app.ts` tiene utilidades para crear una carpeta temporal, poner datos (`seedDemoData` pone los de demostración), arrancar la app, navegar por el menú, pulsar «Nuevo...» (`clickNew`), usar las acciones de las tablas, elegir en los buscadores (`pickFromSearch`) y encontrar campos numéricos por su etiqueta (`numberInput`).
+  - Ninguna pantalla debe dejar errores en la consola: cada fichero llama a `expectNoAppErrors()` al acabar cada prueba, y la que provoca uno a propósito lo permite con `allowAppErrors(/patrón/)`.
   - Para comprobar lo guardado, `readList(sandbox, 'materials')` y `readStockMovements(sandbox, id)` leen `taller.db` en modo solo lectura. `seedData` pone ficheros JSON como los de la versión anterior, que la app pasa a la base de datos al arrancar.
 
-Las etiquetas de los formularios no están enlazadas a sus campos, así que en los tests se localizan por componente: `app-text-input[label="Nombre"] input`.
+Las etiquetas de los formularios no están enlazadas a sus campos (salvo las casillas), así que en los tests se localizan por componente: `app-text-input[label="Nombre"] input`.
+
+- **Capturas** (`tests/capturas/`, con su propia configuración de Playwright; `npm run test:e2e` no las ejecuta):
+  - `ayuda.spec.ts` hace las capturas de la ayuda (`npm run capturas-ayuda`). Un test unitario (`tests/unit/help/`) comprueba que cada captura que usa la ayuda existe y la hace este generador.
+  - `recorrido.spec.ts` hace una captura de cada pantalla, también de cada tema de la ayuda, para revisar la interfaz: `TALLER_CAPTURAS=<carpeta> npx playwright test --config tests/capturas/playwright.config.ts recorrido` (compila antes).
 
 ## Empaquetar e instalar en el ordenador de tu madre
 

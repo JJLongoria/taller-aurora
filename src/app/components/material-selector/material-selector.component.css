@@ -1,0 +1,6 @@
+.material-line-cost {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    padding-bottom: 14px !important;
+}

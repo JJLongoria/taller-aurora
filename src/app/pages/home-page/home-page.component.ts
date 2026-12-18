@@ -11,6 +11,14 @@ import { SaleService } from 'src/app/services/sale.service';
 import { SettingsService } from 'src/app/services/settings.service';
 import { ToolService } from 'src/app/services/tool.service';
 
+function greetingFor(now: Date): string {
+  const hour = now.getHours();
+  if (hour >= 6 && hour < 14) {
+    return '¡Buenos días!';
+  }
+  return hour >= 14 && hour < 21 ? '¡Buenas tardes!' : '¡Buenas noches!';
+}
+
 @Component({
   selector: 'app-home-page',
   templateUrl: './home-page.component.html',
@@ -19,6 +27,10 @@ import { ToolService } from 'src/app/services/tool.service';
 export class HomePageComponent implements OnInit, OnDestroy {
 
   loading = true;
+  /** «¡Buenos días!», «¡Buenas tardes!» o «¡Buenas noches!», según la hora. */
+  readonly greeting = greetingFor(new Date());
+  /** «viernes, 18 de diciembre de 2026». */
+  readonly today = new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
   private readonly services: BaseDataService<any>[];
   private readonly subscriptions: Subscription[] = [];

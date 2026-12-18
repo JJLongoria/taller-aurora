@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  DEFAULT_PRICING, estimatedCostOf, normalizePricing, orderPricing, suggestedPriceOf, toolUseCost, variantCost,
+  DEFAULT_PRICING, estimatedCostOf, normalizePricing, orderPricing, pricingHelp, suggestedPriceOf, toolUseCost, variantCost,
   variantPricing,
 } from 'src/libs/domain';
 import { material, tool, variant } from './factories';
@@ -82,5 +82,34 @@ describe('uso de una herramienta', () => {
   it('si no lo tiene, reparte el precio entre los usos para amortizarla', () => {
     expect(toolUseCost(tool({ id: 't', price: 30, amortizationUses: 60 }))).toBe(0.5);
     expect(toolUseCost(tool({ id: 't', price: 30 }))).toBe(0);
+  });
+});
+
+describe('lo que cuenta la ayuda del precio', () => {
+  it('el ejemplo de «Cómo se calcula el precio» da lo que dice (0,89 €, 0,98 € y 2,94 €)', () => {
+    const pieceMaterials = [
+      material({ id: 'resina', highPrice: 29.9 / 1000 }),
+      material({ id: 'ganchos', priceCalculation: 'u', highPrice: 12 / 50 }),
+      material({ id: 'bolsitas', priceCalculation: 'u', highPrice: 7 / 100 }),
+    ];
+    const pieceTools = [tool({ id: 'molde', price: 12, amortizationUses: 100 }), tool({ id: 'pistola', price: 25, amortizationUses: 250 })];
+    const earrings = variant({
+      id: 'pendientes',
+      materials: [
+        { materialId: 'resina', scale: 'g', quantity: 4, normalizedQuantity: 4 },
+        { materialId: 'ganchos', scale: 'u', quantity: 2, normalizedQuantity: 2 },
+        { materialId: 'bolsitas', scale: 'u', quantity: 1, normalizedQuantity: 1 },
+      ],
+      tools: ['molde', 'pistola'],
+    });
+    expect(variantPricing(earrings, pieceMaterials, pieceTools)).toMatchObject({ cost: 0.89, estimatedCost: 0.98, suggestedPrice: 2.94 });
+  });
+
+  it('los «?» dicen los números de los ajustes', () => {
+    expect(pricingHelp().estimatedCost).toContain('un 10 %');
+    expect(pricingHelp().suggestedPrice).toContain('por 3.');
+    const custom = pricingHelp({ contingencyPercent: 12.5, markup: 2.5 });
+    expect(custom.estimatedCost).toContain('un 12,5 %');
+    expect(custom.suggestedPrice).toContain('por 2,5.');
   });
 });

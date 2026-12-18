@@ -2,12 +2,7 @@
            [title]="title">
     <form [formGroup]="form">
         <div class="row">
-            <div class="col-6">
-                <app-text-input label="Id"
-                                [control]="form.controls.id"
-                                [disabled]="true"></app-text-input>
-            </div>
-            <div class="col-6">
+            <div class="col-12">
                 <app-text-input label="Nombre"
                                 [control]="form.controls.name"
                                 messageWhenValueIsMissing="El nombre es obligatorio"

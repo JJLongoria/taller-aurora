@@ -1,36 +1,29 @@
 <app-page title="Ayuda">
     <div class="row">
-        <div class="col-2">
-            <h2>Menu</h2>
-            <ul class="list-group">
-                <li class="list-group-item list-group-item-action list-group-item-dark"><a class="link-light link-offset-2 link-underline-opacity-25 link-underline-opacity-100-hover"
-                       routerLink="introduction"
-                       routerLinkActive="active">Introducción</a></li>
-                <li class="list-group-item list-group-item-action list-group-item-dark"><a class="link-light link-offset-2 link-underline-opacity-25 link-underline-opacity-100-hover"
-                       routerLink="materials"
-                       routerLinkActive="active">Materiales</a></li>
-                <li class="list-group-item list-group-item-action list-group-item-dark"><a class="link-light link-offset-2 link-underline-opacity-25 link-underline-opacity-100-hover"
-                       routerLink="tools"
-                       routerLinkActive="active">Herramientas</a></li>
-                <li class="list-group-item list-group-item-action list-group-item-dark"><a class="link-light link-offset-2 link-underline-opacity-25 link-underline-opacity-100-hover"
-                       routerLink="purchases"
-                       routerLinkActive="active">Compras</a></li>
-                <li class="list-group-item list-group-item-action list-group-item-dark"><a class="link-light link-offset-2 link-underline-opacity-25 link-underline-opacity-100-hover"
-                       routerLink="products"
-                       routerLinkActive="active">Productos</a></li>
-                <li class="list-group-item list-group-item-action list-group-item-dark"><a class="link-light link-offset-2 link-underline-opacity-25 link-underline-opacity-100-hover"
-                       routerLink="clients"
-                       routerLinkActive="active">Clientes</a></li>
-                <li class="list-group-item list-group-item-action list-group-item-dark"><a class="link-light link-offset-2 link-underline-opacity-25 link-underline-opacity-100-hover"
-                       routerLink="orders"
-                       routerLinkActive="active">Encargos</a></li>
-                <li class="list-group-item list-group-item-action list-group-item-dark"><a class="link-light link-offset-2 link-underline-opacity-25 link-underline-opacity-100-hover"
-                       routerLink="sales"
-                       routerLinkActive="active">Ventas</a></li>
-            </ul>
-        </div>
-        <div class="col-10">
+        <nav class="col-3 help-menu"
+             aria-label="Temas de la ayuda">
+            <ng-container *ngFor="let group of groups">
+                <h2>{{group.name}}</h2>
+                <ul>
+                    <li *ngFor="let topic of group.topics">
+                        <a [routerLink]="['/help', topic.route]"
+                           routerLinkActive="active"
+                           ariaCurrentWhenActive="page">{{topic.label}}</a>
+                    </li>
+                </ul>
+            </ng-container>
+        </nav>
+        <div class="col-9">
             <router-outlet></router-outlet>
+            <nav class="help-pager"
+                 aria-label="Tema anterior y siguiente">
+                <a *ngIf="previous"
+                   class="btn btn-outline-light"
+                   [routerLink]="['/help', previous.route]">← {{previous.label}}</a>
+                <a *ngIf="next"
+                   class="btn btn-primary ms-auto"
+                   [routerLink]="['/help', next.route]">Siguiente: {{next.label}} →</a>
+            </nav>
         </div>
     </div>
 </app-page>

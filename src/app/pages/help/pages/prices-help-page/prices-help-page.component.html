@@ -1,0 +1,96 @@
+<article class="help-topic">
+    <h2>Cómo se calcula el precio</h2>
+    <p class="lead">
+        Para cada variante, la app calcula lo que te cuesta hacer una pieza y, a partir de ahí,
+        te sugiere un precio de venta. Es solo una ayuda: el precio final siempre lo decides tú.
+    </p>
+
+    <h3>1. Lo que te cuesta hacerla</h3>
+    <p>Se suman dos cosas:</p>
+    <ul>
+        <li>
+            <strong>Los materiales</strong>: lo que lleva la pieza de cada material, al precio que te ha costado.
+            Si lo has comprado a precios distintos, se usa <strong>el más caro</strong>, para que no te quedes corta si sube.
+        </li>
+        <li>
+            <strong>Las herramientas</strong>: el coste por uso de cada una (lo que te costó entre los usos para amortizarla).
+        </li>
+    </ul>
+
+    <h3>2. Con imprevistos</h3>
+    <p>
+        Al coste se le suma un tanto por ciento para lo que no se ve: la resina que se queda en el vaso,
+        una pieza que sale con burbujas, el papel de lija, la luz... Por defecto es un <strong>10 %</strong>.
+    </p>
+
+    <h3>3. El PVP sugerido</h3>
+    <p>
+        El coste con imprevistos se multiplica por un número para cubrir tu tiempo y tu ganancia.
+        Por defecto es <strong>×3</strong>. PVP quiere decir «precio de venta al público».
+    </p>
+
+    <h3>Un ejemplo</h3>
+    <p>Unos pendientes que llevan:</p>
+    <table class="table table-dark table-sm example-table">
+        <tbody>
+            <tr>
+                <td>4 g de resina (kit de 1 kg por 29,90 €: 0,03 € el gramo)</td>
+                <td>0,12 €</td>
+            </tr>
+            <tr>
+                <td>2 ganchos (bolsa de 50 por 12 €: 0,24 € cada uno)</td>
+                <td>0,48 €</td>
+            </tr>
+            <tr>
+                <td>1 bolsita de organza (100 por 7 €)</td>
+                <td>0,07 €</td>
+            </tr>
+            <tr>
+                <td>El molde de gotas (12 € entre 100 usos)</td>
+                <td>0,12 €</td>
+            </tr>
+            <tr>
+                <td>La pistola de calor (25 € entre 250 usos)</td>
+                <td>0,10 €</td>
+            </tr>
+            <tr>
+                <th scope="row">Te cuesta hacerla</th>
+                <th>0,89 €</th>
+            </tr>
+            <tr>
+                <td>Con imprevistos (+10 %)</td>
+                <td>0,98 €</td>
+            </tr>
+            <tr>
+                <th scope="row">PVP sugerido (×3)</th>
+                <th>2,94 €</th>
+            </tr>
+        </tbody>
+    </table>
+
+    <h3>Cambiar los números</h3>
+    <p>
+        El tanto por ciento de imprevistos y el multiplicador se cambian en <a routerLink="/settings">Ajustes</a>.
+        Allí mismo ves un ejemplo con los números nuevos antes de guardarlos. Al guardarlos, los precios sugeridos de todas tus variantes se recalculan.
+    </p>
+    <figure>
+        <img src="./assets/img/help/ajustes.png"
+             alt="Los ajustes del precio sugerido">
+    </figure>
+
+    <h3>Dónde se usan</h3>
+    <ul>
+        <li>En cada variante y en la lista de variantes de cada producto.</li>
+        <li>
+            En los encargos, como punto de partida para el <strong>precio acordado</strong>
+            (con «Usar este precio» lo copias, y luego lo cambias si quieres).
+        </li>
+        <li>
+            Lo que <strong>ganas</strong> en una venta o en un encargo es lo que te pagaron menos el coste con imprevistos de las piezas.
+        </li>
+    </ul>
+    <div class="help-note warning">
+        Si un material no tiene ninguna compra ni precio apuntado, cuenta como 0 € y la pieza sale más barata de lo real.
+        Apunta una compra o, en su ficha, lo que te costó.
+    </div>
+</article>

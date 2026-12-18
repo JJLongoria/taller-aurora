@@ -1,11 +1,12 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
-import { ColumnDefinition, RowActionEvent } from 'src/app/components/datatable/datatable.component';
-import { calculateMaxPages } from 'src/app/components/pagination/pagination.component';
+import { Subscription } from 'rxjs';
+import { ColumnDefinition } from 'src/app/components/datatable/datatable.component';
 import { NotificationService } from 'src/app/services/notification.service';
 import { OperationsService } from 'src/app/services/operations.service';
 import { ProductService } from 'src/app/services/product.service';
 import { SaleService } from 'src/app/services/sale.service';
+import { calendarDay, firstValue, formatNumber } from 'src/libs/domain';
 import { ISale } from 'src/libs/types/sale.interface';
 
 @Component({
@@ -13,95 +14,24 @@ import { ISale } from 'src/libs/types/sale.interface';
   templateUrl: './sales-page.component.html',
   styleUrls: ['./sales-page.component.css']
 })
-export class SalesPageComponent implements OnInit {
+export class SalesPageComponent implements OnInit, OnDestroy {
 
-  maxPages = 1;
-  currentPage = 1;
-  size: number = 200;
   sales: ISale[] = [];
-  loading = false;
-  rowsOffset: number = 0;
-  columns: ColumnDefinition[] = [
-    {
-      name: 'name',
-      label: 'Nombre',
-      type: 'string',
-      link: {
-        href: '/sale/view/:id',
-        params: {
-          id: 'id',
-        }
-      },
-    },
+  readonly columns: ColumnDefinition[] = [
+    { name: 'salesDate', label: 'Fecha', type: 'date', attributes: { style: 'white-space: nowrap;' } },
     {
       name: 'products',
-      label: 'Nº de Productos',
-      type: 'string',
-      transform: (sale: ISale) => {
-        return sale.products?.length || 0;
-      },
+      label: 'Qué vendiste',
+      link: { href: '/sale/view/:id', params: { id: 'id' } },
+      transform: (row: ISale) => this.describe(row) || '(sin piezas)',
     },
-    {
-      name: 'salesDate',
-      label: 'Fecha de Venta',
-      type: 'date',
-    },
-    {
-      name: 'units',
-      label: 'Unidades',
-      type: 'number',
-    },
-    {
-      name: 'price',
-      label: 'Precio (€)',
-      type: 'number',
-    },
-    {
-      name: 'profit',
-      label: 'Beneficios (€)',
-      type: 'number',
-    },
-    {
-      name: 'actions',
-      label: 'Acciones',
-      type: 'action',
-      typeAttributes: {
-        showAsMenu: true,
-      },
-      attributes: {
-        width: 100,
-      },
-      rowActions: [
-        {
-          name: 'view',
-          label: 'Ver',
-          icon: {
-            src: 'preview.svg',
-            altText: 'Ver',
-            color: 'danger'
-          },
-        },
-        {
-          name: 'edit',
-          label: 'Editar',
-          icon: {
-            src: 'edit.svg',
-            altText: 'Editar',
-            color: 'primary'
-          },
-        },
-        {
-          name: 'delete',
-          label: 'Eliminar',
-          icon: {
-            src: 'trash.svg',
-            altText: 'Eliminar',
-            color: 'danger'
-          },
-        },
-      ]
-    }
+    { name: 'units', label: 'Piezas', transform: (row: ISale) => formatNumber(row.units ?? 0, 0) },
+    { name: 'price', label: 'Total', type: 'money' },
+    { name: 'profit', label: 'Ganancia', type: 'money' },
+    { name: 'name', label: 'Nº', attributes: { class: 'text-secondary' } },
   ];
+  readonly searchText = (sale: ISale) => [sale.name, this.describe(sale)];
+  private readonly subscriptions = new Subscription();
 
   constructor(
     public readonly saleService: SaleService,
@@ -109,50 +39,37 @@ export class SalesPageComponent implements OnInit {
     private readonly notificationService: NotificationService,
     private readonly operationsService: OperationsService,
     private readonly router: Router
-  ) {
-    saleService.onLoad.subscribe(() => {
-      this.loadSales();
-      this.maxPages = calculateMaxPages(this.saleService.getAll().length, this.size);
-      this.loading = false;
-    });
-  }
-
-  loadSales() {
-    this.sales = [];
-    const start = (this.currentPage - 1) * this.size;
-    const end = start + this.size;
-    this.sales = this.saleService.getAll().slice(start, end);
-    this.rowsOffset = start;
-  }
-
-  handleRowAction(event: RowActionEvent) {
-    if (event.action.name === 'view') {
-      this.router.navigate(['/sale/view', event.row.id]);
-    } else if (event.action.name === 'edit') {
-      this.router.navigate(['/sale/edit', event.row.id]);
-    } else if (event.action.name === 'delete') {
-      this.deleteSale(event.row.id);
-    }
-  }
+  ) { }
 
   ngOnInit(): void {
-    this.loading = true;
     this.loadSales();
-    this.maxPages = calculateMaxPages(this.saleService.getAll().length, this.size);
-    this.loading = false;
+    this.subscriptions.add(this.saleService.onLoad.subscribe(() => this.loadSales()));
+    this.subscriptions.add(this.productService.onLoad.subscribe(() => this.loadSales()));
   }
 
-  handleClickPage(page: number) {
-    this.currentPage = page;
-    this.loadSales();
+  ngOnDestroy(): void {
+    this.subscriptions.unsubscribe();
   }
 
-  async deleteSale(id: string) {
-    const sale = this.saleService.findById(id);
+  /** Las más recientes primero. */
+  loadSales() {
+    this.sales = [...this.saleService.getAll()]
+      .sort((a, b) => (calendarDay(b.salesDate) ?? 0) - (calendarDay(a.salesDate) ?? 0) || (b.number ?? 0) - (a.number ?? 0));
+  }
+
+  view(sale: ISale) {
+    this.router.navigate(['/sale/view', sale.id]);
+  }
+
+  edit(sale: ISale) {
+    this.router.navigate(['/sale/edit', sale.id]);
+  }
+
+  async delete(sale: ISale) {
     try {
       await this.notificationService.confirm({
         title: 'Eliminar venta',
-        message: `¿Seguro que quieres eliminar la venta ${sale?.name}? Sus piezas dejarán de contar como vendidas.`,
+        message: `¿Seguro que quieres eliminar la venta ${sale.name} (${this.describe(sale)})? Sus piezas dejarán de contar como vendidas.`,
         danger: true,
         acceptLabel: 'Sí, eliminar',
         cancelLabel: 'Cancelar',
@@ -160,13 +77,19 @@ export class SalesPageComponent implements OnInit {
     } catch {
       return; // ha pulsado «Cancelar»
     }
-    if (await this.operationsService.deleteSale(id)) {
-      this.notificationService.success({
-        header: 'Venta eliminada',
-        message: `Se ha eliminado la venta ${sale?.name}.`,
-      });
+    if (await this.operationsService.deleteSale(sale.id)) {
+      this.notificationService.success({ header: 'Venta eliminada', message: `Se ha eliminado la venta ${sale.name}.` });
     }
     this.loadSales();
   }
 
+  /** «Pendientes de gota (Azul océano) ×3, Posavasos (Azul y blanco) ×2». */
+  private describe(sale: ISale): string {
+    return (sale.products ?? []).map((line) => {
+      const product = this.productService.findById(firstValue(line.product as string | string[]) ?? '');
+      const variant = product?.variants?.find((item) => item.id === firstValue(line.productVariant as string | string[]));
+      const name = product ? `${product.name}${variant ? ` (${variant.name})` : ''}` : '(producto eliminado)';
+      return `${name} ×${formatNumber(line.units ?? 0, 0)}`;
+    }).join(', ');
+  }
 }

@@ -1,23 +1,19 @@
 <app-modal #modal
            [title]="title">
-    <form [formGroup]="form">
-        <div class="row">
-            <div class="col-12 p-2">
-                <app-number-input label="Unidades Producidas"
-                                  [control]="form.controls.units"
-                                  help="Unidades Producidas"
-                                  messageWhenValueIsMissing="Las unidades producidas son obligatorias"
-                                  messageWhenWrongMinValue="Las unidades producidas deben ser mayor que 0"></app-number-input>
-            </div>
-        </div>
+    <form #formElement
+          [formGroup]="form"
+          (ngSubmit)="save()">
+        <app-number-input label="Cuántas has hecho"
+                          [control]="form.controls.units"
+                          messageWhenValueIsMissing="Escribe cuántas piezas has hecho"
+                          messageWhenWrongMinValue="Como mínimo 1"></app-number-input>
+        <p class="text-secondary-light mt-2 mb-0">Se restarán de lo que tienes los materiales que lleva cada pieza, y cada herramienta sumará un uso.</p>
     </form>
-    <div footer>
+    <div footer
+         class="d-flex gap-2">
         <app-button text="Guardar"
                     type="primary"
-                    style="margin-right: 5px;"
-                    (onClick)="save()"
-                    [disabled]="form.invalid"
-                    *ngIf="!isViewAction"></app-button>
+                    (onClick)="save()"></app-button>
         <app-button text="Cancelar"
                     type="secondary"
                     (onClick)="cancel()"></app-button>

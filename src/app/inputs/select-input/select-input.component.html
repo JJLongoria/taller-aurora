@@ -1,28 +1,33 @@
 <div [ngClass]="floatingLabel ? 'form-floating' : ''">
     <label *ngIf="label && !floatingLabel"
            class="form-label text-truncate"><span *ngIf="isRequired"
-              style="margin-right: 5px; color: red">*</span>{{label}} <app-icon *ngIf="help"
-                  [height]="15"
-                  src="help.svg"
-                  [ngbTooltip]="help"></app-icon></label>
+              class="required-mark"
+              aria-hidden="true">*</span>{{label}} <app-help-tip *ngIf="help" [text]="help"></app-help-tip></label>
     <div class="input-group">
-        <select class="form-select"
-                [multiple]="multiple"
+        <!-- Dos «select»: con «[multiple]» Angular usa el de varias opciones aunque valga false, y
+             entonces un valor que no sea una lista no marca ninguna opción (salía la primera). -->
+        <select *ngIf="multiple"
+                class="form-select"
+                multiple
                 [formControl]="control"
                 [size]="size"
                 [disabled]="disabled || readonly">
             <option *ngFor="let item of items;"
                     [value]="item.value">{{item.label}} </option>
         </select>
+        <select *ngIf="!multiple"
+                class="form-select"
+                [formControl]="control"
+                [disabled]="disabled || readonly">
+            <option *ngFor="let item of items;"
+                    [value]="item.value ?? ''">{{item.label}}</option>
+        </select>
         <ng-content></ng-content>
     </div>
     <label *ngIf="label && floatingLabel"
-           class="form-label text-truncate">{{label}} <app-icon *ngIf="help"
-                  [height]="15"
-                  src="help.svg"
-                  [ngbTooltip]="help"></app-icon></label>
+           class="form-label text-truncate">{{label}} <app-help-tip *ngIf="help" [text]="help"></app-help-tip></label>
     <div *ngIf="control.invalid && (control.dirty || control.touched)"
-         class="text-danger mt-1">
+         class="text-danger mt-1 field-error">
         <div *ngIf="control.errors?.['required']" class="text-danger">
             {{messageWhenValueIsMissing}}
         </div>

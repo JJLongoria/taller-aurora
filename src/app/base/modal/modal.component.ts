@@ -30,6 +30,11 @@ export class ModalComponent implements OnInit {
   private modalRef?: NgbModalRef;
   @Output() beforeDismiss: EventEmitter<any> = new EventEmitter();
   @Output() beforeClose: EventEmitter<any> = new EventEmitter();
+  /**
+   * Si alguien lo escucha, la × de arriba lo avisa en lugar de cerrar: así la ventana puede
+   * preguntar antes de perder cambios, igual que su botón «Cancelar».
+   */
+  @Output() closeRequest: EventEmitter<void> = new EventEmitter();
 
   constructor(private readonly ngbModal: NgbModal, private readonly config: NgbModalConfig) {
     this.config.backdrop = 'static';
@@ -59,6 +64,15 @@ export class ModalComponent implements OnInit {
       this.beforeClose.emit();
       this.modalRef.close(data);
       this.opened = false;
+    }
+  }
+
+  /** La × de arriba. */
+  requestClose() {
+    if (this.closeRequest.observed) {
+      this.closeRequest.emit();
+    } else {
+      this.dismiss();
     }
   }
 

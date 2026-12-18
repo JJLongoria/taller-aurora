@@ -1,147 +1,69 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
 import { FormControl } from '@angular/forms';
 import { Router } from '@angular/router';
-import { ColumnDefinition, DatatableAction, RowActionEvent } from 'src/app/components/datatable/datatable.component';
-import { calculateMaxPages } from 'src/app/components/pagination/pagination.component';
+import { Subscription } from 'rxjs';
+import { ColumnDefinition } from 'src/app/components/datatable/datatable.component';
 import { SelectItem } from 'src/app/inputs/select-input/select-input.component';
 import { CategoryService } from 'src/app/services/category.service';
 import { MaterialService } from 'src/app/services/material.service';
 import { NotificationService } from 'src/app/services/notification.service';
 import { OperationsService } from 'src/app/services/operations.service';
+import { firstValue, formatPriceRange, formatQuantity, needsRestock } from 'src/libs/domain';
 import { IMaterial } from 'src/libs/types/material.interface';
+
+type MaterialView = 'all' | 'in-use' | 'restock' | 'out-of-stock' | 'obsolete';
 
 @Component({
   selector: 'app-materials-page',
   templateUrl: './materials-page.component.html',
   styleUrls: ['./materials-page.component.css']
 })
-export class MaterialsPageComponent implements OnInit {
+export class MaterialsPageComponent implements OnInit, OnDestroy {
 
-  maxPages = 1;
-  currentPage = 1;
-  size: number = 200;
   materials: IMaterial[] = [];
-  loading = false;
-  rowsOffset: number = 0;
-  columns: ColumnDefinition[] = [
+  readonly columns: ColumnDefinition[] = [
     {
       name: 'name',
       label: 'Nombre',
-      type: 'string',
-      link: {
-        href: '/material/view/:id',
-        params: {
-          id: 'id',
-        }
-      },
-    },
-    {
-      name: 'description',
-      label: 'Descripción',
-      type: 'string',
-    },
-    {
-      name: 'lowPrice',
-      label: 'Precio Mínimo',
-      type: 'string',
-      transform: (row) => {
-        return row.lowPrice + ' ' + this.getPriceType(row);
-      },
-    },
-    {
-      name: 'highPrice',
-      label: 'Precio Máximo',
-      type: 'string',
-      transform: (row) => {
-        return row.highPrice + ' ' + this.getPriceType(row);
-      },
-    },
-    {
-      name: 'avgPrice',
-      label: 'Precio Medio',
-      type: 'string',
-      transform: (row) => {
-        return (row.lowPrice + row.highPrice) / 2 + ' ' + this.getPriceType(row);
-      },
+      link: { href: '/material/view/:id', params: { id: 'id' } },
+      subtitle: (row: IMaterial) => row.description,
     },
     {
       name: 'quantity',
-      label: 'Cantidad',
-      type: 'number',
+      label: 'Tienes',
+      transform: (row: IMaterial) => formatQuantity(row.quantity ?? 0, row.priceCalculation),
+      badge: (row: IMaterial) => this.stockBadge(row),
+      attributes: { style: 'white-space: nowrap;' },
+    },
+    {
+      name: 'price',
+      label: 'Precio',
+      transform: (row: IMaterial) => formatPriceRange(row.lowPrice, row.highPrice, row.priceCalculation),
+      attributes: { style: 'white-space: nowrap;' },
     },
     {
       name: 'categoryIds',
       label: 'Categorías',
-      type: 'string',
-      transform: (row) => {
-        return row.categoryIds.map((id: string) => this.categoryService.findById(id)?.name).join(', ');
-      }
+      transform: (row: IMaterial) => (row.categoryIds ?? []).map((id) => this.categoryService.findById(id)?.name).filter(Boolean).join(', '),
     },
     {
       name: 'location',
-      label: 'Localización',
-      type: 'string',
-    }, {
-      name: 'actions',
-      label: 'Acciones',
-      type: 'action',
-      typeAttributes: {
-        showAsMenu: true,
-      },
-      rowActions: [
-        {
-          name: 'view',
-          label: 'Ver',
-          icon: {
-            src: 'preview.svg',
-            altText: 'Ver',
-            color: 'danger'
-          },
-        },
-        {
-          name: 'edit',
-          label: 'Editar',
-          icon: {
-            src: 'edit.svg',
-            altText: 'Editar',
-            color: 'primary'
-          },
-        },
-        {
-          name: 'delete',
-          label: 'Eliminar',
-          icon: {
-            src: 'trash.svg',
-            altText: 'Eliminar',
-            color: 'danger'
-          },
-        },
-      ]
-    }
+      label: 'Dónde está',
+    },
   ];
-  listViewOptions: SelectItem[] = [
-    {
-      label: 'Todos los Materiales',
-      value: 'all',
-    },
-    {
-      label: 'Materiales Útiles',
-      value: 'utils',
-    },
-    {
-      label: 'Materiales Cerca de Agostarse',
-      value: 'near-to-out-of-stock',
-    },
-    {
-      label: 'Materiales Agotados',
-      value: 'out-of-stock',
-    },
-    {
-      label: 'Materiales Obsoletos',
-      value: 'obsolete',
-    }
+  readonly viewOptions: SelectItem[] = [
+    { label: 'Todos', value: 'all' },
+    { label: 'Los que uso (no en desuso)', value: 'in-use' },
+    { label: 'Los que hay que comprar', value: 'restock' },
+    { label: 'Agotados', value: 'out-of-stock' },
+    { label: 'En desuso', value: 'obsolete' },
   ];
-  listViewControl = new FormControl<string | string[] | null>(['all']);
+  readonly viewControl = new FormControl<string | string[] | null>(['all']);
+  readonly searchText = (material: IMaterial) => [
+    material.name, material.description, material.location, material.code,
+    ...(material.categoryIds ?? []).map((id) => this.categoryService.findById(id)?.name),
+  ];
+  private readonly subscriptions = new Subscription();
 
   constructor(
     public readonly materialService: MaterialService,
@@ -149,82 +71,46 @@ export class MaterialsPageComponent implements OnInit {
     private readonly notificationService: NotificationService,
     private readonly operationsService: OperationsService,
     private readonly router: Router
-  ) {
-    materialService.onLoad.subscribe(() => {
-      this.loadMaterials();
-      this.maxPages = calculateMaxPages(this.materialService.getAll().length, this.size);
-      this.loading = false;
-    });
+  ) { }
+
+  ngOnInit(): void {
+    this.loadMaterials();
+    this.subscriptions.add(this.materialService.onLoad.subscribe(() => this.loadMaterials()));
+    this.subscriptions.add(this.viewControl.valueChanges.subscribe(() => this.loadMaterials()));
+  }
+
+  ngOnDestroy(): void {
+    this.subscriptions.unsubscribe();
   }
 
   loadMaterials() {
-    const filterValue = Array.isArray(this.listViewControl.value) ? this.listViewControl.value[0] : this.listViewControl.value;
-    this.materials = [];
-    const start = (this.currentPage - 1) * this.size;
-    const end = start + this.size;
-    if (filterValue === 'all') {
-      this.materials = this.materialService.getAll().slice(start, end);
-    } else if (filterValue === 'utils') {
-      this.materials = this.materialService.find({ obsolete: false }).slice(start, end);
-    } else if (filterValue === 'near-to-out-of-stock') {
-      this.materials = this.materialService.getAll().filter((material) => { return material.minThreshold && material.quantity > 0 && material.quantity <= material.minThreshold }).slice(start, end);
-    } else if (filterValue === 'out-of-stock') {
-      this.materials = this.materialService.getAll().filter((material) => { return material.quantity === 0 }).slice(start, end);
-    } else if (filterValue === 'obsolete') {
-      this.materials = this.materialService.find({ obsolete: true }).slice(start, end);
-    }
-    this.rowsOffset = start;
+    const view = (firstValue(this.viewControl.value) ?? 'all') as MaterialView;
+    const all = this.materialService.getAll();
+    const filters: Record<MaterialView, (material: IMaterial) => boolean> = {
+      'all': () => true,
+      'in-use': (material) => !material.obsolete,
+      'restock': (material) => !material.obsolete && needsRestock(material),
+      'out-of-stock': (material) => !material.obsolete && (material.quantity ?? 0) <= 0,
+      'obsolete': (material) => !!material.obsolete,
+    };
+    this.materials = all.filter(filters[view] ?? filters.all);
   }
 
-  handleRowAction(event: RowActionEvent) {
-    if (event.action.name === 'view') {
-      this.router.navigate(['/material/view', event.row.id]);
-    } else if (event.action.name === 'edit') {
-      this.router.navigate(['/material/edit', event.row.id]);
-    } else if (event.action.name === 'delete') {
-      this.deleteMaterial(event.row.id);
-    }
+  view(material: IMaterial) {
+    this.router.navigate(['/material/view', material.id]);
   }
 
-  ngOnInit(): void {
-    this.loading = true;
-    this.loadMaterials();
-    this.maxPages = calculateMaxPages(this.materialService.getAll().length, this.size);
-    this.loading = false;
-    this.listViewControl.valueChanges.subscribe(() => {
-      this.currentPage = 1;
-      this.loadMaterials();
-    });
+  edit(material: IMaterial) {
+    this.router.navigate(['/material/edit', material.id]);
   }
 
-  handleClickPage(page: number) {
-    this.currentPage = page;
-    this.loadMaterials();
-  }
-
-  getPriceType(material: IMaterial) {
-    if (material.priceCalculation === 'u') {
-      return '€/Unidad';
-    } else if (material.priceCalculation === 'l') {
-      return '€/Litro';
-    } else if (material.priceCalculation === 'g') {
-      return '€/Gramo';
-    } else if (material.priceCalculation === 'm') {
-      return '€/Metro';
-    } else if (material.priceCalculation === 'm2') {
-      return '€/Metro Cuadrado';
-    }
-    return '€/Unidad';
-  }
-
-  async deleteMaterial(id: string) {
-    const material = this.materialService.findById(id);
-    const usedIn = this.operationsService.productsUsingMaterial(id).map((product) => `«${product.name}»`);
+  async delete(material: IMaterial) {
+    const usedIn = this.operationsService.productsUsingMaterial(material.id).map((product) => `«${product.name}»`);
     const message = usedIn.length === 0
-      ? `¿Seguro que quieres eliminar «${material?.name}»?`
-      : `«${material?.name}» se usa en ${usedIn.length === 1 ? 'el producto' : 'los productos'} ${usedIn.join(', ')}. `
+      ? `¿Seguro que quieres eliminar «${material.name}»?`
+      : `«${material.name}» se usa en ${usedIn.length === 1 ? 'el producto' : 'los productos'} ${usedIn.join(', ')}. `
         + 'Si lo eliminas, su coste saldrá más barato de lo que es en realidad. '
-        + 'Si ya no lo compras, mejor márcalo como «Obsoleto / En Desuso» en vez de eliminarlo.';
+        + 'Si ya no lo compras, mejor márcalo como «En desuso» en vez de eliminarlo.';
     try {
       await this.notificationService.confirm({
         title: 'Eliminar material',
@@ -233,15 +119,25 @@ export class MaterialsPageComponent implements OnInit {
         acceptLabel: 'Sí, eliminar',
         cancelLabel: 'Cancelar',
       });
-      this.materialService.deleteById(id);
-      this.notificationService.success({
-        header: 'Material eliminado',
-        message: `Se ha eliminado «${material?.name}».`,
-      });
-      this.loadMaterials();
-    } catch (error) {
-
+    } catch {
+      return; // ha pulsado «Cancelar»
     }
+    if (await this.materialService.removeById(material.id)) {
+      this.notificationService.success({ header: 'Material eliminado', message: `Se ha eliminado «${material.name}».` });
+    }
+    this.loadMaterials();
   }
 
+  private stockBadge(material: IMaterial) {
+    if (material.obsolete) {
+      return { text: 'En desuso', variant: 'secondary' as const };
+    }
+    if ((material.quantity ?? 0) <= 0) {
+      return { text: 'Agotado', variant: 'danger' as const };
+    }
+    if (needsRestock(material)) {
+      return { text: 'Quedan pocos', variant: 'warning' as const };
+    }
+    return undefined;
+  }
 }

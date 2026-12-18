@@ -14,12 +14,12 @@ export class CategoryModalComponent implements OnInit {
   @ViewChild('modal') private modal!: ModalComponent
   get title(): string {
     if (this.isNewAction) {
-      return 'Nueva Categoría';
+      return 'Nueva categoría';
     }
     if (this.isEditAction) {
-      return 'Editar Categoría: ' + this.category.name;
+      return 'Editar: ' + this.category.name;
     }
-    return 'Detalles de la Categoría ' + this.category.name;
+    return 'Categoría: ' + this.category.name;
   }
   category: ICategoryInput = {} as ICategoryInput;
   mode: DialogMode = DialogMode.View;

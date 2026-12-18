@@ -1,0 +1,14 @@
+.order-status {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 16px;
+    margin-bottom: 8px;
+    border-radius: 8px;
+    background-color: var(--grey);
+}
+
+.order-numbers p {
+    line-height: 1.8;
+}

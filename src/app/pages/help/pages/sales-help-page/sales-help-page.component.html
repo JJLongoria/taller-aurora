@@ -1,11 +1,36 @@
-<h2>Ventas</h2>
-<p>Una <strong>venta</strong> es cuando vendes piezas que ya tenías hechas: en un mercadillo, en una tienda, por internet... Si alguien te pide algo para más adelante, es un <strong>encargo</strong>.</p>
+<article class="help-topic">
+    <h2>Ventas</h2>
+    <p class="lead">
+        Apunta aquí lo que vendes sin encargo: en una feria, en una tienda, a una amiga...
+        Así sabes lo que has ganado y qué es lo que más se vende. (Lo que te encargan va en <a routerLink="/help/orders">Encargos</a>.)
+    </p>
 
-<h3>Registrar una venta</h3>
-<ol>
-    <li>Pulsa <strong>Nuevo</strong>.</li>
-    <li>Añade cada producto vendido: el producto, la variante, cuántas unidades y por cuánto dinero en total.</li>
-    <li>La app calcula el precio por unidad y el <strong>beneficio</strong>: lo que has cobrado menos el coste estimado de esas piezas.</li>
-</ol>
-<p>Una misma venta puede tener varios productos, por ejemplo todo lo que vendiste en un mercadillo.</p>
-<p>También puedes registrar una venta rápida desde la ficha de una variante de producto, con el botón «Registrar ventas».</p>
+    <h3>Apuntar una venta</h3>
+    <ol>
+        <li>Pulsa <strong>Nueva venta</strong>. La fecha ya sale con el día de hoy.</li>
+        <li>
+            En <strong>Qué vendiste</strong>, elige el producto y la variante, cuántas piezas y
+            <strong>lo que te pagaron</strong> por todas ellas juntas.
+            Con <strong>Añadir otro producto</strong> apuntas varias cosas en la misma venta.
+        </li>
+        <li>Pulsa <strong>Guardar</strong>, o <strong>Guardar y añadir otra</strong> si vas a apuntar muchas seguidas (por ejemplo, al volver de una feria).</li>
+    </ol>
+    <figure>
+        <img src="./assets/img/help/venta.png"
+             alt="Una venta con dos productos">
+        <figcaption>Debajo de cada línea y en «En total» ves lo que has ganado: lo cobrado menos lo que te cuestan las piezas con imprevistos.</figcaption>
+    </figure>
+    <div class="help-note">
+        Más rápido: en la ficha de un producto, pulsa <strong>Apuntar venta</strong> en la fila de la variante
+        y la venta se abre con ella ya elegida.
+    </div>
+
+    <h3>Qué cambia al apuntarla</h3>
+    <ul>
+        <li>Las piezas cuentan como <strong>vendidas</strong> en su variante y salen en «Lo que más vendes» del inicio.</li>
+        <li>Lo cobrado se suma a «Ventas» en «Cómo va el dinero».</li>
+        <li>
+            No se resta ningún material: se restaron al apuntar las piezas como <a routerLink="/help/production">piezas hechas</a>.
+        </li>
+    </ul>
+</article>

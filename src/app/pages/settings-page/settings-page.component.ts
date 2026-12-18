@@ -1,6 +1,8 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, ElementRef, OnDestroy, OnInit } from '@angular/core';
 import { FormControl, FormGroup, Validators } from '@angular/forms';
 import { Subscription } from 'rxjs';
+import { confirmLeaveWithoutSaving, formIsReady } from 'src/app/base/detail-page/form-check';
+import { LeavablePage } from 'src/app/base/detail-page/unsaved-changes.guard';
 import { NotificationService } from 'src/app/services/notification.service';
 import { SettingsService } from 'src/app/services/settings.service';
 import { formatMoney } from 'src/libs/domain/numbers';
@@ -14,7 +16,7 @@ const EXAMPLE_COST = 10;
   templateUrl: './settings-page.component.html',
   styleUrls: ['./settings-page.component.css']
 })
-export class SettingsPageComponent implements OnInit, OnDestroy {
+export class SettingsPageComponent implements OnInit, OnDestroy, LeavablePage {
 
   readonly limits = PRICING_LIMITS;
   readonly defaults = DEFAULT_PRICING;
@@ -35,6 +37,7 @@ export class SettingsPageComponent implements OnInit, OnDestroy {
   constructor(
     private readonly settingsService: SettingsService,
     private readonly notificationService: NotificationService,
+    private readonly host: ElementRef<HTMLElement>,
   ) { }
 
   ngOnInit(): void {
@@ -76,11 +79,12 @@ export class SettingsPageComponent implements OnInit, OnDestroy {
   }
 
   async save() {
-    if (this.form.invalid) {
+    if (!formIsReady(this.form, this.host.nativeElement, this.notificationService)) {
       return;
     }
     const saved = await this.settingsService.savePricing(this.draft);
     if (saved) {
+      this.form.markAsPristine();
       this.notificationService.success({
         header: 'Ajustes guardados',
         message: 'Los costes y PVP sugeridos de los productos ya usan los valores nuevos.',
@@ -90,5 +94,12 @@ export class SettingsPageComponent implements OnInit, OnDestroy {
 
   restoreDefaults() {
     this.form.reset({ ...DEFAULT_PRICING });
+    // Aún no se ha guardado: si sale sin guardar, se le pregunta.
+    this.form.markAsDirty();
+  }
+
+  /** Salir con cambios sin guardar pregunta antes (también al ir a la ayuda). */
+  async canLeave(): Promise<boolean> {
+    return !this.form.dirty || confirmLeaveWithoutSaving(this.notificationService);
   }
 }

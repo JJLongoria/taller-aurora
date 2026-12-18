@@ -39,9 +39,27 @@ export function firstValue<T>(value: T | T[] | null | undefined): T | undefined 
   return value ?? undefined;
 }
 
+/** Número en formato español, sin ceros de más: «2,5», «1640», «0,07». */
+export function formatNumber(value: number, maxDecimals = 2): string {
+  return roundTo(toNumber(value), maxDecimals).toLocaleString('es-ES', { maximumFractionDigits: maxDecimals });
+}
+
 /** «1.234,50 €». */
 export function formatMoney(value: number): string {
   return toNumber(value).toLocaleString('es-ES', { style: 'currency', currency: 'EUR' });
+}
+
+/** «0,92 – 0,95 €», o un solo importe si son iguales. Vacío si no hay ninguno. */
+export function formatMoneyRange(values: readonly number[]): string {
+  if (values.length === 0) {
+    return '';
+  }
+  const min = roundMoney(Math.min(...values.map(toNumber)));
+  const max = roundMoney(Math.max(...values.map(toNumber)));
+  if (min === max) {
+    return formatMoney(min);
+  }
+  return `${min.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} – ${formatMoney(max)}`;
 }
 
 /** «hoy», «mañana», «en 3 días», «ayer», «hace 2 días». */

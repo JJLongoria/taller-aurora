@@ -1,54 +1,13 @@
-<app-page title="Productos">
-    <div class="row">
-        <div class="col align-self-start">
-            <div class="row">
-                <div class="col-auto">
-
-                </div>
-                <div class="col-auto">
-
-                </div>
-            </div>
-        </div>
-        <div class="col-auto align-self-end">
-            <app-button text="Nuevo"
-                        style="margin-right: 5px"
-                        type="primary"
-                        [asLink]="true"
-                        href="/product/new"></app-button>
-            
-        </div>
-    </div>
-    <div *ngIf="!loading">
-        <div class="row mt-2"
-             *ngIf="productService.getAll().length > 0">
-            <div class="col-12">
-                <app-datatable [columns]="columns"
-                               [data]="products"
-                               [showRowNumber]="true"
-                               [showCheckbox]="true"
-                               [rowNumberOffset]="rowsOffset"
-                               keyField="id"
-                               (onRowAction)="handleRowAction($event)">
-
-                </app-datatable>
-            </div>
-            <div class="col-12">
-                <app-pagination [page]="currentPage"
-                                [maxPages]="maxPages"
-                                (onPageClick)="handleClickPage($event)"
-                                (onFirstPage)="handleClickPage($event)"
-                                (onLastPage)="handleClickPage($event)"
-                                (onPreviousPage)="handleClickPage($event)"
-                                (onNextPage)="handleClickPage($event)"></app-pagination>
-            </div>
-        </div>
-        <div class="row"
-             *ngIf="productService.getAll().length == 0">
-            No hay productos registrados
-        </div>
-    </div>
-    <div *ngIf="loading">
-        <app-spinner></app-spinner>
-    </div>
+<app-page title="Productos"
+          help="products">
+    <app-list [items]="products"
+              [columns]="columns"
+              [searchText]="searchText"
+              searchPlaceholder="Nombre o variante..."
+              newLabel="Nuevo producto"
+              newLink="/product/new"
+              emptyMessage="Todavía no has apuntado ningún producto. Cada producto (pendientes, posavasos...) tiene sus variantes, y cada variante lleva sus materiales: así la app calcula lo que te cuesta y a cuánto venderlo."
+              (view)="view($event)"
+              (edit)="edit($event)"
+              (delete)="delete($event)"></app-list>
 </app-page>

@@ -30,3 +30,4 @@ Qué cambia, qué se gana y qué se pierde.
 | [0005](0005-carpeta-de-datos.md) | Datos en `Documentos\El Taller de Aurora` con copias automáticas | aceptada |
 | [0006](0006-reglas-de-stock-precios-y-ventas.md) | Cómo se calculan el stock, los precios de los materiales y las unidades vendidas | aceptada |
 | [0007](0007-sqlite-como-almacen-de-documentos.md) | SQLite como almacén de documentos con `node:sqlite`, una transacción por operación, movimientos del almacén y ventana aislada | aceptada |
+| [0008](0008-fichas-ventanas-y-ayuda.md) | Fichas que avisan, una ventana cada vez y una ayuda enlazada desde cada pantalla, con capturas hechas solas | aceptada |

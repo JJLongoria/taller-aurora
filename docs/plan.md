@@ -116,21 +116,62 @@ Queda para más adelante:
 - Tablas relacionadas e informes (ventas por mes, beneficio por producto): se puede migrar el esquema con `user_version` cuando hagan falta.
 - Recalcular el stock desde los movimientos (hoy sigue siendo por incrementos, con los movimientos como rastro).
 
-## Fase 3: experiencia de uso
+## Fase 3: experiencia de uso ✅
 
-Objetivo: que tu madre pueda usarla sola, sin llamarte.
+Objetivo: que tu madre pueda usarla sola, sin llamarte. Se hace por paquetes, de más a menos impacto. Para revisar las pantallas con datos creíbles hay unos datos de demostración de un taller de resina (`tests/fixtures/demo-data.ts`).
 
-- [ ] Pantalla de inicio útil: qué hacer hoy (encargos próximos y retrasados, materiales por comprar) y accesos directos a las acciones frecuentes.
-- [ ] Primeros pasos guiados la primera vez que se abre la app (orden: materiales → herramientas → productos → compras, ventas y encargos).
-- [ ] Ayuda contextual: un «?» junto a cada concepto difícil (escala, precio por unidad, amortización, coste estimado, PVP).
-- [ ] Mensajes de validación que dicen qué falta y por qué el botón Guardar está desactivado.
-- [~] Decimales con coma, importes en formato español (1.234,50 €). Hecho en el resumen de inicio y en los avisos; faltan las tablas y los formularios (por ejemplo, el precio medio de la lista de materiales sale sin redondear: `1700.0731675 €/Litro`).
-- [~] Al borrar, explicar las consecuencias («este material se usa en 3 productos»). Hecho para materiales, herramientas, compras y ventas.
-- [ ] Simplificar conceptos: revisar precio mínimo/máximo, modos de compra «por unidad» y nombres técnicos.
-- [ ] Enlazar cada etiqueta de formulario con su campo: pulsar la etiqueta lleva al campo, y es mejor para la accesibilidad y para los tests.
-- [ ] Revisión completa de la ayuda: capturas actualizadas, tema de copias de seguridad y de cómo se calcula el precio.
-- [ ] El botón de cerrar (×) de los diálogos casi no se ve con el tema oscuro.
-- [ ] El resto de puntos U* de la auditoría.
+### 3.1 Fallos que se ven
+
+- [x] **Regresión de la Fase 2:** la CSP bloqueaba un `eval` del buscador, y las fichas de encargos y ventas salían sin cliente ni piezas. Ahora todas las pruebas E2E fallan si queda cualquier error en la consola, y una prueba abre todas las fichas.
+- [x] Las fechas guardadas no se ven en los formularios (compras, encargos, ventas), ni siquiera la de hoy en una compra nueva. El campo de fecha ahora convierte él mismo entre el día que se ve y el que se guarda (`toDateInputValue` / `fromDateInputValue`).
+- [x] El precio medio del selector de materiales de las compras se calcula mal (resto de U4). Ahora enseña lo que tienes y lo que te ha costado («26,60 – 29,90 €/kg»), sin precio medio.
+- [x] Números en formato español en tablas y fichas: «1.640 g», «29,90 €/kg», sin «.00» (U6). Las tablas formatean también los valores calculados; los campos numéricos ya salen con coma.
+- [x] Erratas, restos de desarrollo y textos equivocados que queden (U7, U8, U9, U10): ayudas de la venta y la producción, «kWh», tildes, plurales, «Id» de categoría, pie vacío (quitado), paginador viejo (quitado) y `console.log`. Las ventanas de consulta ya no dejan un error en la consola al cerrarlas. Las erratas de la ayuda se arreglan al reescribirla (3.5).
+- [x] El botón de cerrar (×) de los diálogos casi no se ve con el tema oscuro.
+- [x] En «Copias», no hablar de «la versión antigua» cuando los datos venían de la versión con ficheros (mismo sitio).
+
+### 3.2 Listas
+
+- [x] Buscador en cada lista (U14): sin distinguir tildes ni mayúsculas, y con «Borrar la búsqueda» si no sale nada.
+- [x] Ver, Editar y Eliminar a la vista, con texto o con tooltip (U15).
+- [x] Sin paginación si hay una sola página, y un mensaje con un botón para crear el primero cuando la lista está vacía (U16). Todas las listas usan el mismo componente, `app-list`.
+- [x] Menos columnas y más claras en cada lista: cantidad con su unidad y aviso si falta, precio como rango, costes que se llaman costes (U17). Filtros sencillos («Los que hay que comprar», «Pendientes»...) y encargos con su estado («Retrasado», «Para hoy»).
+- [x] El menú marca en qué sección se está (U11), también dentro de las fichas.
+
+### 3.3 Formularios
+
+Fallo encontrado de paso: los desplegables marcaban siempre la primera opción si el valor no venía como lista (una compra en kilos se veía en gramos, aunque se guardaba bien). Ya no.
+
+- [x] Decimales con coma en todos los campos numéricos (U20). La app arranca en español (`lang es-ES`), así que «12,5» vale en cualquier campo.
+- [x] Al pulsar Guardar con algo mal, decir qué falta y llevar a ese campo, en lugar de desactivar el botón sin explicar nada (U18). También en las ventanas (variante, piezas hechas, entrega).
+- [x] Las fichas en modo consulta se leen como una ficha (no como un formulario apagado), con «Volver» en lugar de «Cancelar»; aviso tras guardar y al salir con cambios sin guardar (U26). Los campos vacíos enseñan «—». Ir de una ficha a otra del mismo tipo ya carga la nueva (antes se quedaba la anterior).
+- [x] Compras: el formulario sigue el orden natural (qué, cuánto, cuánto costó, dónde y cuándo), con «te sale a 29,90 €/kg», casillas en positivo y la URL de la tienda opcional (U19, U24).
+- [x] Un material nuevo admite precio inicial (U23).
+- [x] Encargos: precio acordado editable, con el PVP sugerido como ayuda (U22).
+- [x] Clientes: teléfono, email, dirección y notas, sus encargos en su ficha y «Nuevo encargo» desde ella (U25). La lista enseña el teléfono y busca también por teléfono y email.
+- [x] Mismos nombres en toda la app: «Encargo», «Variante», «Apuntar piezas hechas» (antes «Producción») y «lo que tienes» (antes «almacén») (U27).
+- [x] Botones de solo icono con texto o tooltip; pulsar la etiqueta lleva a su campo o marca su casilla (U28).
+- [x] Simplificar conceptos: precio mínimo/máximo, modos de compra «por unidad», escalas raras (decagramos, hectogramos...) (U24). Las compras y las variantes solo ofrecen las escalas de siempre y eligen una sola.
+
+### 3.4 Inicio y primeros pasos
+
+- [x] Pantalla de inicio útil: qué hacer hoy (encargos para hoy, retrasados y próximos, con cliente y descripción; materiales por comprar) y accesos directos a lo más frecuente (U13). El dinero se ve de este mes y en total.
+- [x] Primeros pasos guiados cuando la app está vacía: materiales → herramientas → productos → compras, ventas y encargos (U12). Cada paso se marca solo; se dejan de enseñar cuando hay materiales y productos.
+
+### 3.5 Ayuda
+
+Fallo encontrado de paso: con datos de la versión antigua, una herramienta que no tenía guardada la casilla «rota» no salía al elegir las herramientas de una variante. Ya sale. Además, los materiales en desuso ya no salen al elegir los de una variante, igual que las herramientas.
+
+- [x] Revisar toda la ayuda: textos, temas que faltan (primeros pasos, cómo se calcula el precio, qué descuenta la producción, qué pasa al borrar, copias de seguridad) y la página dentro de otra página (U3, U30, U31). Son 12 temas en orden de lectura, agrupados («Para empezar», «Lo que usas», «Lo que haces», «Lo que vendes», «Tus datos»), con «Siguiente» al final de cada uno. El ejemplo de «Cómo se calcula el precio» lo comprueba un test con el cálculo de verdad.
+- [x] Capturas de la ayuda hechas solas con los datos de demostración, para que no se queden viejas: `npm run capturas-ayuda`. Un test comprueba que cada captura que usa la ayuda existe y la hace el generador.
+- [x] Ayuda contextual: «¿Cómo funciona?» en cada pantalla lleva a su tema, y un «?» junto a cada concepto difícil (escala, amortización, coste, coste con imprevistos, PVP, ganancia). Los «?» de precio dicen los números de los ajustes. Se llega a ellos también con el tabulador.
+- [x] Ajustes avisa como las fichas: Guardar dice qué falta y salir con cambios sin guardar pregunta antes. Los títulos de los filtros de las listas («Mostrar») ya están a la altura de «Buscar», y los enlaces se leen mejor sobre el fondo oscuro.
+
+### 3.6 Lectura y accesibilidad
+
+- [x] Letra de 16 px y etiquetas legibles (U32). Los estilos de la app se cargan después de los de Bootstrap (antes Bootstrap pisaba algunos, como el color del texto de ejemplo), y los desplegables tienen la flecha clara.
+- [x] Contraste suficiente en el menú (U33), y también en los textos de ejemplo de los campos y en las líneas secundarias de las listas.
+- [x] No abrir ventanas encima de otras ventanas (U29). La variante se cierra antes de apuntar piezas hechas; la venta se apunta en «Ventas» con la variante ya elegida; las fotos se ven en grande dentro de la misma ventana. Solo quedan encima las preguntas de confirmar.
 
 ## Fase 4: actualización técnica y distribución
 

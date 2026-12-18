@@ -20,6 +20,10 @@ protocol.registerSchemesAsPrivileged([
 	{ scheme: IMAGE_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } },
 ]);
 
+// La ventana siempre en español, aunque Windows esté en otro idioma: así los campos numéricos
+// admiten la coma decimal («2,5») y los de fecha se leen como día/mes/año (U20).
+app.commandLine.appendSwitch('lang', 'es-ES');
+
 let mainWindow;
 let paths;
 /** @type {Store} */

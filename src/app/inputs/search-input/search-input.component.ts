@@ -295,22 +295,16 @@ export class SearchInputComponent extends InputComponent implements OnInit {
     }
   }
 
-  private searchOnRecords(query: { [key: string]: any}): any[] {
-    return this._records.filter((element: any) => {
-      let evalString = '';
-      Object.keys(query).forEach((key) => {
-        const value = element[key as keyof any];
-        const queryVal = query[key];
-        if (evalString)
-          evalString += ' && ';
-        if (typeof value === 'string' && typeof queryVal === 'string') {
-          evalString += StrUtils.containsIgnoreCase(value, queryVal);
-        } else {
-          evalString += value == queryVal;
-        }
-      });
-      return eval(evalString);
-    });
+  /** Registros que cumplen todas las condiciones (los textos se buscan sin distinguir mayúsculas). */
+  private searchOnRecords(query: { [key: string]: any }): any[] {
+    return this._records.filter((element: any) => Object.keys(query).every((key) => {
+      const value = element?.[key];
+      const queryVal = query[key];
+      if (typeof value === 'string' && typeof queryVal === 'string') {
+        return StrUtils.containsIgnoreCase(value, queryVal);
+      }
+      return value == queryVal;
+    }));
   }
 
 }

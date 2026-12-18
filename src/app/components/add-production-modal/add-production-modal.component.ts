@@ -1,5 +1,6 @@
-import { Component, ViewChild } from '@angular/core';
+import { Component, ElementRef, ViewChild } from '@angular/core';
 import { FormControl, FormGroup, Validators } from '@angular/forms';
+import { formIsReady } from 'src/app/base/detail-page/form-check';
 import { DialogMode, DialogSize, ModalComponent } from 'src/app/base/modal/modal.component';
 import { MaterialService } from 'src/app/services/material.service';
 import { NotificationService } from 'src/app/services/notification.service';
@@ -16,17 +17,14 @@ import { IProduct, IProductVariant } from 'src/libs/types/product.interface';
 export class AddProductionModalComponent {
 
   @ViewChild('modal') private modal!: ModalComponent;
+  @ViewChild('formElement') private formElement?: ElementRef<HTMLElement>;
 
   product: IProduct = {} as IProduct;
   productVariant: IProductVariant = {} as IProductVariant;
   mode: DialogMode = DialogMode.View;
 
   get title(): string {
-    return 'Añadir producción: ' + this.productVariant.name;
-  }
-
-  get isViewAction() {
-    return this.mode === DialogMode.View;
+    return 'Piezas hechas: ' + [this.product?.name, this.productVariant.name].filter(Boolean).join(' · ');
   }
 
   form = new FormGroup({
@@ -52,16 +50,19 @@ export class AddProductionModalComponent {
   }
 
   async save() {
+    if (!formIsReady(this.form, this.formElement?.nativeElement, this.notificationService)) {
+      return;
+    }
     const units = this.form.value.units || 0;
     const request: ProductionRequest[] = [{ productId: this.product.id, variantId: this.productVariant.id, units }];
     const problems = describeProductionProblems(this.operationsService.planProduction(request), this.materialService.getAll());
     if (problems.length > 0) {
       try {
         await this.notificationService.confirm({
-          title: 'Antes de registrar la producción',
+          title: 'Antes de apuntar las piezas',
           danger: false,
           message: problems.join(' '),
-          acceptLabel: 'Registrar igualmente',
+          acceptLabel: 'Apuntarlas igualmente',
           cancelLabel: 'Cancelar',
         });
       } catch {
@@ -72,8 +73,8 @@ export class AddProductionModalComponent {
       return; // no se ha guardado: ya se ha avisado y el formulario sigue abierto
     }
     this.notificationService.success({
-      header: 'Producción registrada',
-      message: `${units} ${units === 1 ? 'pieza' : 'piezas'} de «${this.productVariant.name}». Ya he descontado el material del almacén.`,
+      header: 'Piezas apuntadas',
+      message: `${units} ${units === 1 ? 'pieza' : 'piezas'} de «${this.productVariant.name}». Ya he restado los materiales de lo que tienes.`,
     });
     this.modal.close(units);
   }

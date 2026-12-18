@@ -1,40 +1,85 @@
-<app-page title="Introducción">
-    <p style="font-size: 15px;">Al abrir la aplicación, lo primero que encontraremos es una ventana con un <strong style="color: orange">resumen</strong> de los Gastos, Ingresos, Próximos encargos, Encargos Retrasados, las Próximas Compras y los Productos más Vendidos.</p>
-    <img src="./assets/img/help/Screenshot_1.png"
-         height="650">
-    <p style="font-size: 15px;">En la parte superior de la aplicación, encontraremos los <strong style="color: green">menus</strong> para movernos por toda la aplicación.</p>
-    <table class="table table-dark table-striped">
-        <tbody>
-            <tr>
-                <th>Materiales</th>
-                <td>En esta pantalla podremos gestionar todo lo relacionado con los materiales, dar de alta nuevos materiales y ver o editar los materiales existentes...</td>
-            </tr>
-            <tr>
-                <th>Herramientas</th>
-                <td>Pantalla para la gestión de las herramientas.</td>
-            </tr>
-            <tr>
-                <th>Compras</th>
-                <td>Sección dedicada a las compras de material (consumibles). Las compras de herramientas se registran directamente en Herramientas</td>
-            </tr>
-            <tr>
-                <th>Productos</th>
-                <td>Aqui podremos gestionar todos los productos que tenemos así como todas sus variantes. Verlos, editarlos, crear nuevos productos...</td>
-            </tr>
-            <tr>
-                <th>Clientes</th>
-                <td>Pantalla para la gestión de clientes. Dar de alta, ver o editar clientes.</td>
-            </tr>
-            <tr>
-                <th>Encargos</th>
-                <td>Desde esta pantalla podremos crear los encargos que necesitemos, así como ver o editar los encargos existentes.</td>
-            </tr>
-            <tr>
-                <th>Ventas</th>
-                <td>Pantalla para ver todas las ventas de producto individuales (no las que pertenecen a un encargo)</td>
-            </tr>
-        </tbody>
-    </table>
-    <p style="font-size: 15px;">Si hacemos click en el <strong style="color: red">logo</strong> de la aplicación, podremos regresar a la pantalla de resumen.</p>
-    <p style="font-size: 15px;">Siempre podremos acceder a la <strong style="color: yellow">ayuda</strong> haciendo click en el menú correspondiente</p>
-</app-page>
+<article class="help-topic">
+    <h2>Primeros pasos</h2>
+    <p class="lead">
+        Esta app te ayuda a llevar el taller: lo que tienes, lo que te cuesta hacer cada pieza,
+        a cuánto venderla, lo que te encargan y lo que vendes. Todo se guarda solo en tu ordenador.
+    </p>
+
+    <h3>El menú</h3>
+    <p>Arriba tienes el menú con todas las secciones. Para volver al inicio, pulsa el dibujo de la izquierda.</p>
+    <dl>
+        <dt>Materiales</dt>
+        <dd>Lo que se gasta al hacer una pieza: resina, pigmentos, ganchos, cadenas, bolsitas...</dd>
+        <dt>Herramientas</dt>
+        <dd>Lo que usas muchas veces y no se gasta: moldes, la pistola de calor, la lámpara UV...</dd>
+        <dt>Compras</dt>
+        <dd>Cada vez que compras material. Suman a lo que tienes y dicen cuánto te cuesta cada gramo, metro o unidad.</dd>
+        <dt>Productos</dt>
+        <dd>Lo que haces y vendes, con sus variantes (colores, tamaños...) y lo que lleva cada una.</dd>
+        <dt>Clientes, Encargos y Ventas</dt>
+        <dd>A quién vendes, lo que te han pedido y para cuándo, y lo que vendes en la feria, en la tienda o a quien sea.</dd>
+        <dt>Copias, Ajustes y Ayuda</dt>
+        <dd>A la derecha: las copias de seguridad de tus datos, cómo se calcula el precio sugerido y esta ayuda.</dd>
+    </dl>
+
+    <h3>Por dónde empezar</h3>
+    <ol>
+        <li>
+            <strong>Apunta tus materiales</strong> en <a routerLink="/materials">Materiales</a>.
+            No hace falta que estén todos de golpe: empieza por los de tus piezas de siempre.
+        </li>
+        <li>
+            <strong>Si quieres, apunta tus herramientas</strong> en <a routerLink="/tools">Herramientas</a>.
+            Así lo que te costaron se va sumando, poco a poco, al coste de las piezas.
+        </li>
+        <li>
+            <strong>Crea tus productos</strong> en <a routerLink="/products">Productos</a> y, dentro de cada uno,
+            sus variantes con lo que lleva una pieza. Con eso la app ya sabe lo que te cuesta cada una y te sugiere un precio.
+        </li>
+        <li>
+            <strong>A partir de ahí, ve apuntando</strong> lo que pasa en el taller:
+            las compras de material, las piezas que haces, los encargos y las ventas.
+        </li>
+    </ol>
+    <figure>
+        <img src="./assets/img/help/inicio-vacio.png"
+             alt="El inicio con la app vacía, con los pasos para empezar">
+        <figcaption>Mientras la app está vacía, el inicio te enseña estos pasos y los va marcando según los haces.</figcaption>
+    </figure>
+
+    <h3>Cómo funcionan las pantallas</h3>
+    <ul>
+        <li>
+            Cada sección empieza con una <strong>lista</strong>. Arriba puedes buscar escribiendo cualquier trozo
+            del nombre (da igual las tildes y las mayúsculas) y, en algunas, elegir qué quieres ver.
+        </li>
+        <li>En cada fila tienes <strong>Ver</strong>, <strong>Editar</strong> y <strong>Eliminar</strong>.</li>
+        <li>
+            Con el botón <strong>Nuevo</strong> (o <strong>Nueva</strong>) se abre una ficha vacía.
+            Lo que lleva un <span class="required-mark">*</span> rojo hay que rellenarlo.
+            Si al guardar falta algo, la app te dice qué es y te lleva a ese sitio.
+        </li>
+        <li>
+            El <img src="./assets/img/icons/help.svg"
+                 height="15"
+                 alt="símbolo de interrogación"> al lado de un campo explica qué poner: pon el ratón encima.
+            Y arriba a la derecha de cada pantalla, <strong>¿Cómo funciona?</strong> te trae a la parte de esta ayuda que le toca.
+        </li>
+        <li>Si sales de una ficha sin guardar los cambios, la app te pregunta antes, para que no pierdas nada.</li>
+        <li>Los decimales se escriben con coma: <strong>12,5</strong>.</li>
+    </ul>
+
+    <h3>El inicio</h3>
+    <figure>
+        <img src="./assets/img/help/inicio.png"
+             alt="El inicio con encargos por entregar, materiales por comprar y el dinero">
+        <figcaption>
+            En el inicio ves de un vistazo los encargos por entregar (los retrasados, en rojo),
+            los materiales que hay que comprar, cómo va el dinero este mes y en total, y lo que más vendes.
+        </figcaption>
+    </figure>
+    <div class="help-note">
+        No tengas miedo de probar: cada vez que abres la app se guarda una copia de todo, y si algo sale mal
+        se puede volver atrás. Mira <a routerLink="/help/backups">Copias de seguridad</a>.
+    </div>
+</article>

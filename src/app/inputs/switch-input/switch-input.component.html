@@ -4,8 +4,5 @@
               role="switch"
               [formControl]="control">
        <label *ngIf="label"
-              class="form-check-label">{{label}} <app-icon *ngIf="help"
-                        [height]="15"
-                        src="help.svg"
-                        [ngbTooltip]="help"></app-icon></label>
+              class="form-check-label">{{label}} <app-help-tip *ngIf="help" [text]="help"></app-help-tip></label>
 </div>

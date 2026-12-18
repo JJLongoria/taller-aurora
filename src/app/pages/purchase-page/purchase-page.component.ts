@@ -1,194 +1,193 @@
 import { Component, OnInit, ViewChild } from '@angular/core';
 import { FormArray, FormControl, FormGroup, Validators } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
+import { DetailPage } from 'src/app/base/detail-page/detail-page';
 import { SurfaceCalculatorComponent } from 'src/app/components/surface-calculator/surface-calculator.component';
 import { SelectItem } from 'src/app/inputs/select-input/select-input.component';
 import { MaterialService } from 'src/app/services/material.service';
-import { NotificationService } from 'src/app/services/notification.service';
 import { OperationsService } from 'src/app/services/operations.service';
 import { PurchaseService } from 'src/app/services/purchase.service';
-import { firstValue, isPerUnitPurchase, normalizePurchaseMode, PurchaseProblem, purchaseUnitPrice, validatePurchase } from 'src/libs/domain';
+import {
+  COMMON_SCALES, firstValue, formatUnitPrice, fromDateInputValue, MaterialUnit, materialUnitOfPurchase, normalizePurchaseMode,
+  PurchaseProblem, purchaseModeFor, purchaseUnitPrice, SCALES, toDateInputValue, UNIT_NAMES, validatePurchase,
+} from 'src/libs/domain';
 import { IPurchase, IPurchaseInput } from 'src/libs/types/purchase.interface';
-import { SCALES, getPurchasePriceCalculation, PURCHASE_PRICE_CALCULATION } from 'src/libs/utils/constants.utils';
 import { CoreUtils } from 'src/libs/utils/core.utils';
+
+/** Escala de cada unidad que se propone al empezar (gramos, litros...). */
+const BASE_SCALE: Readonly<Record<MaterialUnit, string>> = { g: 'g', l: 'l', u: '', m: 'm', m2: 'm2' };
+
+function materialRow(materialId: string | null = null) {
+  return new FormGroup({
+    materialId: new FormControl<string | string[] | null>(materialId, [Validators.required]),
+  });
+}
 
 @Component({
   selector: 'app-purchase-page',
   templateUrl: './purchase-page.component.html',
   styleUrls: ['./purchase-page.component.css']
 })
-export class PurchasePageComponent implements OnInit {
+export class PurchasePageComponent extends DetailPage implements OnInit {
 
-  @ViewChild('surfaceCalculatorModal') private surfaceCalculatorModal!: SurfaceCalculatorComponent
-  action: string = 'new';
+  @ViewChild('surfaceCalculatorModal') private surfaceCalculatorModal!: SurfaceCalculatorComponent;
   purchase: IPurchaseInput = {} as IPurchaseInput;
   oldPurchase: IPurchaseInput = {} as IPurchaseInput;
   form = new FormGroup({
     id: new FormControl<string | null>(null),
-    description: new FormControl<string | null>(null),
-    sellerName: new FormControl<string | null>(null, [Validators.required]),
-    sellerUrl: new FormControl<string | null>(null, [Validators.required]),
-    materialIds: new FormArray([
-      new FormGroup({
-        materialId: new FormControl<string | null>(null, [Validators.required]),
-      })
-    ]),
+    materialIds: new FormArray([materialRow()]),
+    quantity: new FormControl<number | null>(null, [Validators.required, Validators.min(0.000001)]),
     scale: new FormControl<string | string[] | null>(null),
-    quantity: new FormControl<number | null>(null, [Validators.required, Validators.min(0.001)]),
-    units: new FormControl<number | null>(null),
-    totalPrice: new FormControl<number | null>(null, [Validators.required, Validators.min(0.001)]),
-    relativePrice: new FormControl<number | null>(0),
-    priceCalculation: new FormControl<'g' | 'g/u' | 'l' | 'l/u' | 'u' | 'm' | 'm/u' | 'm2' | 'm2/u' | ['g' | 'g/u' | 'l' | 'l/u' | 'u' | 'm' | 'm/u' | 'm2' | 'm2/u'] | null>('g', [Validators.required]),
-    date: new FormControl<Date | null>(new Date(), [Validators.required]),
-    notUpdateMaterialsPrice: new FormControl<boolean | null>(false),
-    notUpdateMaterialsQuantity: new FormControl<boolean | null>(false),
+    totalPrice: new FormControl<number | null>(null, [Validators.required, Validators.min(0)]),
+    date: new FormControl<string | null>(toDateInputValue(new Date()), [Validators.required]),
+    sellerName: new FormControl<string | null>(null),
+    sellerUrl: new FormControl<string | null>(null),
+    description: new FormControl<string | null>(null),
+    updateMaterialsQuantity: new FormControl<boolean | null>(true),
+    updateMaterialsPrice: new FormControl<boolean | null>(true),
   });
-  priceCalculationOptions: SelectItem[] = getPurchasePriceCalculation();
-  scaleOptions?: SelectItem[];
-  showUnits = false;
-  quantityLabel = 'Cantidad';
-  materialsLabel = 'Material';
-  multiMaterial = false;
-  scale: any;
-  relativePrice: number | null = null;
-  unitPrice: string | null = null;
-  priceCalculation?: string | 'g' | 'l' | 'u' | 'm' | 'm2' | null = null;
-  calculateSurface = false;
+  /** Cómo se mide lo comprado: la unidad del material elegido (o la de la compra, si es antigua). */
+  unit?: MaterialUnit;
+  scaleOptions: SelectItem[] = [];
+  unitPriceText = '';
+
   get title(): string {
     if (this.action === 'new') {
-      return 'Nueva Compra';
+      return 'Nueva compra';
     }
-    if (this.action === 'edit') {
-      return 'Editar Compra: ' + this.purchase.name;
+    return this.action === 'edit' ? 'Editar la compra ' + this.purchase.name : 'Compra ' + this.purchase.name;
+  }
+
+  /** «Cantidad» o, en un pack, «Cantidad de cada uno». En unidades, «Cuántas unidades». */
+  get quantityLabel(): string {
+    if (this.unit === 'u') {
+      return 'Cuántas unidades';
     }
-    return 'Detalles de la Compra: ' + this.purchase.name;
-  }
-
-  get isViewAction() {
-    return this.action === 'view';
-  }
-
-  get isEditAction() {
-    return this.action === 'edit';
-  }
-
-  get isNewAction() {
-    return this.action === 'new';
+    return this.form.controls.materialIds.length > 1 ? 'Cantidad de cada uno' : 'Cantidad';
   }
 
   constructor(
     public readonly materialService: MaterialService,
     private readonly purchaseService: PurchaseService,
     private readonly operationsService: OperationsService,
-    private readonly notificationService: NotificationService,
     private readonly activatedRoute: ActivatedRoute
   ) {
-
+    super();
   }
 
   ngOnInit(): void {
     this.action = this.activatedRoute.snapshot.paramMap.get('action') || 'new';
     const id = this.activatedRoute.snapshot.paramMap.get('id');
-    const scale = SCALES.g;
-    this.scale = scale;
-    this.showUnits = false;
-    this.scaleOptions = Object.entries<any>(scale).map(([key, value]) => ({ value: key, label: value.label }));
     if (id) {
       // Se trabaja sobre una copia: si no se guarda (o no pasa las comprobaciones), la lista no cambia.
       const found = this.purchaseService.findById(id);
       this.purchase = found ? CoreUtils.clone(found) : {} as IPurchaseInput;
       this.mapPurchaseToForm();
     }
-    this.calculateRelativePrice();
-    this.form.controls.priceCalculation.valueChanges.subscribe((value) => {
-      try {
-        const mode = normalizePurchaseMode(value as string | string[] | null);
-        if (mode) {
-          this.showUnits = isPerUnitPurchase(mode);
-          this.multiMaterial = this.showUnits;
-          const val = mode.replace('/u', '');
-          this.calculateSurface = val === 'm2';
-          const scale = SCALES[val as keyof typeof SCALES];
-          this.materialsLabel = this.multiMaterial ? `Materiales (${this.form.value.materialIds?.length || 0})` : 'Material';
-          if(this.showUnits){
-            this.form.controls.units.setValidators([Validators.required, Validators.min(1)]);
-          } else {
-            this.form.controls.units.clearValidators();
-          }
-          if (scale) {
-            this.scale = scale;
-            this.scaleOptions = Object.entries<any>(scale).map(([key, value]) => ({ value: key, label: value.label }));
-            this.form.controls.scale.addValidators([Validators.required]);
-          } else {
-            this.scale = undefined;
-            this.scaleOptions = undefined;
-            this.form.controls.scale.clearValidators();
-          }
-          this.quantityLabel = 'Cantidad';
-          this.form.controls.scale.setValue(null, { emitEvent: false });
-          this.form.controls.quantity.setValue(null, { emitEvent: false });
-          this.form.controls.units.setValue(null, { emitEvent: false });
-        }
-        this.calculateRelativePrice();
-      } catch (error) {
-        console.log(error);
-      }
-    });
-    this.form.controls.scale.valueChanges.subscribe((value) => {
-      const selected = firstValue(value);
-      if (selected) {
-        const scale = this.scale?.[selected];
-        this.quantityLabel = scale?.label || 'Cantidad';
-      } else {
-        this.quantityLabel = 'Cantidad';
-        this.form.controls.quantity.setValue(null);
-        this.form.controls.units.setValue(null);
-      }
-      this.calculateRelativePrice();
-    });
-    this.form.controls.totalPrice.valueChanges.subscribe((value) => {
-      this.calculateRelativePrice();
-    });
-    this.form.controls.quantity.valueChanges.subscribe((value) => {
-      this.calculateRelativePrice();
-    });
-    this.form.controls.units.valueChanges.subscribe((value) => {
-      this.calculateRelativePrice();
-    });
+    this.form.controls.materialIds.valueChanges.subscribe(() => this.updateUnit());
+    this.form.controls.quantity.valueChanges.subscribe(() => this.updateUnitPrice());
+    this.form.controls.scale.valueChanges.subscribe(() => this.updateUnitPrice());
+    this.form.controls.totalPrice.valueChanges.subscribe(() => this.updateUnitPrice());
     this.preselectMaterial(this.activatedRoute.snapshot.queryParamMap.get('material'));
+    this.updateUnit();
   }
 
   /** Al llegar desde la ficha de un material («Registrar compra»), la compra ya lleva ese material. */
   private preselectMaterial(materialId: string | null) {
     const material = materialId && this.isNewAction ? this.materialService.findById(materialId) : undefined;
-    if (!material) {
-      return;
+    if (material) {
+      this.form.controls.materialIds.at(0)?.controls.materialId.setValue(material.id);
     }
-    this.form.controls.priceCalculation.setValue([material.priceCalculation]);
-    this.form.controls.materialIds.at(0)?.controls.materialId.setValue(material.id);
+  }
+
+  private selectedMaterialIds(): string[] {
+    return this.form.controls.materialIds.controls
+      .map((row) => firstValue(row.controls.materialId.value) ?? '')
+      .filter(Boolean);
+  }
+
+  /** La unidad sale del primer material elegido; con ella, las escalas que se ofrecen. */
+  private updateUnit() {
+    const first = this.selectedMaterialIds()[0];
+    const unit = (first ? this.materialService.findById(first)?.priceCalculation : undefined)
+      ?? materialUnitOfPurchase(this.purchase.priceCalculation);
+    if (unit !== this.unit) {
+      this.unit = unit as MaterialUnit | undefined;
+      const current = firstValue(this.form.controls.scale.value);
+      const keys = this.unit ? [...COMMON_SCALES[this.unit]] : [];
+      // Una compra antigua puede estar en una escala que ya no se propone (decagramos...): se mantiene.
+      if (current && this.unit && SCALES[this.unit]?.[current] && !keys.includes(current)) {
+        keys.push(current);
+      }
+      this.scaleOptions = keys.map((key) => ({ value: key, label: SCALES[this.unit!][key].label }));
+      if (!current || !keys.includes(current)) {
+        this.form.controls.scale.setValue(this.unit ? BASE_SCALE[this.unit] || null : null, { emitEvent: false });
+      }
+      this.form.controls.scale.setValidators(keys.length > 0 ? [Validators.required] : []);
+      this.form.controls.scale.updateValueAndValidity({ emitEvent: false });
+    }
+    this.updateUnitPrice();
+  }
+
+  /** «Te sale a 29,90 €/kg» mientras escribe. */
+  private updateUnitPrice() {
+    const data = this.purchaseData();
+    const price = data ? purchaseUnitPrice(data) : 0;
+    this.unitPriceText = price > 0 && this.unit ? formatUnitPrice(price, this.unit) : '';
+  }
+
+  /** Lo que se guardaría, con el modo deducido del material y de cuántos lleva (U24). */
+  private purchaseData() {
+    const materialIds = this.selectedMaterialIds();
+    const priceCalculation = purchaseModeFor(this.unit, materialIds.length);
+    if (!priceCalculation) {
+      return undefined;
+    }
+    return {
+      priceCalculation,
+      scale: firstValue(this.form.controls.scale.value) ?? '',
+      quantity: this.form.controls.quantity.value ?? 0,
+      units: materialIds.length > 1 ? materialIds.length : 0,
+      totalPrice: this.form.controls.totalPrice.value ?? 0,
+      materialIds,
+    };
   }
 
   async save(createNew: boolean) {
-    this.mapFormToPurchase();
+    if (!this.formIsReady()) {
+      return;
+    }
+    const data = this.purchaseData();
+    if (!data) {
+      this.notifications.error({
+        header: 'Revisa la compra',
+        message: this.unit === 'u'
+          ? 'Las cosas que se cuentan por unidades (ganchos, bolsitas...) no van en pack: apunta una compra para cada material.'
+          : 'Elige el material que has comprado.',
+      });
+      return;
+    }
+    this.mapFormToPurchase(data);
     const problems = validatePurchase(this.purchase, this.materialService.getAll());
     if (problems.length > 0) {
-      this.notificationService.error({
+      this.notifications.error({
         header: 'Revisa la compra',
         message: this.problemMessage(problems[0]),
       });
       return;
     }
-    if (!await this.operationsService.savePurchase(this.purchase as IPurchase, this.isEditAction ? this.oldPurchase as IPurchase : undefined)) {
+    const purchase = this.purchase as IPurchase;
+    if (!await this.operationsService.savePurchase(purchase, this.isEditAction ? this.oldPurchase as IPurchase : undefined)) {
       return; // no se ha guardado: ya se ha avisado y el formulario sigue como estaba
     }
     if (createNew) {
-      this.form.reset({ priceCalculation: 'g', date: new Date() } as any);
       this.purchase = {} as IPurchaseInput;
       this.oldPurchase = {} as IPurchaseInput;
-      this.action = 'new';
-    } else {
-      window.history.back();
+      this.form.reset({ date: toDateInputValue(new Date()), updateMaterialsQuantity: true, updateMaterialsPrice: true });
+      this.form.controls.materialIds.clear();
+      this.form.controls.materialIds.push(materialRow());
     }
+    this.afterSave('Compra guardada', `La compra ${purchase.name} está guardada${purchase.updateMaterialsQuantity ? ' y sumada a lo que tienes' : ''}.`, createNew);
   }
 
   private problemMessage(problem: PurchaseProblem): string {
@@ -203,107 +202,73 @@ export class PurchasePageComponent implements OnInit {
       case 'unknown-material':
         return 'Uno de los materiales ya no existe. Quítalo de la compra y elige otro.';
       case 'unit-mismatch':
-        return `${names(problem.materialIds)} no se mide igual que esta compra. Elige en «Precio por» la misma unidad que tiene el material (gramos, litros, unidades, metros...).`;
+        return `${names(problem.materialIds)} no se mide igual que el primer material de la compra. En un pack, todos tienen que medirse igual (gramos, litros, metros...).`;
     }
   }
 
   private mapPurchaseToForm() {
-    this.form.controls.materialIds.clear();
-    for (const materialId of this.purchase.materialIds) {
-      this.form.controls.materialIds.push(new FormGroup({
-        materialId: new FormControl<string | null>(null, [Validators.required]),
-      }));
-    }
     // Las compras antiguas pueden tener el modo con la clave al revés («u/m» → «m/u», L2).
     this.purchase.priceCalculation = normalizePurchaseMode(this.purchase.priceCalculation) ?? 'g';
     this.oldPurchase = CoreUtils.clone(this.purchase);
-    this.showUnits = isPerUnitPurchase(this.purchase.priceCalculation);
-    this.multiMaterial = this.showUnits;
-    this.materialsLabel = this.multiMaterial ? `Materiales (${this.form.value.materialIds?.length || 0})` : 'Material';
-    this.priceCalculation = this.purchase.priceCalculation.replace('/u', '');
-    this.scale = SCALES[this.priceCalculation];
-    this.scaleOptions = Object.entries<any>(this.scale).map(([key, value]) => ({ value: key, label: value.label }));
+    this.form.controls.materialIds.clear();
+    for (const materialId of this.purchase.materialIds ?? []) {
+      this.form.controls.materialIds.push(materialRow(materialId));
+    }
+    if (this.form.controls.materialIds.length === 0) {
+      this.form.controls.materialIds.push(materialRow());
+    }
     this.form.patchValue({
       id: this.purchase.id || null,
-      description: this.purchase.description || null,
-      sellerName: this.purchase.seller.name,
-      sellerUrl: this.purchase.seller.url,
-      materialIds: this.purchase.materialIds.map((materialId) => {
-        return { materialId: materialId }
-      }),
       quantity: this.purchase.quantity,
+      scale: firstValue(this.purchase.scale) || null,
       totalPrice: this.purchase.totalPrice,
-      relativePrice: this.purchase.relativePrice,
-      priceCalculation: this.purchase.priceCalculation,
-      date: this.purchase.date,
-      units: this.purchase.units || null,
-      notUpdateMaterialsPrice: !this.purchase.updateMaterialsPrice,
-      // Las compras antiguas no guardaban esta marca y no sumaron stock: se ven marcadas como «no actualizar».
-      notUpdateMaterialsQuantity: !this.purchase.updateMaterialsQuantity,
-      scale: this.purchase.scale,
+      date: toDateInputValue(this.purchase.date) || null,
+      sellerName: this.purchase.seller?.name || null,
+      sellerUrl: this.purchase.seller?.url || null,
+      description: this.purchase.description || null,
+      updateMaterialsQuantity: !!this.purchase.updateMaterialsQuantity,
+      updateMaterialsPrice: !!this.purchase.updateMaterialsPrice,
     });
-    this.form.controls.priceCalculation.setValue([this.purchase.priceCalculation]);
-    this.form.controls.scale.setValue([this.purchase.scale]);
   }
 
-  private mapFormToPurchase() {
-    this.purchase.description = this.form.get('description')?.value || '';
+  private mapFormToPurchase(data: NonNullable<ReturnType<PurchasePageComponent['purchaseData']>>) {
+    const value = this.form.controls;
+    this.purchase.materialIds = data.materialIds;
+    this.purchase.priceCalculation = data.priceCalculation;
+    this.purchase.scale = data.scale;
+    this.purchase.quantity = data.quantity;
+    this.purchase.units = data.units;
+    this.purchase.totalPrice = data.totalPrice;
+    this.purchase.relativePrice = purchaseUnitPrice(data);
+    this.purchase.date = fromDateInputValue(value.date.value) ?? fromDateInputValue(new Date())!;
     this.purchase.seller = {
-      name: this.form.get('sellerName')?.value || '',
-      url: this.form.get('sellerUrl')?.value || '',
+      name: value.sellerName.value?.trim() || '',
+      url: value.sellerUrl.value?.trim() || '',
     };
-    this.purchase.materialIds = this.form.value.materialIds?.map((group) => Array.isArray(group.materialId) ? group.materialId[0] : group.materialId) || [];
-    this.purchase.quantity = this.form.get('quantity')?.value || 0;
-    this.purchase.totalPrice = this.form.get('totalPrice')?.value || 0;
-    this.purchase.relativePrice = this.form.get('relativePrice')?.value || 0;
-    this.purchase.priceCalculation = Array.isArray(this.form.value.priceCalculation) ? this.form.value.priceCalculation[0] : this.form.value.priceCalculation || 'g';
-    this.purchase.date = this.form.get('date')?.value || new Date();
-    this.purchase.units = this.form.get('units')?.value || 0;
-    this.purchase.updateMaterialsPrice = !this.form.get('notUpdateMaterialsPrice')?.value;
-    this.purchase.updateMaterialsQuantity = !this.form.get('notUpdateMaterialsQuantity')?.value;
-    this.purchase.scale = Array.isArray(this.form.value.scale) ? this.form.value.scale[0] : this.form.value.scale || '';
-  }
-
-  cancel() {
-    this.form.reset();
-    window.history.back();
-  }
-
-  private calculateRelativePrice() {
-    const priceCalculation = normalizePurchaseMode(this.form.controls.priceCalculation.value as string | string[] | null);
-    this.priceCalculation = priceCalculation?.replace('/u', '') ?? '';
-    this.unitPrice = priceCalculation ? PURCHASE_PRICE_CALCULATION[priceCalculation]?.material : null;
-    const price = purchaseUnitPrice({
-      priceCalculation,
-      scale: firstValue(this.form.controls.scale.value) ?? '',
-      quantity: this.form.controls.quantity.value ?? 0,
-      units: this.form.controls.units.value,
-      totalPrice: this.form.controls.totalPrice.value ?? 0,
-      materialIds: this.form.controls.materialIds.controls.map((group) => firstValue(group.controls.materialId.value as string | string[] | null) ?? ''),
-    });
-    this.relativePrice = price > 0 ? price : null;
-    this.form.controls.relativePrice.setValue(this.relativePrice);
+    this.purchase.description = value.description.value || '';
+    this.purchase.updateMaterialsQuantity = !!value.updateMaterialsQuantity.value;
+    this.purchase.updateMaterialsPrice = !!value.updateMaterialsPrice.value;
   }
 
   async openSurfaceCalculator() {
+    const scale = firstValue(this.form.controls.scale.value);
+    const label = scale && this.unit ? SCALES[this.unit][scale]?.label : UNIT_NAMES.m2.plural;
     try {
-      const result = await this.surfaceCalculatorModal.open(this.quantityLabel?.replace(/cuadrados/i, '')?.trim());
+      const result = await this.surfaceCalculatorModal.open(label?.replace(/cuadrados/i, '').trim());
       this.form.controls.quantity.setValue(result);
-    } catch (error) {
-
+      this.form.controls.quantity.markAsDirty();
+    } catch {
+      // Cerró la calculadora sin usarla.
     }
   }
 
   addMaterial() {
-    this.form.controls.materialIds.push(new FormGroup({
-      materialId: new FormControl<string | null>(null, [Validators.required]),
-    }));
-    this.materialsLabel = this.multiMaterial ? `Materiales (${this.form.value.materialIds?.length || 0})` : 'Material';
+    this.form.controls.materialIds.push(materialRow());
   }
 
   removeMaterial(index: number) {
     this.form.controls.materialIds.removeAt(index);
-    this.materialsLabel = this.multiMaterial ? `Materiales (${this.form.value.materialIds?.length || 0})` : 'Material';
+    this.form.markAsDirty();
   }
 
   edit() {

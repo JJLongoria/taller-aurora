@@ -1,5 +1,5 @@
 import { expect, Page, test } from '@playwright/test';
-import { createSandbox, goTo, launchApp, numberInput, pickFromSearch, readList, readStockMovements, removeSandbox, rowAction, Sandbox, seedData } from './app';
+import { createSandbox, goTo, launchApp, numberInput, pickFromSearch, readList, readStockMovements, removeSandbox, rowAction, Sandbox, seedData, expectNoAppErrors, clickNew } from './app';
 
 // Recorridos principales de la Fase 1: que los números (stock, costes, PVP, ventas) salgan bien de punta a punta.
 
@@ -39,6 +39,7 @@ test.beforeEach(() => {
 
 test.afterEach(() => {
   removeSandbox(sandbox);
+  expectNoAppErrors();
 });
 
 const save = (page: Page, text = 'Guardar') => page.getByRole('button', { name: text, exact: true }).click();
@@ -51,26 +52,31 @@ async function openVariant(page: Page) {
   return page.locator('.modal-dialog', { hasText: 'Gota azul' }).first();
 }
 
-test('«Guardar y nuevo» en materiales no pisa el anterior y guarda el stock mínimo (L7, L8)', async () => {
+test('«Guardar y añadir otro» en materiales no pisa el anterior y guarda el stock mínimo y el precio inicial (L7, L8, U23)', async () => {
   const { app, page } = await launchApp(sandbox);
   try {
     await goTo(page, 'Materiales');
-    await page.locator('app-button a', { hasText: 'Nuevo' }).click();
+    await clickNew(page);
     await page.locator('app-text-input[label="Nombre"] input').fill('Resina epoxi');
-    await numberInput(page, 'Cantidad').fill('0');
-    await numberInput(page, 'Umbral Mínimo').fill('500');
-    await save(page, 'Guardar y Nuevo');
+    await numberInput(page, 'Cantidad que tienes').fill('0');
+    await numberInput(page, 'Avisar si quedan menos de').fill('500');
+    // Aún sin compras: lo que le costó, para que los productos tengan coste.
+    await numberInput(page, 'Te costó').fill('49');
+    await numberInput(page, 'Por esta cantidad').fill('1640');
+    await expect(page.locator('[data-testid="material-ref-price"]')).toHaveText(/Te sale a 29,88\s€\/kg/);
+    await save(page, 'Guardar y añadir otro');
 
     await expect(page.locator('app-text-input[label="Nombre"] input')).toHaveValue('');
     await page.locator('app-text-input[label="Nombre"] input').fill('Mica dorada');
-    await numberInput(page, 'Cantidad').fill('40');
+    await numberInput(page, 'Cantidad que tienes').fill('40');
     await save(page);
 
     await expect(tableRow(page, 'Mica dorada')).toBeVisible();
     const materials = readList(sandbox, 'materials.json');
     expect(materials.map((m) => m.name).sort()).toEqual(['Mica dorada', 'Resina epoxi']);
     expect(new Set(materials.map((m) => m.id)).size).toBe(2);
-    expect(materials.find((m) => m.name === 'Resina epoxi')).toMatchObject({ quantity: 0, minThreshold: 500 });
+    expect(materials.find((m) => m.name === 'Resina epoxi')).toMatchObject({ quantity: 0, minThreshold: 500, lowPrice: 0.029878, highPrice: 0.029878 });
+    expect(materials.find((m) => m.name === 'Mica dorada')).toMatchObject({ quantity: 40, lowPrice: 0, highPrice: 0 });
   } finally {
     await app.close();
   }
@@ -82,20 +88,22 @@ test('una compra suma stock y pone precio al material, y al borrarla se descuent
   try {
     await goTo(page, 'Materiales');
     await tableRow(page, 'Resina epoxi').locator('a', { hasText: 'Resina epoxi' }).click();
-    await page.getByRole('button', { name: 'Registrar una compra de este material' }).click();
+    await page.getByRole('button', { name: 'Apuntar una compra de este material' }).click();
 
     // La compra ya viene con el material elegido.
     await expect(page.locator('app-search-input[label="Material"] input')).toHaveValue('Resina epoxi');
-    await page.locator('app-text-input[label="Nombre del Vendedor"] input').fill('Resinas Pepe');
-    await page.locator('app-text-input[label="URL del Vendedor"] input').fill('-');
-    await page.locator('app-select-input[label="Escala"] select').selectOption({ label: 'Kilogramos' });
-    await numberInput(page, 'Kilogramos').fill('1');
-    await page.locator('app-number-input[label="Precio"] input').fill('25');
-    await expect(numberInput(page, 'Precio Relativo')).toHaveValue('0.025');
+    // En el orden natural: cuánto, cuánto costó, dónde (la web de la tienda ya no es obligatoria).
+    await page.locator('app-select-input[label="En"] select').selectOption({ label: 'Kilogramos' });
+    await numberInput(page, 'Cantidad').fill('1');
+    await numberInput(page, 'Lo que pagaste').fill('25');
+    await expect(page.getByTestId('purchase-unit-price')).toHaveText(/Te sale a 25,00\s€\/kg/);
+    await page.locator('app-text-input[label="Tienda"] input').fill('Resinas Pepe');
     await save(page);
+    await expect(page.locator('ngb-toast', { hasText: 'Compra guardada' })).toBeVisible();
 
     // De vuelta en la ficha del material: 200 g + 1 kg.
-    await expect(numberInput(page, 'Cantidad')).toHaveValue('1200');
+    await expect(numberInput(page, 'Cantidad que tienes')).toHaveValue('1200');
+    await expect(page.getByTestId('material-price')).toContainText(/25,00\s€\/kg/);
     expect(readList(sandbox, 'materials.json')[0]).toMatchObject({ quantity: 1200, lowPrice: 0.025, highPrice: 0.025 });
     const [purchase] = readList(sandbox, 'purchases.json');
     expect(purchase).toMatchObject({ updateMaterialsQuantity: true, updateMaterialsPrice: true, scale: 'kg', quantity: 1 });
@@ -125,22 +133,26 @@ test('un producto enseña su coste y PVP, y registrar producción baja el stock 
   try {
     await goTo(page, 'Productos');
     await tableRow(page, 'Pendientes').locator('a', { hasText: 'Pendientes' }).click();
-    await expect(tableRow(page, 'Gota azul')).toContainText('1.95');
-    await expect(tableRow(page, 'Gota azul')).toContainText('6.44');
+    await expect(tableRow(page, 'Gota azul')).toContainText(/1,95\s€/);
+    await expect(tableRow(page, 'Gota azul')).toContainText(/6,44\s€/);
 
     const variant = await openVariant(page);
-    await expect(numberInput(variant, 'Coste (€)')).toHaveValue('1.95');
-    await expect(numberInput(variant, 'Con imprevistos')).toHaveValue('2.15');
-    await expect(numberInput(variant, 'PVP sugerido')).toHaveValue('6.44');
+    const summary = variant.getByTestId('variant-summary');
+    await expect(summary).toContainText(/Te cuesta hacerla: 1,95\s€/);
+    await expect(summary).toContainText(/2,15\s€ con imprevistos/);
+    await expect(summary).toContainText(/PVP sugerido: 6,44\s€/);
 
-    await variant.getByRole('button', { name: 'Añadir Producción' }).click();
-    const production = page.locator('.modal-dialog', { hasText: 'Añadir producción: Gota azul' });
-    await numberInput(production, 'Unidades Producidas').fill('3');
+    // Desde la ficha de la variante: se cierra y se abre «Piezas hechas», sin ventanas encima de otras (U29).
+    await variant.getByRole('button', { name: 'Apuntar piezas hechas', exact: true }).click();
+    const production = page.locator('.modal-dialog', { hasText: 'Piezas hechas: Pendientes · Gota azul' });
+    await expect(production).toBeVisible();
+    await expect(page.locator('.modal-dialog')).toHaveCount(1);
+    await numberInput(production, 'Cuántas has hecho').fill('3');
     await production.getByRole('button', { name: 'Guardar' }).click();
-    await expect(page.getByText('Producción registrada')).toBeVisible();
+    await expect(page.getByText('Piezas apuntadas')).toBeVisible();
 
-    // La ficha de la variante se refresca sola (L12).
-    await expect(numberInput(variant, 'Unidades Producidas')).toHaveValue('3');
+    // La lista de variantes se refresca sola (L12).
+    await expect(tableRow(page, 'Gota azul').locator('td').nth(3)).toHaveText('3');
     const [resin, rings] = readList(sandbox, 'materials.json');
     expect(resin.quantity).toBe(850);
     expect(rings.quantity).toBe(4);
@@ -148,13 +160,13 @@ test('un producto enseña su coste y PVP, y registrar producción baja el stock 
     expect(readStockMovements(sandbox, 'resina')[0]).toMatchObject({ reason: 'produccion', delta: -150, quantity: 850, ref_label: 'Pendientes · Gota azul ×3' });
 
     // Sin anillas suficientes: avisa antes y, si se acepta, el stock se queda a 0 (no en negativo).
-    await variant.getByRole('button', { name: 'Añadir Producción' }).click();
-    await numberInput(production, 'Unidades Producidas').fill('5');
+    await rowAction(page, 'Gota azul', 'Apuntar hechas');
+    await numberInput(production, 'Cuántas has hecho').fill('5');
     await production.getByRole('button', { name: 'Guardar' }).click();
-    const warning = page.locator('.modal-dialog', { hasText: 'Antes de registrar la producción' });
+    const warning = page.locator('.modal-dialog', { hasText: 'Antes de apuntar las piezas' });
     await expect(warning).toContainText('Hacen falta 10 unidades de «Anillas» y solo hay 4 unidades');
-    await warning.getByRole('button', { name: 'Registrar igualmente' }).click();
-    await expect(numberInput(variant, 'Unidades Producidas')).toHaveValue('8');
+    await warning.getByRole('button', { name: 'Apuntarlas igualmente' }).click();
+    await expect(tableRow(page, 'Gota azul').locator('td').nth(3)).toHaveText('8');
     expect(readList(sandbox, 'materials.json')[1].quantity).toBe(0);
   } finally {
     await app.close();
@@ -168,7 +180,7 @@ test('una variante con un material borrado avisa de que su coste sale más barat
     const variant = await openVariant(page);
     await expect(variant.getByText('Este material ya no existe')).toBeVisible();
     await expect(variant.locator('.alert-warning')).toContainText('más barato de lo real');
-    await expect(numberInput(variant, 'Coste (€)')).toHaveValue('1.75');
+    await expect(variant.getByTestId('variant-summary')).toContainText(/Te cuesta hacerla: 1,75\s€/);
   } finally {
     await app.close();
   }
@@ -179,14 +191,15 @@ test('una venta suma unidades vendidas y sale en el resumen; al borrarla se quit
   const { app, page } = await launchApp(sandbox);
   try {
     await goTo(page, 'Ventas');
-    await page.locator('app-button a', { hasText: 'Nuevo' }).click();
-    await page.locator('app-date-input[label="Fecha de Venta"] input').fill('2026-12-18');
+    await clickNew(page);
+    // Una venta nueva ya lleva la fecha de hoy.
     await pickFromSearch(page, 'Producto', 'Pend', 'Pendientes');
-    await pickFromSearch(page, 'Variante del Producto', 'Gota', 'Gota azul');
-    await page.locator('app-product-sale-selector app-number-input[label="Unidades"] input').fill('2');
-    await page.locator('app-product-sale-selector app-number-input[label="Precio (€)"] input').fill('15');
+    await pickFromSearch(page, 'Variante', 'Gota', 'Gota azul');
+    await page.locator('app-product-sale-selector app-number-input[label="Piezas"] input').fill('2');
+    await page.locator('app-product-sale-selector app-number-input[label="Te pagaron (€)"] input').fill('15');
     await save(page);
 
+    await expect(page.locator('ngb-toast', { hasText: 'Venta guardada' })).toBeVisible();
     await expect(tableRow(page, 'V-00000001')).toBeVisible();
     expect(readList(sandbox, 'products.json')[0].variants[0].unitsSold).toBe(2);
 
@@ -195,6 +208,8 @@ test('una venta suma unidades vendidas y sale en el resumen; al borrarla se quit
     await expect(summary.locator('[data-testid="sales-income"]')).toHaveText(/15,00\s€/);
     await expect(summary.locator('[data-testid="top-products"]')).toContainText('Pendientes');
     await expect(summary.locator('[data-testid="top-products"]')).toContainText('2 vendidos');
+    // La venta es de hoy: cuenta también en «Este mes».
+    await expect(summary.locator('[data-testid="money"] tr', { hasText: 'Ventas' })).toContainText(/15,00\s€\s*15,00\s€/);
 
     await goTo(page, 'Ventas');
     await rowAction(page, 'V-00000001', 'Eliminar');
@@ -211,6 +226,14 @@ test('cambiar los ajustes cambia el PVP sugerido de los productos (L19)', async 
   const { app, page } = await launchApp(sandbox);
   try {
     await goTo(page, 'Ajustes');
+    // Guardar con un campo vacío dice cuál falta; salir con cambios sin guardar pregunta antes.
+    await numberInput(page, 'Multiplicador').fill('');
+    await save(page);
+    await expect(page.locator('ngb-toast', { hasText: 'Falta algo por rellenar' })).toContainText('Multiplicador del PVP');
+    await goTo(page, 'Productos');
+    await page.locator('.modal-dialog', { hasText: '¿Salir sin guardar?' }).getByRole('button', { name: 'Seguir aquí' }).click();
+    await expect(page.locator('h1')).toHaveText('Ajustes');
+
     await numberInput(page, 'Imprevistos').fill('20');
     await numberInput(page, 'Multiplicador').fill('2');
     await expect(page.locator('[data-testid="pricing-example"]')).toContainText(/24,00\s€/);
@@ -221,7 +244,24 @@ test('cambiar los ajustes cambia el PVP sugerido de los productos (L19)', async 
     // 1,95 € × 1,2 × 2 = 4,68 €
     await goTo(page, 'Productos');
     await tableRow(page, 'Pendientes').locator('a', { hasText: 'Pendientes' }).click();
-    await expect(tableRow(page, 'Gota azul')).toContainText('4.68');
+    await expect(tableRow(page, 'Gota azul')).toContainText(/4,68\s€/);
+  } finally {
+    await app.close();
+  }
+});
+
+test('los decimales se escriben con coma, como en cualquier sitio (U20)', async () => {
+  const { app, page } = await launchApp(sandbox);
+  try {
+    await goTo(page, 'Ajustes');
+    const contingency = numberInput(page, 'Imprevistos');
+    await contingency.fill('');
+    // Con el teclado, como lo haría ella (fill() no pasa por la configuración regional).
+    await contingency.pressSequentially('12,5');
+    await save(page);
+    await expect(page.getByText('Ajustes guardados')).toBeVisible();
+    expect(readList(sandbox, 'settings.json')[0].pricing.contingencyPercent).toBe(12.5);
+    await expect(contingency).toHaveValue('12.5');
   } finally {
     await app.close();
   }
@@ -238,7 +278,7 @@ test('entregar un encargo lo cobra, cuenta sus piezas como vendidas y descuenta 
   const { app, page } = await launchApp(sandbox);
   try {
     await goTo(page, 'Encargos');
-    await tableRow(page, 'E-00000001').locator('a', { hasText: 'E-00000001' }).click();
+    await rowAction(page, 'E-00000001', 'Ver');
     await page.getByRole('button', { name: 'Encargo entregado' }).click();
 
     const dialog = page.locator('.modal-dialog', { hasText: 'Entregar encargo' });
@@ -254,8 +294,8 @@ test('entregar un encargo lo cobra, cuenta sus piezas como vendidas y descuenta 
     expect(readList(sandbox, 'tools.json')[0].uses).toBe(2);
 
     // Al modificar el pago ya no se ofrece descontar otra vez.
-    await page.getByRole('button', { name: 'Modificar Pago' }).click();
-    await expect(dialog).toContainText('ya se descontaron del almacén');
+    await page.getByRole('button', { name: 'Cambiar lo cobrado' }).click();
+    await expect(dialog).toContainText('ya se restaron de lo que tienes');
     await expect(dialog.locator('app-check-input')).toHaveCount(0);
   } finally {
     await app.close();

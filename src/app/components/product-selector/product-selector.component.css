@@ -1,0 +1,9 @@
+.piece-cost {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+}
+
+.piece-cost strong {
+    padding-top: 6px;
+}

@@ -1,5 +1,7 @@
-<app-page [title]="title">
-    <form [formGroup]="form">
+<app-page [title]="title"
+          help="products">
+    <form [formGroup]="form"
+          [class.ficha]="isViewAction">
         <section>
             <div class="row">
                 <div class="col-8">
@@ -7,7 +9,7 @@
                         <div class="col-12 p-2">
                             <app-text-input label="Nombre"
                                             [control]="form.controls.name"
-                                            messageWhenValueIsMissing="El nombre del producto es obligatorio"
+                                            messageWhenValueIsMissing="Ponle un nombre"
                                             [readonly]="isViewAction"></app-text-input>
                         </div>
                         <div class="col-12 p-2">
@@ -30,51 +32,32 @@
                               (onClick)="clickOnImage()"
                               style="height: 100%; width: 100%; margin: 0 auto;"></app-icon>
                 </div>
-                <div class="col p-2">
-                    <app-number-input label="Coste de la variante más barata (€)"
-                                      [control]="form.controls.lowPrice"
-                                      [readonly]="true"></app-number-input>
-                </div>
-                <div class="col p-2">
-                    <app-number-input label="Coste de la variante más cara (€)"
-                                      [control]="form.controls.highPrice"
-                                      [readonly]="true"></app-number-input>
-                </div>
-                <div class="col p-2">
-                    <app-number-input label="Coste medio (€)"
-                                      [control]="form.controls.avgPrice"
-                                      [readonly]="true"></app-number-input>
-                </div>
-                <div class="col p-2">
-                    <app-number-input label="Unidades Producidas"
-                                      [control]="form.controls.unitsProduced"
-                                      [readonly]="true"></app-number-input>
-                </div>
-                <div class="col p-2">
-                    <app-number-input label="Unidades Vendidas"
-                                      [control]="form.controls.unitsSold"
-                                      [readonly]="true"></app-number-input>
+                <div class="col-12 p-2 product-summary"
+                     *ngIf="productVariants.length > 0"
+                     data-testid="product-summary">
+                    <span>Te cuesta hacerlo: <strong>{{costText}}</strong></span>
+                    <span>PVP sugerido: <strong>{{priceText}}</strong></span>
+                    <span>Hechas: <strong>{{unitsProduced}}</strong></span>
+                    <span>Vendidas: <strong>{{unitsSold}}</strong></span>
                 </div>
             </div>
-            <div class="row mt-2"
-                 *ngIf="!loadingVariants">
-                <div class="col-12">
-                    <h2>Variaciones del Producto ({{productVariants.length}})</h2>
-                </div>
-                <div class="col-12">
-                    <app-button text="Nueva Variación"
+            <div class="row mt-2">
+                <div class="col-12 d-flex align-items-center gap-3 mb-2">
+                    <h2 class="mb-0">Variantes ({{productVariants.length}})</h2>
+                    <app-button text="Nueva variante"
                                 type="primary"
                                 [outline]="true"
-                                style="margin-right: 5px; float: right;"
                                 (onClick)="newProductVariant()"
                                 *ngIf="!isViewAction"></app-button>
                 </div>
+                <div class="col-12 mb-2 text-secondary-light"
+                     *ngIf="!isViewAction">
+                    Cada variante es una versión del producto (otro color, otro tamaño...) con sus materiales y herramientas: con ellos se calcula lo que te cuesta.
+                </div>
                 <div class="col-12"
                      *ngIf="productVariants.length > 0">
-                    <app-datatable [columns]="columns"
+                    <app-datatable [columns]="isViewAction ? viewColumns : columns"
                                    [data]="productVariants"
-                                   [showRowNumber]="true"
-                                   [showCheckbox]="true"
                                    keyField="id"
                                    (onRowAction)="handleRowAction($event)">
 
@@ -82,41 +65,35 @@
                 </div>
                 <div class="col-12"
                      *ngIf="productVariants.length == 0">
-                    No hay variaciones de productos
-                </div>
-            </div>
-            <div *ngIf="loadingVariants">
-                <app-spinner></app-spinner>
-            </div>
-        </section>
-        <section>
-            <div class="row justify-content-center">
-                <div class="col-auto p-2">
-                    <app-button text="Editar"
-                                type="primary"
-                                style="margin-right: 5px;"
-                                (onClick)="edit()"
-                                *ngIf="isViewAction"></app-button>
-                    <app-button text="Guardar"
-                                type="primary"
-                                style="margin-right: 5px;"
-                                (onClick)="save(false)"
-                                [disabled]="form.invalid"
-                                *ngIf="!isViewAction"></app-button>
-                    <app-button text="Guardar y Nuevo"
-                                type="primary"
-                                [outline]="true"
-                                style="margin-right: 5px;"
-                                (onClick)="save(true)"
-                                [disabled]="form.invalid"
-                                *ngIf="!isViewAction"></app-button>
-                    <app-button text="Cancelar"
-                                type="secondary"
-                                (onClick)="cancel()"></app-button>
+                    Este producto todavía no tiene variantes. Crea una por cada versión que hagas (por ejemplo, «Gota azul» y «Gota dorada»).
                 </div>
             </div>
         </section>
+        <div class="ficha-buttons">
+            <ng-container *ngIf="isViewAction">
+                <app-button text="Editar"
+                            type="primary"
+                            (onClick)="edit()"></app-button>
+                <app-button text="Volver"
+                            type="secondary"
+                            (onClick)="back()"></app-button>
+            </ng-container>
+            <ng-container *ngIf="!isViewAction">
+                <app-button text="Guardar"
+                            type="primary"
+                            (onClick)="save(false)"></app-button>
+                <app-button *ngIf="isNewAction"
+                            text="Guardar y añadir otro"
+                            type="primary"
+                            [outline]="true"
+                            (onClick)="save(true)"></app-button>
+                <app-button text="Cancelar"
+                            type="secondary"
+                            (onClick)="back()"></app-button>
+            </ng-container>
+        </div>
     </form>
 </app-page>
 <app-product-variant-modal #productVariantModal></app-product-variant-modal>
+<app-add-production-modal #addProductionModal></app-add-production-modal>
 <app-image-viewer-modal #imageViewerModal></app-image-viewer-modal>

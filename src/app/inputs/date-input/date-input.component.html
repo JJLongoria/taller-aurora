@@ -1,26 +1,22 @@
 <div [ngClass]="floatingLabel ? 'form-floating' : ''">
     <label *ngIf="label && !floatingLabel"
            class="form-label text-truncate"><span *ngIf="isRequired"
-              style="margin-right: 5px; color: red">*</span>{{label}} <app-icon *ngIf="help"
-                  [height]="15"
-                  src="help.svg"
-                  [ngbTooltip]="help"></app-icon></label>
+              class="required-mark"
+              aria-hidden="true">*</span>{{label}} <app-help-tip *ngIf="help" [text]="help"></app-help-tip></label>
     <div class="input-group">
         <input type="date"
                [name]="name"
                class="form-control"
                [placeholder]="placeholder"
                [readonly]="readonly"
-               [formControl]="control">
+               (blur)="onBlur()"
+               [formControl]="inputControl">
         <ng-content></ng-content>
     </div>
     <label *ngIf="label && floatingLabel"
-           class="form-label text-truncate">{{label}} <app-icon *ngIf="help"
-                  [height]="15"
-                  src="help.svg"
-                  [ngbTooltip]="help"></app-icon></label>
+           class="form-label text-truncate">{{label}} <app-help-tip *ngIf="help" [text]="help"></app-help-tip></label>
     <div *ngIf="control.invalid && (control.dirty || control.touched)"
-         class="text-danger mt-1">
+         class="text-danger mt-1 field-error">
         <div *ngIf="control.errors?.['required']" class="text-danger">
             {{messageWhenValueIsMissing}}
         </div>

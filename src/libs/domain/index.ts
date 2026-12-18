@@ -10,3 +10,4 @@ export * from './stock';
 export * from './stock-movements';
 export * from './summary';
 export * from './units';
+export * from './search';

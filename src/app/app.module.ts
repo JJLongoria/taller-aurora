@@ -6,7 +6,6 @@ import { NgbModule } from '@ng-bootstrap/ng-bootstrap';
 
 import { AppComponent } from './app.component';
 import { TitleBarComponent } from './components/title-bar/title-bar.component';
-import { FooterComponent } from './components/footer/footer.component';
 import { ToastsComponent } from './components/toasts/toasts.component';
 import { HeaderComponent } from './components/header/header.component';
 import { NotificationsComponent } from './components/notifications/notifications.component';
@@ -14,11 +13,11 @@ import { InputComponent } from './base/input/input.component';
 import { ModalComponent } from './base/modal/modal.component';
 import { NotificationModalComponent } from './components/notification-modal/notification-modal.component';
 import { DatatableComponent } from './components/datatable/datatable.component';
+import { ListComponent } from './components/list/list.component';
 import { IconComponent } from './components/icon/icon.component';
 import { ButtonComponent } from './components/button/button.component';
 import { CheckInputComponent } from './inputs/check-input/check-input.component';
 import { DateInputComponent } from './inputs/date-input/date-input.component';
-import { DualSelectInputComponent } from './inputs/dual-select-input/dual-select-input.component';
 import { EmailInputComponent } from './inputs/email-input/email-input.component';
 import { FileInputComponent } from './inputs/file-input/file-input.component';
 import { NumberInputComponent } from './inputs/number-input/number-input.component';
@@ -29,10 +28,8 @@ import { TextInputComponent } from './inputs/text-input/text-input.component';
 import { TextareaInputComponent } from './inputs/textarea-input/textarea-input.component';
 import { MaterialPageComponent } from './pages/material-page/material-page.component';
 import { PageComponent } from './base/page/page.component';
-import { FreeSelectInputComponent } from './inputs/free-select-input/free-select-input.component';
 import { CategoryModalComponent } from './components/category-modal/category-modal.component';
 import { SpinnerComponent } from './components/spinner/spinner.component';
-import { PaginationComponent } from './components/pagination/pagination.component';
 import { PurchasePageComponent } from './pages/purchase-page/purchase-page.component';
 import { PurchasesPageComponent } from './pages/purchases-page/purchases-page.component';
 import { OrdersPageComponent } from './pages/orders-page/orders-page.component';
@@ -48,7 +45,6 @@ import { MaterialSelectorComponent } from './components/material-selector/materi
 import { ClientsPageComponent } from './pages/clients-page/clients-page.component';
 import { ClientPageComponent } from './pages/client-page/client-page.component';
 import { ProductSelectorComponent } from './components/product-selector/product-selector.component';
-import { PriceCalculatorModalComponent } from './components/price-calculator-modal/price-calculator-modal.component';
 import { SurfaceCalculatorComponent } from './components/surface-calculator/surface-calculator.component';
 import { PurchaseMaterialSelectorComponent } from './components/purchase-material-selector/purchase-material-selector.component';
 import { SearchInputComponent } from './inputs/search-input/search-input.component';
@@ -56,7 +52,6 @@ import { PillComponent } from './components/pill/pill.component';
 import { LinkComponent } from './components/link/link.component';
 import { OrderDeliveredModalComponent } from './components/order-delivered-modal/order-delivered-modal.component';
 import { AddProductionModalComponent } from './components/add-production-modal/add-production-modal.component';
-import { AddSalesModalComponent } from './components/add-sales-modal/add-sales-modal.component';
 import { SalesPageComponent } from './pages/sales-page/sales-page.component';
 import { SalePageComponent } from './pages/sale-page/sale-page.component';
 import { ProductSaleSelectorComponent } from './components/product-sale-selector/product-sale-selector.component';
@@ -76,6 +71,11 @@ import { PurchasesHelpPageComponent } from './pages/help/pages/purchases-help-pa
 import { ClientsHelpPageComponent } from './pages/help/pages/clients-help-page/clients-help-page.component';
 import { OrdersHelpPageComponent } from './pages/help/pages/orders-help-page/orders-help-page.component';
 import { SalesHelpPageComponent } from './pages/help/pages/sales-help-page/sales-help-page.component';
+import { HelpTipComponent } from './components/help-tip/help-tip.component';
+import { ProductionHelpPageComponent } from './pages/help/pages/production-help-page/production-help-page.component';
+import { PricesHelpPageComponent } from './pages/help/pages/prices-help-page/prices-help-page.component';
+import { DeletingHelpPageComponent } from './pages/help/pages/deleting-help-page/deleting-help-page.component';
+import { BackupsHelpPageComponent } from './pages/help/pages/backups-help-page/backups-help-page.component';
 import { ImageUrlPipe } from './pipes/image-url.pipe';
 
 
@@ -84,7 +84,6 @@ import { ImageUrlPipe } from './pipes/image-url.pipe';
     ImageUrlPipe,
     AppComponent,
     TitleBarComponent,
-    FooterComponent,
     ToastsComponent,
     HeaderComponent,
     NotificationsComponent,
@@ -92,11 +91,11 @@ import { ImageUrlPipe } from './pipes/image-url.pipe';
     ModalComponent,
     NotificationModalComponent,
     DatatableComponent,
+    ListComponent,
     IconComponent,
     ButtonComponent,
     CheckInputComponent,
     DateInputComponent,
-    DualSelectInputComponent,
     EmailInputComponent,
     FileInputComponent,
     NumberInputComponent,
@@ -107,10 +106,8 @@ import { ImageUrlPipe } from './pipes/image-url.pipe';
     TextareaInputComponent,
     MaterialPageComponent,
     PageComponent,
-    FreeSelectInputComponent,
     CategoryModalComponent,
     SpinnerComponent,
-    PaginationComponent,
     PurchasePageComponent,
     PurchasesPageComponent,
     OrdersPageComponent,
@@ -126,7 +123,6 @@ import { ImageUrlPipe } from './pipes/image-url.pipe';
     ClientsPageComponent,
     ClientPageComponent,
     ProductSelectorComponent,
-    PriceCalculatorModalComponent,
     SurfaceCalculatorComponent,
     PurchaseMaterialSelectorComponent,
     SearchInputComponent,
@@ -134,7 +130,6 @@ import { ImageUrlPipe } from './pipes/image-url.pipe';
     LinkComponent,
     OrderDeliveredModalComponent,
     AddProductionModalComponent,
-    AddSalesModalComponent,
     SalesPageComponent,
     SalePageComponent,
     ProductSaleSelectorComponent,
@@ -154,6 +149,11 @@ import { ImageUrlPipe } from './pipes/image-url.pipe';
     ClientsHelpPageComponent,
     OrdersHelpPageComponent,
     SalesHelpPageComponent,
+    HelpTipComponent,
+    ProductionHelpPageComponent,
+    PricesHelpPageComponent,
+    DeletingHelpPageComponent,
+    BackupsHelpPageComponent,
   ],
   imports: [
     BrowserModule,

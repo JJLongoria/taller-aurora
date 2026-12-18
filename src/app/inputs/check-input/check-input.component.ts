@@ -2,12 +2,17 @@ import { Component, Input, OnInit } from '@angular/core';
 import { FormControl } from '@angular/forms';
 import { InputComponent } from 'src/app/base/input/input.component';
 
+let nextCheckId = 0;
+
 @Component({
   selector: 'app-check-input',
   templateUrl: './check-input.component.html',
   styleUrls: ['./check-input.component.css']
 })
 export class CheckInputComponent extends InputComponent implements OnInit {
+
+  /** Para que pulsar el texto también marque la casilla (U28). */
+  readonly inputId = `check-${++nextCheckId}`;
 
   @Input() override control: FormControl<boolean | null> = new FormControl<boolean | null>(null);
   @Input() override set readonly(value: boolean) {

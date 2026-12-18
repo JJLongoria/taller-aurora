@@ -1,0 +1,6 @@
+
+.product-summary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 32px;
+}

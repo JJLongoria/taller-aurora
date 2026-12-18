@@ -1,6 +1,7 @@
 import { Component, EventEmitter, Input, OnInit, Output, ViewChild } from '@angular/core';
 import { FormControl, FormGroup, Validators } from '@angular/forms';
 import { ProductService } from 'src/app/services/product.service';
+import { firstValue, formatMoney } from 'src/libs/domain';
 import { IProduct, IProductVariant } from 'src/libs/types/product.interface';
 import { ProductVariantViewerModalComponent } from '../product-variant-viewer-modal/product-variant-viewer-modal.component';
 import { ProductViewerModalComponent } from '../product-viewer-modal/product-viewer-modal.component';
@@ -21,6 +22,12 @@ export class ProductSelectorComponent implements OnInit {
   @Input() isNewAction: boolean = true;
   @Input() index = 0;
   @Input() showCost = true;
+
+  /** Lo que cuestan las piezas de esta línea (con su cantidad). */
+  get costText(): string {
+    const cost = this.formGroup.controls.cost.value;
+    return cost === null || cost === undefined ? '—' : formatMoney(cost);
+  }
   @Input() formGroup = new FormGroup({
     productId: new FormControl<string | string[] | null>(null, [Validators.required]),
     productVariantId: new FormControl<string | string[] | null>(null, [Validators.required]),
@@ -37,58 +44,44 @@ export class ProductSelectorComponent implements OnInit {
   ) { }
 
   ngOnInit(): void {
-    this.formGroup.controls.productId.valueChanges.subscribe((value: string | string[] | null) => {
-      const val = Array.isArray(value) ? value[0] : value;
-      this.product = this.productService.findById(val || '');
-      if (this.product) {
-        this.productVariants = this.product.variants || [];
-      } else {
-        this.productVariants = [];
+    this.formGroup.controls.productId.valueChanges.subscribe(() => {
+      this.loadProduct();
+      // La variante elegida era de otro producto: hay que elegirla otra vez.
+      const variantId = firstValue(this.formGroup.controls.productVariantId.value);
+      if (variantId && !this.productVariants.some((variant) => variant.id === variantId)) {
+        this.formGroup.controls.productVariantId.setValue(null);
       }
+      this.loadVariant();
+      this.updateCost();
     });
-    this.formGroup.controls.productVariantId.valueChanges.subscribe((value: string | string[] | null) => {
-      const val = Array.isArray(value) ? value[0] : value;
-      if (val && this.product) {
-        this.variant = this.product.variants?.find(v => v.id === val);
-      } else {
-        this.variant = undefined;
-      }
+    this.formGroup.controls.productVariantId.valueChanges.subscribe(() => {
+      this.loadVariant();
+      this.updateCost();
     });
-    this.formGroup.controls.quantity.valueChanges.subscribe((value: number | null) => {
-      if (this.product && this.variant) {
-        const variantCost = this.productService.calculateVariantCost(this.variant);
-        this.formGroup.controls.cost.setValue(variantCost * (value || 0));
-        this.onCostChange.emit();
-      } else {
-        this.formGroup.controls.cost.setValue(null);
-      }
-    });
-    if (this.formGroup.controls.productId.value) {
-      const val = Array.isArray(this.formGroup.controls.productId.value) ? this.formGroup.controls.productId.value[0] : this.formGroup.controls.productId.value;
-      this.product = this.productService.findById(val || '');
-      if (this.product) {
-        this.productVariants = this.product.variants || [];
-      } else {
-        this.productVariants = [];
-      }
-    }
-    if (this.formGroup.controls.productVariantId.value) {
-      const val = Array.isArray(this.formGroup.controls.productVariantId.value) ? this.formGroup.controls.productVariantId.value[0] : this.formGroup.controls.productVariantId.value;
-      if (val && this.product) {
-        this.variant = this.product.variants?.find(v => v.id === val);
-      } else {
-        this.variant = undefined;
-      }
-    }
+    this.formGroup.controls.quantity.valueChanges.subscribe(() => this.updateCost());
+    this.loadProduct();
+    this.loadVariant();
     if (this.formGroup.controls.quantity.value) {
-      if (this.product && this.variant) {
-        const variantCost = this.productService.calculateVariantCost(this.variant);
-        this.formGroup.controls.cost.setValue(variantCost * (this.formGroup.controls.quantity.value || 0));
-        this.onCostChange.emit();
-      } else {
-        this.formGroup.controls.cost.setValue(null);
-      }
+      this.updateCost();
     }
+  }
+
+  private loadProduct() {
+    this.product = this.productService.findById(firstValue(this.formGroup.controls.productId.value) || '');
+    this.productVariants = this.product?.variants || [];
+  }
+
+  private loadVariant() {
+    const variantId = firstValue(this.formGroup.controls.productVariantId.value);
+    this.variant = variantId && this.product ? this.product.variants?.find(v => v.id === variantId) : undefined;
+  }
+
+  /** Coste de estas piezas: el de la variante por cuántas. Se recalcula al cambiar cualquiera de las tres cosas. */
+  private updateCost() {
+    const quantity = this.formGroup.controls.quantity.value || 0;
+    const cost = this.product && this.variant ? this.productService.calculateVariantCost(this.variant) * quantity : null;
+    this.formGroup.controls.cost.setValue(cost);
+    this.onCostChange.emit();
   }
 
   removeProduct() {
@@ -96,22 +89,12 @@ export class ProductSelectorComponent implements OnInit {
   }
 
   previewProduct() {
-    try {
-      const val = Array.isArray(this.formGroup.controls.productId.value) ? this.formGroup.controls.productId.value[0] : this.formGroup.controls.productId.value;
-      this.productViewerModal.open(val || '');
-    } catch (error) {
-
-    }
+    this.productViewerModal.open(firstValue(this.formGroup.controls.productId.value) || '');
   }
 
   previewVariant() {
-    try {
-      const productId = Array.isArray(this.formGroup.controls.productId.value) ? this.formGroup.controls.productId.value[0] : this.formGroup.controls.productId.value;
-      const val = Array.isArray(this.formGroup.controls.productVariantId.value) ? this.formGroup.controls.productVariantId.value[0] : this.formGroup.controls.productVariantId.value;
-      this.productVariantViewerModal.open(productId || '', val || '');
-    } catch (error) {
-
-    }
+    const productId = firstValue(this.formGroup.controls.productId.value) || '';
+    this.productVariantViewerModal.open(productId, firstValue(this.formGroup.controls.productVariantId.value) || '');
   }
 
 }

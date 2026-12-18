@@ -1,23 +1,52 @@
-<app-page [title]="title">
-    <form [formGroup]="form">
+<app-page [title]="title"
+          help="clients">
+    <form [formGroup]="form"
+          [class.ficha]="isViewAction">
         <section>
             <div class="row">
                 <div class="col-6 p-2">
                     <app-text-input label="Nombre"
                                     [control]="form.controls.name"
                                     [readonly]="isViewAction"
-                                    messageWhenValueIsMissing="El nombre del cliente es obligatorio"></app-text-input>
+                                    messageWhenValueIsMissing="Ponle un nombre"></app-text-input>
                 </div>
                 <div class="col-6 p-2">
-                    <app-text-input label="Alias"
+                    <app-text-input label="Cómo la conoces"
                                     [control]="form.controls.alias"
+                                    help="Otro nombre para encontrarla: «Carmen, la vecina», el nombre de su tienda..."
                                     [readonly]="isViewAction"></app-text-input>
+                </div>
+                <div class="col-6 p-2">
+                    <app-text-input label="Teléfono"
+                                    [control]="form.controls.phone"
+                                    [readonly]="isViewAction"></app-text-input>
+                </div>
+                <div class="col-6 p-2">
+                    <app-text-input label="Email"
+                                    [control]="form.controls.email"
+                                    [readonly]="isViewAction"></app-text-input>
+                </div>
+                <div class="col-12 p-2">
+                    <app-text-input label="Dirección"
+                                    [control]="form.controls.address"
+                                    help="Para los envíos."
+                                    [readonly]="isViewAction"></app-text-input>
+                </div>
+                <div class="col-12 p-2">
+                    <app-textarea-input label="Notas"
+                                        [control]="form.controls.notes"
+                                        help="Lo que quieras recordar: lo que le gusta, si tiene alergia a algún metal, su talla de anillo..."
+                                        [readonly]="isViewAction"></app-textarea-input>
                 </div>
             </div>
             <div *ngIf="!isNewAction"
                  class="row">
-                <div class="col-12 mt-2">
-                    <h2>Encargos del Cliente</h2>
+                <div class="col-12 mt-4 d-flex align-items-center gap-3">
+                    <h2 class="mb-0">Sus encargos</h2>
+                    <app-button text="Nuevo encargo"
+                                type="primary"
+                                [outline]="true"
+                                (onClick)="newOrder()"></app-button>
                 </div>
                 <div class="col-12"
                      *ngIf="orders.length > 0"
@@ -29,36 +58,32 @@
                 </div>
                 <div class="col-12 text-align-center"
                      *ngIf="orders.length == 0">
-                    No hay encargos registrados para este cliente
+                    Todavía no te ha hecho ningún encargo.
                 </div>
             </div>
         </section>
-        <section>
-            <div class="row justify-content-center">
-                <div class="col-auto p-2">
-                    <app-button text="Editar"
-                                type="primary"
-                                style="margin-right: 5px;"
-                                (onClick)="edit()"
-                                *ngIf="isViewAction"></app-button>
-                    <app-button text="Guardar"
-                                type="primary"
-                                style="margin-right: 5px;"
-                                (onClick)="save(false)"
-                                [disabled]="form.invalid"
-                                *ngIf="!isViewAction"></app-button>
-                    <app-button text="Guardar y Nuevo"
-                                type="primary"
-                                [outline]="true"
-                                style="margin-right: 5px;"
-                                (onClick)="save(true)"
-                                [disabled]="form.invalid"
-                                *ngIf="!isViewAction"></app-button>
-                    <app-button text="Cancelar"
-                                type="secondary"
-                                (onClick)="cancel()"></app-button>
-                </div>
-            </div>
-        </section>
+        <div class="ficha-buttons">
+            <ng-container *ngIf="isViewAction">
+                <app-button text="Editar"
+                            type="primary"
+                            (onClick)="edit()"></app-button>
+                <app-button text="Volver"
+                            type="secondary"
+                            (onClick)="back()"></app-button>
+            </ng-container>
+            <ng-container *ngIf="!isViewAction">
+                <app-button text="Guardar"
+                            type="primary"
+                            (onClick)="save(false)"></app-button>
+                <app-button *ngIf="isNewAction"
+                            text="Guardar y añadir otro"
+                            type="primary"
+                            [outline]="true"
+                            (onClick)="save(true)"></app-button>
+                <app-button text="Cancelar"
+                            type="secondary"
+                            (onClick)="back()"></app-button>
+            </ng-container>
+        </div>
     </form>
 </app-page>

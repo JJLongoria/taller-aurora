@@ -1,7 +1,7 @@
 import { IMaterial } from 'src/libs/types/material.interface';
 import { IProductMaterial, IProductVariant } from 'src/libs/types/product.interface';
 import { ITool } from 'src/libs/types/tool.interface';
-import { firstValue, roundMoney, toNumber } from './numbers';
+import { firstValue, formatNumber, roundMoney, toNumber } from './numbers';
 import { toBaseQuantity } from './units';
 
 /** Cómo se pasa del coste al precio de venta sugerido. Se cambia en «Ajustes». */
@@ -148,5 +148,20 @@ export function orderPricing(cost: number, settings: PricingSettings = DEFAULT_P
     estimatedCost,
     price,
     estimatedProfit: roundMoney(price - estimatedCost),
+  };
+}
+
+export interface PricingHelp {
+  cost: string;
+  estimatedCost: string;
+  suggestedPrice: string;
+}
+
+/** Explicaciones cortas (para los «?») de los números de precio, con los ajustes que haya. */
+export function pricingHelp(settings: PricingSettings = DEFAULT_PRICING): PricingHelp {
+  return {
+    cost: 'Sus materiales, al precio más caro que has pagado, más el coste por uso de las herramientas.',
+    estimatedCost: `El coste más un ${formatNumber(settings.contingencyPercent)} % por lo que se pierde o sale mal. Se cambia en «Ajustes».`,
+    suggestedPrice: `El coste con imprevistos por ${formatNumber(settings.markup)}. Es solo una ayuda: el precio lo decides tú.`,
   };
 }

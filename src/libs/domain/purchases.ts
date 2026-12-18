@@ -1,6 +1,6 @@
 import { IMaterial } from 'src/libs/types/material.interface';
 import { IPurchase } from 'src/libs/types/purchase.interface';
-import { roundTo, toNumber } from './numbers';
+import { firstValue, formatNumber, roundTo, toNumber } from './numbers';
 import { addChange, StockChanges, withoutZeroChanges } from './stock';
 import { isPerUnitPurchase, MaterialUnit, materialUnitOfPurchase, toBaseQuantity } from './units';
 
@@ -23,11 +23,35 @@ export function purchaseUnits(purchase: PurchaseData): number {
   return units > 0 ? units : Math.max(1, purchase.materialIds?.length ?? 0);
 }
 
+/** Lo que se compró, como se dice: «1 kg», «3 × 10 g», «50 unidades», «100 ml». */
+export function formatPurchaseQuantity(purchase: PurchaseData): string {
+  const unit = materialUnitOfPurchase(purchase.priceCalculation);
+  const quantity = toNumber(purchase.quantity);
+  let amount: string;
+  if (unit === 'u' || !unit) {
+    amount = `${formatNumber(quantity, 3)} ${quantity === 1 ? 'unidad' : 'unidades'}`;
+  } else {
+    const scale = firstValue(purchase.scale as string | string[] | undefined) || unit;
+    amount = `${formatNumber(quantity, 3)} ${scale.replace(/2$/, '²')}`;
+  }
+  return isPerUnitPurchase(purchase.priceCalculation) ? `${formatNumber(purchaseUnits(purchase), 0)} × ${amount}` : amount;
+}
+
 /** Precio por unidad base (€/g, €/l, €/u, €/m, €/m²). 0 si faltan datos. */
 export function purchaseUnitPrice(purchase: PurchaseData): number {
   const quantity = purchaseQuantityPerMaterial(purchase) * purchaseUnits(purchase);
   const total = toNumber(purchase.totalPrice);
   return quantity > 0 && total > 0 ? roundTo(total / quantity, 6) : 0;
+}
+
+/**
+ * Precio de un material que no tiene compras apuntadas (U23): «me costó 49 € por 1.640 g».
+ * Por unidad base, como el de las compras. `undefined` si falta algo o no tiene sentido.
+ */
+export function initialUnitPrice(paid: number | null | undefined, amount: number | null | undefined): number | undefined {
+  const total = toNumber(paid);
+  const quantity = toNumber(amount);
+  return total > 0 && quantity > 0 ? roundTo(total / quantity, 6) : undefined;
 }
 
 /** Lo que una compra suma al stock. Vacío si la compra no actualiza cantidades. */

@@ -115,6 +115,10 @@ export abstract class BaseDataService<T extends { id: string }> implements Servi
       if (typeof value === 'string' && typeof queryVal === 'string') {
         return StrUtils.containsIgnoreCase(value, queryVal);
       }
+      // «false» es «no marcado»: los datos de la versión antigua no siempre guardan la casilla.
+      if (queryVal === false) {
+        return !value;
+      }
       return value == queryVal;
     }));
   }
@@ -172,6 +176,29 @@ export abstract class BaseDataService<T extends { id: string }> implements Servi
     const [element] = this.data.splice(index, 1);
     this.persist([], [id]);
     return element;
+  }
+
+  /** Añade un registro nuevo. Dice si se ha guardado (si no, ya se ha avisado y se ha vuelto a cargar la lista). */
+  addOne(data: T): Promise<boolean> {
+    this.prepareNew(data);
+    this.data.push(data);
+    return this.persist([data]);
+  }
+
+  /** Guarda los cambios de un registro. Dice si se ha guardado. */
+  saveOne(data: T): Promise<boolean> {
+    this.replace(data.id, data);
+    return this.persist([data]);
+  }
+
+  /** Elimina un registro. Dice si se ha guardado; si el id no existe, no hace nada y dice que no. */
+  removeById(id: string): Promise<boolean> {
+    const index = this.data.findIndex((element) => element.id === id);
+    if (index < 0) {
+      return Promise.resolve(false);
+    }
+    this.data.splice(index, 1);
+    return this.persist([], [id]);
   }
 
   /** Guarda estos registros tal como están ahora (tras cambiarlos directamente en sus objetos). */

@@ -1,5 +1,7 @@
 import { ModuleWithProviders } from '@angular/core';
-import { Routes, Route, RouterModule } from '@angular/router';
+import { Routes, Route, RouterModule, RouteReuseStrategy } from '@angular/router';
+import { FreshPageStrategy } from './base/detail-page/fresh-page.strategy';
+import { UnsavedChangesGuard } from './base/detail-page/unsaved-changes.guard';
 import { BackupsPageComponent } from './pages/backups-page/backups-page.component';
 import { SettingsPageComponent } from './pages/settings-page/settings-page.component';
 import { ClientPageComponent } from './pages/client-page/client-page.component';
@@ -13,6 +15,10 @@ import { ProductsHelpPageComponent } from './pages/help/pages/products-help-page
 import { PurchasesHelpPageComponent } from './pages/help/pages/purchases-help-page/purchases-help-page.component';
 import { SalesHelpPageComponent } from './pages/help/pages/sales-help-page/sales-help-page.component';
 import { ToolsHelpPageComponent } from './pages/help/pages/tools-help-page/tools-help-page.component';
+import { ProductionHelpPageComponent } from './pages/help/pages/production-help-page/production-help-page.component';
+import { PricesHelpPageComponent } from './pages/help/pages/prices-help-page/prices-help-page.component';
+import { DeletingHelpPageComponent } from './pages/help/pages/deleting-help-page/deleting-help-page.component';
+import { BackupsHelpPageComponent } from './pages/help/pages/backups-help-page/backups-help-page.component';
 import { HomePageComponent } from './pages/home-page/home-page.component';
 import { MaterialPageComponent } from './pages/material-page/material-page.component';
 import { MaterialsPageComponent } from './pages/materials-page/materials-page.component';
@@ -32,51 +38,62 @@ const appRoutes: Routes = [
 
     { path: 'purchases', component: PurchasesPageComponent },
     { path: 'purchases/:materialId', component: PurchasesPageComponent },
-    { path: 'purchase/:action', component: PurchasePageComponent },
-    { path: 'purchase/:action/:id', component: PurchasePageComponent },
+    { path: 'purchase/:action', component: PurchasePageComponent, canDeactivate: [UnsavedChangesGuard] },
+    { path: 'purchase/:action/:id', component: PurchasePageComponent, canDeactivate: [UnsavedChangesGuard] },
 
     { path: 'tools', component: ToolsPageComponent },
-    { path: 'tool/:action', component: ToolPageComponent },
-    { path: 'tool/:action/:id', component: ToolPageComponent },
+    { path: 'tool/:action', component: ToolPageComponent, canDeactivate: [UnsavedChangesGuard] },
+    { path: 'tool/:action/:id', component: ToolPageComponent, canDeactivate: [UnsavedChangesGuard] },
 
     { path: 'orders', component: OrdersPageComponent },
     { path: 'orders/:clientId', component: OrdersPageComponent },
-    { path: 'order/:action', component: OrderPageComponent },
-    { path: 'order/:action/:id', component: OrderPageComponent },
+    { path: 'order/:action', component: OrderPageComponent, canDeactivate: [UnsavedChangesGuard] },
+    { path: 'order/:action/:id', component: OrderPageComponent, canDeactivate: [UnsavedChangesGuard] },
 
     { path: 'clients', component: ClientsPageComponent },
-    { path: 'client/:action', component: ClientPageComponent },
-    { path: 'client/:action/:id', component: ClientPageComponent },
+    { path: 'client/:action', component: ClientPageComponent, canDeactivate: [UnsavedChangesGuard] },
+    { path: 'client/:action/:id', component: ClientPageComponent, canDeactivate: [UnsavedChangesGuard] },
 
     { path: 'products', component: ProductsPageComponent },
-    { path: 'product/:action', component: ProductPageComponent },
-    { path: 'product/:action/:id', component: ProductPageComponent },
+    { path: 'product/:action', component: ProductPageComponent, canDeactivate: [UnsavedChangesGuard] },
+    { path: 'product/:action/:id', component: ProductPageComponent, canDeactivate: [UnsavedChangesGuard] },
 
     { path: 'materials', component: MaterialsPageComponent },
-    { path: 'material/:action', component: MaterialPageComponent },
-    { path: 'material/:action/:id', component: MaterialPageComponent },
+    { path: 'material/:action', component: MaterialPageComponent, canDeactivate: [UnsavedChangesGuard] },
+    { path: 'material/:action/:id', component: MaterialPageComponent, canDeactivate: [UnsavedChangesGuard] },
 
     { path: 'sales', component: SalesPageComponent },
-    { path: 'sale/:action', component: SalePageComponent },
-    { path: 'sale/:action/:id', component: SalePageComponent },
+    { path: 'sale/:action', component: SalePageComponent, canDeactivate: [UnsavedChangesGuard] },
+    { path: 'sale/:action/:id', component: SalePageComponent, canDeactivate: [UnsavedChangesGuard] },
 
     { path: 'backups', component: BackupsPageComponent },
-    { path: 'settings', component: SettingsPageComponent },
+    { path: 'settings', component: SettingsPageComponent, canDeactivate: [UnsavedChangesGuard] },
 
     {
         path: 'help', component: HelpComponent, children: [
-            { path: '', component: IntroductionPageComponent },
+            // Los temas y su orden están en `pages/help/help-topics.ts`.
+            { path: '', pathMatch: 'full', redirectTo: 'introduction' },
             { path: 'introduction', component: IntroductionPageComponent },
             { path: 'materials', component: MaterialsHelpPageComponent },
             { path: 'tools', component: ToolsHelpPageComponent },
             { path: 'purchases', component: PurchasesHelpPageComponent },
             { path: 'products', component: ProductsHelpPageComponent },
+            { path: 'production', component: ProductionHelpPageComponent },
+            { path: 'prices', component: PricesHelpPageComponent },
             { path: 'clients', component: ClientsHelpPageComponent },
             { path: 'orders', component: OrdersHelpPageComponent },
             { path: 'sales', component: SalesHelpPageComponent },
+            { path: 'deleting', component: DeletingHelpPageComponent },
+            { path: 'backups', component: BackupsHelpPageComponent },
         ]
     },
 ];
 
-export const appRoutingProviders: any[] = [];
-export const routing: ModuleWithProviders<Route> = RouterModule.forRoot(appRoutes, { useHash: true });
+export const appRoutingProviders: any[] = [
+    { provide: RouteReuseStrategy, useClass: FreshPageStrategy },
+];
+export const routing: ModuleWithProviders<Route> = RouterModule.forRoot(appRoutes, {
+    useHash: true,
+    // Si se cancela una navegación (por ejemplo, para no perder cambios), el historial queda como estaba.
+    canceledNavigationResolution: 'computed',
+});

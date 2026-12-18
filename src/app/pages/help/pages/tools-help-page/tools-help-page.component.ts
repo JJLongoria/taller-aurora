@@ -1,15 +1,8 @@
-import { Component, OnInit } from '@angular/core';
+import { Component } from '@angular/core';
 
+/** Tema de la ayuda. Los estilos son los de `.help-topic` en `src/styles.css`. */
 @Component({
   selector: 'app-tools-help-page',
   templateUrl: './tools-help-page.component.html',
-  styleUrls: ['./tools-help-page.component.css']
 })
-export class ToolsHelpPageComponent implements OnInit {
-
-  constructor() { }
-
-  ngOnInit(): void {
-  }
-
-}
+export class ToolsHelpPageComponent { }

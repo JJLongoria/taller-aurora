@@ -36,7 +36,7 @@ export function describeStockMovement(movement: Pick<StockMovement, 'reason' | '
     case 'compra-borrada':
       return `Compra${ref} borrada`;
     case 'produccion':
-      return movement.refLabel ? `Producción: ${movement.refLabel}` : 'Producción';
+      return movement.refLabel ? `Piezas hechas: ${movement.refLabel}` : 'Piezas hechas';
     case 'encargo':
       return `Encargo${ref} entregado`;
     default:

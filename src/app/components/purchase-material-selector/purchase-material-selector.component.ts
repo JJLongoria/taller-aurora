@@ -3,7 +3,7 @@ import { FormControl, FormGroup, Validators } from '@angular/forms';
 import { CategoryService } from 'src/app/services/category.service';
 import { MaterialService } from 'src/app/services/material.service';
 import { IMaterial } from 'src/libs/types/material.interface';
-import { MATERIAL_PRICE_CALCULATION } from 'src/libs/utils/constants.utils';
+import { firstValue, formatPriceRange, formatQuantity } from 'src/libs/domain';
 import { MaterialViewerModalComponent } from '../material-viewer-modal/material-viewer-modal.component';
 
 @Component({
@@ -19,14 +19,16 @@ export class PurchaseMaterialSelectorComponent implements OnInit {
   @Input() isEditAction: boolean = false;
   @Input() isNewAction: boolean = true;
   @Input() index = 0;
+  /** Se puede quitar (no si es el único material de la compra). */
+  @Input() canRemove = true;
   @Input() formGroup = new FormGroup({
-    materialId: new FormControl<string | null>(null, [Validators.required]),
+    materialId: new FormControl<string | string[] | null>(null, [Validators.required]),
   });
 
   material?: IMaterial;
-  priceCalculation?: string;
-  categories?: string;
-  quantityMagnitude?: string;
+  quantityText = '';
+  priceText = '';
+  categories = '';
 
   constructor(
     public readonly materialService: MaterialService,
@@ -34,38 +36,32 @@ export class PurchaseMaterialSelectorComponent implements OnInit {
   ) { }
 
   ngOnInit(): void {
-    this.formGroup.controls.materialId.valueChanges.subscribe((value) => {
-      if (value) {
-        this.loadData(Array.isArray(value) ? value[0] : value);
-      }
-    });
-    if (this.formGroup.controls.materialId.value) {
-      this.loadData(Array.isArray(this.formGroup.controls.materialId.value) ? this.formGroup.controls.materialId.value[0] : this.formGroup.controls.materialId.value);
-    }
+    this.formGroup.controls.materialId.valueChanges.subscribe((value) => this.loadData(firstValue(value)));
+    this.loadData(firstValue(this.formGroup.controls.materialId.value));
   }
 
   removeMaterial() {
     this.onRemove.emit(this.index);
   }
 
-  loadData(materialId: string) {
-    this.material = this.materialService.findById(materialId);
-    const priceData = MATERIAL_PRICE_CALCULATION[this.material?.priceCalculation || 'g'];
-    this.priceCalculation = priceData.label;
-    this.quantityMagnitude = this.material.quantity === 1 ? priceData.singular : priceData.plural;
-    const catTmp: string[] = [];
-    this.material?.categoryIds.forEach((catId) => {
-      catTmp.push(this.categoryService.findById(catId)?.name);
-    });
-    this.categories = catTmp.join(', ');
+  loadData(materialId: string | null | undefined) {
+    this.material = materialId ? this.materialService.findById(materialId) : undefined;
+    if (!this.material) {
+      return;
+    }
+    const unit = this.material.priceCalculation;
+    this.quantityText = formatQuantity(this.material.quantity ?? 0, unit);
+    this.priceText = formatPriceRange(this.material.lowPrice, this.material.highPrice, unit);
+    this.categories = (this.material.categoryIds ?? [])
+      .map((id) => this.categoryService.findById(id)?.name)
+      .filter((name): name is string => !!name)
+      .join(', ');
   }
 
   previewMaterial() {
-    try {
-      const val = Array.isArray(this.formGroup.controls.materialId.value) ? this.formGroup.controls.materialId.value[0] : this.formGroup.controls.materialId.value;
-      this.materialViewerModal.open(val || '');
-    } catch (error) {
-
+    const materialId = firstValue(this.formGroup.controls.materialId.value);
+    if (materialId) {
+      this.materialViewerModal.open(materialId);
     }
   }
 

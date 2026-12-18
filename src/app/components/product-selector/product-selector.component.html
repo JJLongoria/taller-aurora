@@ -3,14 +3,15 @@
         <app-search-input label="Producto"
                           [control]="formGroup.controls.productId"
                           model="Product"
-                          messageWhenRecordsNotFound="No se encontraron productos"
-                          messageWhenValueIsMissing="El producto es obligatorio"
+                          messageWhenRecordsNotFound="No hay ningún producto así"
+                          messageWhenValueIsMissing="Elige el producto"
                           [disabled]="isViewAction"
                           [required]="true">
             <app-button type="secondary"
                         [outline]="true"
                         srcIcon="preview.svg"
                         [iconSize]="15"
+                        title="Ver el producto"
                         (onClick)="previewProduct()"
                         [disabled]="!formGroup.controls.productId.value">
 
@@ -18,12 +19,12 @@
         </app-search-input>
     </div>
     <div class="col-4">
-        <app-search-input label="Variante del Producto"
+        <app-search-input label="Variante"
                           [control]="formGroup.controls.productVariantId"
                           [records]="productVariants"
                           model="ProductVariant"
-                          messageWhenRecordsNotFound="No se encontraron variantes de producto asociadas al producto seleccionado"
-                          messageWhenValueIsMissing="La variante del producto es obligatoria"
+                          messageWhenRecordsNotFound="Este producto no tiene ninguna variante así"
+                          messageWhenValueIsMissing="Elige la variante"
                           [disabled]="isViewAction || !formGroup.controls.productId.value"
                           *ngIf="!loadingVariants"
                           [required]="true">
@@ -31,6 +32,7 @@
                         [outline]="true"
                         srcIcon="preview.svg"
                         [iconSize]="15"
+                        title="Ver la variante"
                         (onClick)="previewVariant()"
                         [disabled]="!formGroup.controls.productVariantId.value">
             </app-button>
@@ -39,22 +41,22 @@
                      [size]="5"></app-spinner>
     </div>
     <div class="col">
-        <app-number-input label="Cantidad"
+        <app-number-input label="Cuántas"
                           [control]="formGroup.controls.quantity"
-                          messageWhenValueIsMissing="La cantidad es obligatoria"
-                          messageWhenWrongMinValue="La cantidad debe ser mayor que 0"
+                          messageWhenValueIsMissing="Escribe cuántas"
+                          messageWhenWrongMinValue="Como mínimo 1"
                           [disabled]="isViewAction || !formGroup.controls.productVariantId.value"
                           [required]="true"></app-number-input>
     </div>
-    <div class="col"
+    <div class="col piece-cost"
          *ngIf="showCost">
-        <app-number-input label="Coste (€)"
-                          [control]="formGroup.controls.cost"
-                          [disabled]="true"></app-number-input>
+        <span class="form-label">Te cuesta</span>
+        <strong>{{costText}}</strong>
     </div>
     <div class="col-auto pt-3"
          *ngIf="!isViewAction">
         <app-button type="danger"
+                    title="Quitar esta pieza"
                     (onClick)="removeProduct()"
                     srcIcon="trash.svg"></app-button>
     </div>

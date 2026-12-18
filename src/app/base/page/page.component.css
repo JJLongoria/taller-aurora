@@ -1,0 +1,17 @@
+.page-title {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+}
+.page-help-link {
+    flex-shrink: 0;
+    text-decoration: none;
+    white-space: nowrap;
+}
+.page-help-link:hover {
+    text-decoration: underline;
+}
+.page-help-link img {
+    vertical-align: -3px;
+}

@@ -8,42 +8,41 @@
     --red: #ff0000;
     --white-grey: #f7f7f7;
     --white-grey-transparent: #f7f7f7d5;
-    font-size: 14px;
+    /* Letra de 16 px (U32): todo lo demás va en rem o hereda de aquí. */
+    font-size: 16px;
+    /* Enlaces en un azul claro que se lee sobre el fondo oscuro (el de Bootstrap se queda en 3:1). */
+    --bs-link-color: #6ea8fe;
+    --bs-link-color-rgb: 110, 168, 254;
+    --bs-link-hover-color: #9ec5fe;
+    --bs-link-hover-color-rgb: 158, 197, 254;
 }
-
 body,
 html {
     width: 100%;
-    height: 100;
+    height: 100%;
     overflow: hidden;
 }
-
 * {
     margin: 0;
     padding: 0;
     box-sizing: border-box;
     font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
-    font-size: 14px;
     scrollbar-width: thin;
     scrollbar-color: var(--grey) var(--dark-grey);
     color: var(--white-grey-transparent);
     color-scheme: dark;
 }
-
 *::-webkit-scrollbar {
     width: 10px;
     height: 10px;
 }
-
 *::-webkit-scrollbar-track {
     background-color: var(--dark-grey);
 }
-
 *::-webkit-scrollbar-thumb {
     box-shadow: inset 0 0 6px rgba(0, 0, 0, 0.3);
     background-color: var(--light-grey);
 }
-
 main {
     position: absolute;
     top: 30px;
@@ -52,7 +51,6 @@ main {
     background-color: rgb(33, 37, 41);
     color: var(--white-grey-transparent);
 }
-
 #titlebar {
     width: 100%;
     height: 30px;
@@ -61,7 +59,6 @@ main {
     top: 0;
     left: 0;
 }
-
 #titlebar nav {
     display: block;
     width: 100%;
@@ -69,7 +66,6 @@ main {
     background-color: var(--grey);
     -webkit-app-region: drag;
 }
-
 #titlebar nav #winTitle {
     width: 30%;
     height: 100%;
@@ -78,7 +74,6 @@ main {
     float: left;
     padding: 0 0 0 1em;
 }
-
 #titlebar nav #buttons {
     float: right;
     width: 150px;
@@ -87,7 +82,6 @@ main {
     background-color: var(--grey);
     -webkit-app-region: no-drag;
 }
-
 #buttons #minimize,
 #buttons #maximize,
 #buttons #restore,
@@ -99,38 +93,37 @@ main {
     color: var(--white-grey-transparent);
     transition: all ease-in-out .2s;
 }
-
 #buttons #minimize:hover,
 #buttons #maximize:hover,
 #buttons #restore:hover {
     background-color: var(--dark-grey);
 }
-
 #buttons #closeWindow:hover {
     background-color: var(--red);
 }
-
-
 .text-danger {
     color: rgb(220, 53, 69) !important;
 }
-
 .form-control {
     background-color: var(--grey) !important;
     color: var(--white) !important;
 }
-
 .form-select {
     background-color: var(--grey) !important;
     color: var(--white) !important;
+    /* La flecha del desplegable, clara para que se vea sobre el fondo oscuro. */
+    --bs-form-select-bg-img: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23dee2e6' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
 }
-
+/* El texto de ejemplo de los campos tiene que leerse (U33). */
+.form-control::placeholder {
+    color: #8f959b;
+    opacity: 1;
+}
 .form-control.ng-invalid.ng-touched {
     border-color: rgb(220, 53, 69) !important;
     box-shadow: 0 0 0 5px rgba(65, 16, 21, 0.288) !important;
     outline: 0 none !important;
 }
-
 .form-control:focus {
     background-color: var(--grey) !important;
     color: var(--white) !important;
@@ -138,7 +131,6 @@ main {
     outline: 0 !important;
     box-shadow: 0 0 0 .25rem rgba(13, 110, 253, .25) !important;
 }
-
 .form-select:focus {
     background-color: var(--grey) !important;
     color: var(--white) !important;
@@ -146,23 +138,19 @@ main {
     outline: 0 !important;
     box-shadow: 0 0 0 .25rem rgba(13, 110, 253, .25) !important;
 }
-
 .form-select.ng-invalid.ng-touched {
     border-color: rgb(220, 53, 69) !important;
     box-shadow: 0 0 0 5px rgba(65, 16, 21, 0.288) !important;
     outline: 0 none !important;
 }
-
 .form-control:read-only {
     background-color: var(--dark-grey) !important;
     color: var(--white-grey) !important;
 }
-
 .form-select:disabled {
     background-color: var(--dark-grey) !important;
     color: var(--white-grey) !important;
 }
-
 .header {
     width: 100%;
     height: 60px;
@@ -172,73 +160,64 @@ main {
     background-color: var(--dark-grey);
     border-bottom: 1px solid var(--light-grey);
 }
-
 .content {
     display: block;
     left: 0;
-    height: calc(100% - 90px);
+    /* «main» ya deja fuera la barra de título: aquí solo se resta el menú. */
+    height: calc(100% - 60px);
     overflow: auto;
 }
-
-.footer {
-    padding-left: 10px;
-    height: 30px;
-    line-height: 30px;
-    width: 100%;
-    vertical-align: middle;
-}
-
 .body {
     width: 95%;
     height: 100%;
     margin: 0px auto;
 }
-
 #statusBar {
     width: 60%;
     min-width: 60%;
     float: left;
     display: block;
 }
-
 #infoBar {
     width: 40%;
     float: right;
     display: block;
 }
-
 .tableData {
     height: 300px;
     max-height: 300px;
     width: 100%;
 }
-
 .modal-header {
     background-color: var(--grey);
 }
-
+/* La × de cerrar, bien visible sobre el fondo oscuro. */
+.modal-header .btn-close {
+    opacity: 0.85;
+    padding: 0.6rem;
+}
+.modal-header .btn-close:hover,
+.modal-header .btn-close:focus-visible {
+    opacity: 1;
+}
 .modal-footer {
     background-color: var(--grey);
 }
-
 .list-group-item {
     background-color: var(--grey);
     color: var(--white);
     vertical-align: middle;
 }
-
 .list-group-item-inner {
     border-color: #999999;
     background-color: var(--light-grey);
     color: var(--white);
     vertical-align: middle;
 }
-
 .list-group-item-icon {
     float: left;
     width: 25px;
 }
-
 .list-group-item-actions {
     width: 125px;
     color: var(--white);
@@ -246,121 +225,67 @@ main {
     vertical-align: middle;
     float: right;
 }
-
 .list-group-item-content {
     max-width: calc(100% - 150px);
     color: var(--white);
     float: left;
 }
-
 .clickable {
     cursor: pointer;
 }
-
 .list-group-item-action:hover {
     background-color: var(--dark-grey) !important;
     color: var(--white) !important;
 }
-
 .setupActions {
     margin-top: 10px;
 }
-
 .btn-setup-list-action {
     float: right;
     margin-left: 5px;
 }
-
 .table {
     color: var(--white);
 }
-
 .calendar-day {
     height: 70px;
 }
-
 .calendar-clickable {
     cursor: pointer;
 }
-
 .calendar-weekend {
     background-color: var(--dark-grey);
 }
-
 .modal-alert {
     height: auto;
     z-index: 10000;
 }
-
 .list {
     height: 250px;
     min-height: 250px;
     max-height: 250px;
     overflow-y: auto;
 }
-
 .list-fluid {
     max-height: 250px;
     overflow-y: auto;
 }
-
 .pageTitle {
     margin-top: 20px;
     margin-bottom: 20px;
 }
-
-.pageSection {
-    margin-top: 20px;
-}
-
-.output-label {
-    font-size: 10px;
-    color: #999999;
-    display: block;
-}
-
-.output-text {
-    font-size: 12px;
-    display: block;
-}
-
-.tab-text {
-    color: var(--white);
-    font-size: 14px;
-}
-
-.tab-text:hover {
-    color: var(--white);
-}
-
-.tab-text.active {
-    color: var(--grey);
-    font-weight: bold;
-    font-size: 14px;
-}
-
-.accordion-header {
-    background-color: var(--grey);
-    padding: 14px;
-    cursor: pointer;
-    user-select: none;
-}
-
 .abs-center {
     width: fit-content;
     margin: 0px auto;
 }
-
 .pagination .page-link {
     background: var(--grey);
     color: var(--white);
 }
-
 .pagination .page-link:hover {
     background: var(--dark-grey);
     color: var(--white);
 }
-
 .main-menu {
     width: 100%;
     height: 100%;
@@ -373,7 +298,6 @@ main {
     padding-top: 5px;
     user-select: none;
 }
-
 .menu-item {
     display: inline-block;
     padding: 4px;
@@ -386,38 +310,30 @@ main {
     white-space: nowrap;
     box-sizing: border-box;
 }
-
 .menu-item:hover {
     background-color: var(--light-grey);
     cursor: default;
 }
-
 label {
     color: #adb5bd;
 }
-
 .modal-title {
     color: #adb5bd;
 }
-
 .modal-section-title {
     padding: 5px 0px;
 }
-
 .offcanvas {
     width: 500px;
 }
-
 .table-fixed {
     overflow: auto;
 }
-
 .table-fixed thead th {
     position: sticky;
     top: 0;
     z-index: 1;
 }
-
 .dot {
     height: 22px;
     width: 22px;
@@ -425,45 +341,180 @@ label {
     border-radius: 50%;
     display: inline-block;
 }
-
 .list-group-item-dark {
     background-color: var(--dark-grey) !important;
     color: var(--white) !important;
 }
-
 .input-group-text-dark {
     background-color: var(--dark-grey) !important;
     color: var(--white) !important;
 }
-
 .dropdown-menu-dark {
     background-color: var(--dark-grey) !important;
     color: var(--white) !important;
 }
-
 .dropdown-list-item-dark {
     background-color: var(--dark-grey) !important;
     color: var(--white) !important;
 }
-
 .dropdown-item-dark {
     background-color: var(--dark-grey) !important;
     color: var(--white) !important;
 }
-
 .dropdown-item-dark:hover {
     background-color: var(--grey) !important;
     color: var(--white) !important;
 }
-
-.nav-tabs .nav-link {
-    color: var(--white) !important;
-    font-size: 14px !important;
-    font-weight: bold !important;
+/* Campos obligatorios: el asterisco, en un rojo que se lee sobre el fondo oscuro. */
+.required-mark {
+    margin-right: 5px;
+    color: #ff6b6b;
 }
-
-.nav-tabs .nav-link.active {
-    color: #222222 !important;
-    font-size: 14px !important;
-    font-weight: bold !important;
+/*
+ * Fichas en modo consulta (U26): los campos se leen como texto, no como un formulario apagado.
+ * La página pone la clase «ficha» en su formulario cuando solo se está mirando.
+ */
+.ficha .form-control,
+.ficha .form-select,
+.ficha .form-control:disabled,
+.ficha .form-select:disabled,
+.ficha .form-control:read-only {
+    background-color: transparent !important;
+    border-color: transparent !important;
+    padding-left: 0;
+    color: var(--white) !important;
+    opacity: 1;
+    box-shadow: none !important;
+    resize: none;
+}
+.ficha .form-select {
+    background-image: none !important;
+}
+.ficha .form-label {
+    color: #aeb4ba;
+    margin-bottom: 0;
+}
+.ficha .required-mark,
+.ficha .field-error,
+.ficha .input-group-text-dark {
+    display: none;
+}
+.ficha .form-control::placeholder {
+    color: transparent;
+}
+/* Un campo vacío que solo se mira enseña «—», para que se vea que no tiene nada. */
+.ficha .form-control.shows-dash::placeholder {
+    color: #8f959b;
+}
+/* Mirando la ficha, las casillas se leen igual de bien que el resto (sin el gris de «desactivada»). */
+.ficha .form-check-input:disabled,
+.ficha .form-check-input:disabled ~ .form-check-label {
+    opacity: 1;
+}
+/* Los textos largos ocupan lo que su contenido, sin dejar un hueco del tamaño del cuadro. */
+.ficha textarea.form-control {
+    field-sizing: content;
+    min-height: 0;
+    resize: none;
+}
+/* Mirando la ficha no se quitan categorías. */
+.ficha .badge .btn-close {
+    display: none;
+}
+/* Botones de abajo de las fichas. */
+.ficha-buttons {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    padding: 16px 0 24px;
+}
+/* Explicaciones en gris claro, legibles sobre el fondo oscuro. */
+.text-secondary-light {
+    color: #aeb4ba;
+}
+/* Las casillas se marcan también pulsando su texto. */
+.form-check-label {
+    cursor: pointer;
+}
+.form-check-input:disabled ~ .form-check-label {
+    cursor: default;
+}
+/* Una casilla en una fila de campos: a la altura de los cuadros, no de sus títulos. */
+.check-cell {
+    display: flex;
+    align-items: flex-end;
+    padding-bottom: 14px !important;
+}
+/* Temas de la ayuda. */
+.help-topic {
+    max-width: 52rem;
+    line-height: 1.6;
+}
+.help-topic h2 {
+    margin-bottom: 0.75rem;
+}
+.help-topic h3 {
+    font-size: 1.25rem;
+    margin: 2rem 0 0.75rem;
+}
+.help-topic p,
+.help-topic ul,
+.help-topic ol,
+.help-topic dl {
+    margin-bottom: 0.9rem;
+}
+.help-topic ul,
+.help-topic ol {
+    padding-left: 1.5rem;
+}
+.help-topic li {
+    margin-bottom: 0.35rem;
+}
+.help-topic dt {
+    margin-top: 0.6rem;
+}
+.help-topic dd {
+    margin-left: 1.5rem;
+}
+.help-topic figure {
+    margin: 1rem 0 1.75rem;
+}
+.help-topic figure img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    border: 1px solid #495057;
+    border-radius: 0.375rem;
+}
+.help-topic figcaption {
+    color: #aeb4ba;
+    font-size: 0.9rem;
+    margin-top: 0.4rem;
+}
+/* Un consejo o un aviso dentro del texto. */
+.help-note {
+    border-left: 4px solid #3d8bfd;
+    background-color: rgba(61, 139, 253, 0.1);
+    padding: 0.75rem 1rem;
+    border-radius: 0.25rem;
+    margin: 1rem 0 1.25rem;
+}
+.help-note.warning {
+    border-left-color: #ffc107;
+    background-color: rgba(255, 193, 7, 0.08);
+}
+.help-topic .example-table {
+    width: auto;
+}
+.help-topic .example-table td:last-child,
+.help-topic .example-table th:last-child {
+    text-align: right;
+    white-space: nowrap;
+}
+/*
+ * Las etiquetas de los campos recortan el texto largo («text-truncate»). En «inline-block», con el
+ * desbordamiento oculto se apoyaban por abajo y quedaban unos 6 px más altas que una etiqueta normal.
+ */
+.form-label.text-truncate {
+    display: block;
 }

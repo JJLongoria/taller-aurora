@@ -84,6 +84,21 @@ describe('BaseDataService', () => {
       expect(openInPage.price).toBe(10);
     });
 
+    it('addOne, saveOne y removeById dicen si se ha guardado, para avisar solo cuando es verdad', async () => {
+      const { ipc, service } = make();
+      await loaded(service);
+      const added = { id: '', name: 'Cadena dorada' };
+      expect(await service.addOne(added)).toBe(true);
+      expect(ipc.db['items'].map((i) => i.name)).toContain('Cadena dorada');
+      expect(await service.saveOne({ ...added, price: 4 })).toBe(true);
+      expect(ipc.db['items'].find((i) => i.id === added.id)?.price).toBe(4);
+      expect(await service.removeById(added.id)).toBe(true);
+      expect(await service.removeById('no-existe')).toBe(false);
+      ipc.failSaves = true;
+      expect(await service.removeById('a')).toBe(false);
+      expect(service.findById('a')).toBeDefined(); // se ha vuelto a cargar lo guardado
+    });
+
     it('un registro creado que no se pudo guardar desaparece de la lista', async () => {
       const { ipc, service } = make();
       await loaded(service);
@@ -132,6 +147,16 @@ describe('BaseDataService', () => {
       const { service } = make();
       await loaded(service);
       expect(service.find({})).toHaveLength(3);
+    });
+
+    it('«false» encuentra también las casillas sin guardar (datos de la versión antigua)', async () => {
+      const { service } = make([
+        { id: 'a', name: 'Molde', broken: false },
+        { id: 'b', name: 'Lámpara' },
+        { id: 'c', name: 'Pistola', broken: true },
+      ] as Item[]);
+      await loaded(service);
+      expect(service.find({ broken: false } as any).map((i) => i.id)).toEqual(['a', 'b']);
     });
 
     it('no ejecuta código que venga en la búsqueda', async () => {

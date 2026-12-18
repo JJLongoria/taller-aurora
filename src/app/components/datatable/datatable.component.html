@@ -5,7 +5,8 @@
                 <th *ngFor="let column of columns"
                     [className]="getHeaderClass(column)"
                     [style]="getHeaderStyle(column)">
-                    <span>{{ column.label || column.name }}</span>
+                    <span *ngIf="column.label !== ''; else hiddenLabel">{{ column.label || column.name }}</span>
+                    <ng-template #hiddenLabel><span class="visually-hidden">{{ column.name === 'actions' ? 'Acciones' : column.name }}</span></ng-template>
                     <span *ngIf="column.actions"
                           style="float: right; margin-right: 5px;"
                           ngbDropdown>
@@ -72,10 +73,11 @@
                         </span>
                         <span *ngIf="!column.typeAttributes?.showAsMenu">
                             <span *ngFor="let action of getActions(column.rowActions, row)"
-                                  style="margin-left: 5px;">
+                                  class="row-action">
                                 <app-button *ngIf="action.icon && column.typeAttributes?.collapse"
                                             icon="{{action.icon.name}}"
                                             srcIcon="{{action.icon.src}}"
+                                            [title]="action.tooltip || action.label"
                                             (onClick)="handleRowAction(action, row, rowIndex)"></app-button>
                                 <app-button *ngIf="action.icon && !column.typeAttributes?.collapse"
                                             icon="{{action.icon.name}}"
@@ -83,15 +85,23 @@
                                             [text]="action.label"
                                             [iconPosition]="action.icon.position"
                                             (onClick)="handleRowAction(action, row, rowIndex)"></app-button>
-                                <app-button *ngIf="!action.icon"
-                                            [text]="action.label"
-                                            (onClick)="handleRowAction(action, row, rowIndex)"></app-button>
+                                <button *ngIf="!action.icon"
+                                        type="button"
+                                        class="btn btn-sm btn-outline-{{action.variant || 'light'}}"
+                                        [attr.title]="action.tooltip || null"
+                                        (click)="handleRowAction(action, row, rowIndex)">{{action.label}}</button>
                             </span>
                         </span>
                     </span>
                     <span *ngIf="column.type !== 'action' && column.type !== 'boolean' && column.link && !column.link.onClick"><a [routerLink]="getLink(row, column)" class="link-light link-offset-2 link-underline-opacity-25 link-underline-opacity-100-hover">{{ getCellData(row, column) }}</a></span>
                     <span *ngIf="column.type !== 'action' && column.type !== 'boolean' && column.link && column.link.onClick"><a herf="#" class="link-light link-offset-2 link-underline-opacity-25 link-underline-opacity-100-hover clickable" (click)="column.link.onClick(row, rowIndex)">{{ getCellData(row, column) }}</a></span>
                     <span *ngIf="column.type !== 'action' && column.type !== 'boolean' && !column.link">{{ getCellData(row, column) }}</span>
+                    <ng-container *ngIf="column.badge && column.badge(row) as badge">
+                        <span class="badge ms-2 bg-{{badge.variant}}"
+                              [class.text-dark]="badge.variant === 'warning' || badge.variant === 'info'">{{badge.text}}</span>
+                    </ng-container>
+                    <div *ngIf="column.subtitle && column.subtitle(row) as subtitle"
+                         class="cell-subtitle">{{subtitle}}</div>
                     <span *ngIf="column.type !== 'action' && column.type === 'boolean'">
                         <app-check-input [value]="getCellData(row, column)"
                                          [readonly]="true"

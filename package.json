@@ -10,6 +10,7 @@
     "test:watch": "vitest",
     "test:e2e": "ng build --base-href ./ && playwright test",
     "electron": "ng build --base-href \"./\" && electron . --remote-debugging-port=9222",
+    "capturas-ayuda": "ng build --base-href ./ && playwright test --config tests/capturas/playwright.config.ts ayuda && ng build --base-href ./",
     "package": "ng build --base-href ./ && electron-packager . \"El Taller de Aurora - Gestion\" --platform=win32 --arch=x64 --overwrite --out=release --ignore=\"^/(src|tests|docs|release|node_modules|data|test-results|playwright-report|\\.dev-data|\\.angular|\\.vscode|\\.claude)($|/)\" --ignore=\"^/(angular\\.json|tsconfig.*\\.json|playwright\\.config\\.ts|vitest\\.config\\.mts|package-lock\\.json|[A-Z]+\\.md|\\.[a-z]+rc|\\.editorconfig|\\.gitignore)$\"",
     "dist": "npm run package"
   },

@@ -1,7 +1,5 @@
-import { ThisReceiver } from '@angular/compiler';
 import { Component, Input } from '@angular/core';
 import { FormControl, Validators } from '@angular/forms';
-import { read } from '@popperjs/core';
 
 @Component({
   selector: 'app-input',

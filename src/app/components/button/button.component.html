@@ -2,6 +2,8 @@
         class="btn {{styleClass}}"
         [style]="style"
         [disabled]="disabled"
+        [attr.title]="title || null"
+        [attr.aria-label]="!text && title ? title : null"
         (click)="onclick($event)"
         type="button">
     <app-icon *ngIf="(icon || srcIcon) && iconPosition === 'left'"
@@ -17,6 +19,8 @@
 <a *ngIf="asLink"
    class="btn {{styleClass}}"
    [routerLink]="href"
+   [attr.title]="title || null"
+   [attr.aria-label]="!text && title ? title : null"
    [style]="style">
     <app-icon *ngIf="(icon || srcIcon) && iconPosition === 'left'"
               [name]="icon"

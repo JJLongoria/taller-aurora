@@ -1,4 +1,4 @@
-import { firstValue, roundQuantity, toNumber } from './numbers';
+import { firstValue, roundQuantity, roundTo, toNumber } from './numbers';
 
 /** Unidad en la que se guarda el stock y el precio de un material. */
 export type MaterialUnit = 'g' | 'l' | 'u' | 'm' | 'm2';
@@ -50,6 +50,33 @@ export const SCALES: Readonly<Record<string, Readonly<Record<string, Scale>>>> =
     m2: { label: 'Metros cuadrados', multiplier: 1 },
   },
 };
+
+/**
+ * Escalas que se ofrecen al apuntar una compra (U24): las de siempre. Las demás (decagramos,
+ * hectómetros...) siguen valiendo en las compras antiguas, pero no se proponen.
+ */
+export const COMMON_SCALES: Readonly<Record<MaterialUnit, readonly string[]>> = {
+  g: ['g', 'kg'],
+  l: ['ml', 'l'],
+  u: [],
+  m: ['cm', 'm'],
+  m2: ['cm2', 'm2'],
+};
+
+/**
+ * Modo de compra según la unidad del material y cuántos materiales lleva: con uno, la unidad
+ * («g»); con varios, un pack con la misma cantidad de cada uno («g/u»). Las cosas que se cuentan
+ * («u») no pueden ir en pack: `undefined`.
+ */
+export function purchaseModeFor(unit: MaterialUnit | null | undefined, materials: number): PurchaseMode | undefined {
+  if (!unit || !isMaterialUnit(unit)) {
+    return undefined;
+  }
+  if (materials <= 1) {
+    return unit;
+  }
+  return unit === 'u' ? undefined : `${unit}/u` as PurchaseMode;
+}
 
 /** Claves antiguas escritas al revés (L2): se guardaron compras con ellas. */
 const LEGACY_PURCHASE_MODES: Readonly<Record<string, PurchaseMode>> = {
@@ -123,4 +150,41 @@ export function formatQuantity(quantity: number, unit: string | null | undefined
     return text;
   }
   return `${text} ${quantity === 1 ? names.singular : names.plural}`;
+}
+
+/**
+ * Precio por unidad del material, en la escala en que se entiende mejor: la resina a «29,90 €/kg»
+ * (no a «0,0299 €/g»), un pigmento a «0,299 €/g», unos ganchos a «0,24 €/unidad».
+ */
+export function formatUnitPrice(price: number, unit: string | null | undefined): string {
+  const { factor, symbol } = priceScale(toNumber(price), unit);
+  return `${formatPriceNumber(toNumber(price) * factor)}\u00a0€/${symbol}`;
+}
+
+/** Precio más bajo y más alto pagados: «26,60 – 29,90 €/kg», o uno solo si son iguales. */
+export function formatPriceRange(lowPrice: number, highPrice: number, unit: string | null | undefined): string {
+  const low = toNumber(lowPrice);
+  const high = toNumber(highPrice);
+  if (low <= 0 && high <= 0) {
+    return 'Sin precio';
+  }
+  if (low <= 0 || high <= 0 || roundTo(low, 6) === roundTo(high, 6)) {
+    return formatUnitPrice(Math.max(low, high), unit);
+  }
+  const { factor, symbol } = priceScale(Math.max(low, high), unit);
+  return `${formatPriceNumber(low * factor)} – ${formatPriceNumber(high * factor)}\u00a0€/${symbol}`;
+}
+
+const PRICE_SYMBOLS: Readonly<Record<MaterialUnit, string>> = { g: 'g', l: 'l', u: 'unidad', m: 'm', m2: 'm²' };
+
+function priceScale(price: number, unit: string | null | undefined): { factor: number; symbol: string } {
+  if (unit === 'g' && price > 0 && price < 0.1) {
+    return { factor: 1000, symbol: 'kg' };
+  }
+  return { factor: 1, symbol: PRICE_SYMBOLS[unit as MaterialUnit] ?? 'unidad' };
+}
+
+/** Céntimos, y hasta 3 decimales cuando es menos de un euro (0,065 €). */
+function formatPriceNumber(value: number): string {
+  return roundTo(value, value < 1 ? 3 : 2).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: value < 1 ? 3 : 2 });
 }

@@ -1,10 +1,8 @@
 <div [ngClass]="floatingLabel ? 'form-floating' : ''">
     <label *ngIf="label && !floatingLabel"
            class="form-label text-truncate"><span *ngIf="isRequired"
-              style="margin-right: 5px; color: red">*</span>{{label}} <app-icon *ngIf="help"
-                  [height]="15"
-                  src="help.svg"
-                  [ngbTooltip]="help"></app-icon></label>
+              class="required-mark"
+              aria-hidden="true">*</span>{{label}} <app-help-tip *ngIf="help" [text]="help"></app-help-tip></label>
     <div class="input-group dropdown"
          ngbDropdown
          #dropdown="ngbDropdown"
@@ -48,10 +46,7 @@
         </ul>
     </div>
     <label *ngIf="label && floatingLabel"
-           class="form-label">{{label}} <app-icon *ngIf="help"
-                  [height]="15"
-                  src="help.svg"
-                  [ngbTooltip]="help"></app-icon></label>
+           class="form-label">{{label}} <app-help-tip *ngIf="help" [text]="help"></app-help-tip></label>
     <div *ngIf="multiple && selectedRecords.length > 0"
          style="margin-top: 3px;">
         <app-pill *ngFor="let record of selectedRecords; index as i"
@@ -62,7 +57,7 @@
                   (onRemove)="onRemovePill(i)"></app-pill>
     </div>
     <div *ngIf="control.invalid && (control.dirty || control.touched)"
-         class="text-danger mt-1">
+         class="text-danger mt-1 field-error">
         <div *ngIf="control.errors?.['required']" class="text-danger">
             {{messageWhenValueIsMissing}}
         </div>

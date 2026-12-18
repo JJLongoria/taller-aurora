@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  formatPurchaseQuantity, initialUnitPrice,
   materialPriceRange, purchaseQuantityPerMaterial, purchaseStockChanges, purchaseStockDelta, purchaseUnitPrice,
   validatePurchase,
 } from 'src/libs/domain';
@@ -134,5 +135,33 @@ describe('validar una compra', () => {
 
   it('acepta materiales en metros para una compra «Metros/Unidad» con la clave antigua (L2)', () => {
     expect(validatePurchase(purchase({ materialIds: ['cinta'], priceCalculation: 'u/m' as never, units: 1 }), materials)).toEqual([]);
+  });
+});
+
+describe('cantidad de una compra, como se dice', () => {
+  it('con su escala, o en unidades', () => {
+    expect(formatPurchaseQuantity(purchase({ priceCalculation: 'g', quantity: 1.5, scale: 'kg' }))).toBe('1,5 kg');
+    expect(formatPurchaseQuantity(purchase({ priceCalculation: 'l', quantity: 100, scale: 'ml' }))).toBe('100 ml');
+    expect(formatPurchaseQuantity(purchase({ priceCalculation: 'm2', quantity: 2, scale: 'm2' }))).toBe('2 m²');
+    expect(formatPurchaseQuantity(purchase({ priceCalculation: 'u', quantity: 50, scale: '' }))).toBe('50 unidades');
+    expect(formatPurchaseQuantity(purchase({ priceCalculation: 'u', quantity: 1, scale: '' }))).toBe('1 unidad');
+  });
+
+  it('los paquetes de varias unidades', () => {
+    expect(formatPurchaseQuantity(purchase({ priceCalculation: 'g/u', quantity: 10, scale: 'g', units: 3, materialIds: ['a', 'b', 'c'] }))).toBe('3 × 10 g');
+  });
+});
+
+describe('precio inicial de un material sin compras (U23)', () => {
+  it('lo que costó entre la cantidad, por unidad base', () => {
+    expect(initialUnitPrice(49, 1640)).toBeCloseTo(0.029878, 6);
+    expect(initialUnitPrice(2.4, 10)).toBe(0.24);
+  });
+
+  it('sin precio o sin cantidad no hay precio', () => {
+    expect(initialUnitPrice(null, 100)).toBeUndefined();
+    expect(initialUnitPrice(10, 0)).toBeUndefined();
+    expect(initialUnitPrice(0, 10)).toBeUndefined();
+    expect(initialUnitPrice(-5, 10)).toBeUndefined();
   });
 });

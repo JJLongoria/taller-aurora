@@ -20,12 +20,15 @@ Plans, decisions and status live in `docs/`, written in Spanish. Read `docs/READ
 - `npm test`: Vitest unit tests in `tests/unit/`, which take a few seconds. To run one file: `npx vitest run tests/unit/path/x.test.ts`. They import app code through the `src/...` alias in `vitest.config.mts`. Domain tests build entities with the factories in `tests/unit/domain/factories.ts`. Service tests construct the real services with a fake in-memory IPC from `tests/unit/services/fake-ipc.ts` (`fakeIpc(initial, { unreadable })` records every change set and can fail saves; see `operations.service.test.ts`). Main-process tests in `tests/unit/electron/` use `node:sqlite` directly.
 - `npm run test:e2e`: builds, then runs Playwright against the real Electron app (`tests/e2e/`). `tests/e2e/app.ts` has helpers that:
   - create a temp data folder (`TALLER_DATA_DIR`);
-  - seed data: `seedData` writes JSON files into `datos/`, as the previous version left them, and the app imports them at startup; `seedLegacyData` puts the old `data/` folder in the cwd;
-  - launch the app, drive the menu and table row actions;
+  - seed data: `seedData` writes JSON files into `datos/`, as the previous version left them, and the app imports them at startup; `seedLegacyData` puts the old `data/` folder in the cwd; `seedDemoData` seeds a believable resin workshop (`tests/fixtures/demo-data.ts`, ids in `DEMO`, dates relative to today);
+  - launch the app, drive the menu (`goTo`), the list's «Nuevo...» button (`clickNew`) and table row actions (`rowAction`);
   - pick from search inputs (`pickFromSearch`) and find number inputs by label (`numberInput`);
   - read what was saved from `taller.db`, read-only: `readList(sandbox, 'materials')` and `readStockMovements(sandbox, id)`.
 
+  Every spec calls `expectNoAppErrors()` in `afterEach`: any console error or page exception fails the test (a test that causes one on purpose calls `allowAppErrors(/pattern/)`). The specs are `datos.spec.ts` (migration, backups, corrupt files), `recorridos.spec.ts` (business flows) and `fichas.spec.ts` (detail pages, modals, home, help).
+
   To run one test: `npx playwright test -g "name"` (it uses `dist/`, so build first).
+- `npm run capturas-ayuda`: builds, regenerates the help screenshots in `src/assets/img/help/` from the demo data (`tests/capturas/ayuda.spec.ts`, its own Playwright config), then builds again. Rerun it when a screen shown in the help changes. `tests/unit/help/help.test.ts` fails if a screenshot the help uses is missing, isn't produced by the generator, or is no longer used. `tests/capturas/recorrido.spec.ts` captures every screen for visual review (only with `TALLER_CAPTURAS=<folder>`).
 - There is no Karma/`ng test` and there are no `*.spec.ts` files under `src/`. Don't add them; tests go in `tests/`.
 
 ## Architecture
@@ -74,7 +77,8 @@ Plans, decisions and status live in `docs/`, written in Spanish. Read `docs/READ
   - `label` is the Spanish plural used in messages.
   - `numberPrefix` gives purchases `C-`, orders `E-` and sales `V-` sequential numbers and names.
 - On construction, a service registers with the store and loads its collection into `data`.
-- Create, update and delete change `data` in place and persist only the affected items. `saveItems(items)` persists items changed elsewhere. All return `Promise<boolean>`. There is no whole-list `save()` any more.
+- `addOne`, `saveOne` and `removeById` change `data` in place and persist only the affected item; `saveItems(items)` persists items changed elsewhere. All return `Promise<boolean>`: on `false` the error was already shown and the list reloaded, so the caller just stops. There is no whole-list `save()` any more.
+- `find(query)` matches strings by "contains" (case-insensitive) and other values with `==`, except `false`, which also matches a missing field (old data doesn't always store checkboxes such as `broken` or `obsolete`).
 - IDs come from `CoreUtils.createUUID()`.
 - `onLoad` fires **once**, after the first load finishes, even if it failed. Pages therefore read data directly in `ngOnInit` (for when it is already loaded) and also subscribe to `onLoad` (for a cold start).
 - `SettingsService` exposes `pricing` (contingency % and markup, default 10 % and ×3). `ProductService` computes cost, estimated cost and suggested price (PVP) through the domain layer with those settings.
@@ -86,13 +90,14 @@ Pure functions with no Angular or Electron imports, tested in `tests/unit/domain
 
 | File | What it holds |
 |---|---|
-| `units.ts` | Units (`g l u m m2`), `SCALES` (kg, ml, cm...), purchase modes (`g/u`...; legacy `u/m` is normalized to `m/u`), `toBaseQuantity`, `formatQuantity`. |
-| `purchases.ts` | Unit price of a purchase, stock delta between two versions of a purchase (create, edit, delete), material low/high price from purchase history, `validatePurchase`. |
-| `pricing.ts` | Variant cost (`highPrice × quantity` + tool use cost), estimated cost, suggested price, `PricingSettings`. Reports missing materials and tools. |
+| `units.ts` | Units (`g l u m m2`), `SCALES` (kg, ml, cm...) and `COMMON_SCALES` (the only ones offered in forms), purchase modes (`g/u`...; legacy `u/m` is normalized to `m/u`; `purchaseModeFor` picks one from the unit and how many materials), `toBaseQuantity`, `formatQuantity`, `formatUnitPrice`. |
+| `purchases.ts` | Unit price of a purchase, stock delta between two versions of a purchase (create, edit, delete), material low/high price from purchase history, `initialUnitPrice` (a new material's price before any purchase), `validatePurchase`. |
+| `pricing.ts` | Variant cost (`highPrice × quantity` + tool use cost), estimated cost, suggested price, `PricingSettings`. Reports missing materials and tools. `pricingHelp(settings)` gives the «?» texts with the current numbers. |
 | `production.ts`, `stock.ts` | `planProduction` (stock never below 0, shortfalls, tool uses, `unitsProduced`), `needsRestock`. |
 | `sales.ts` | `unitsSold` recomputed from all sales plus paid orders; sale line profit and totals. |
 | `stock-movements.ts` | `StockMovement`, `describeStockMovement` (Spanish text per reason), `formatStockDelta`. |
-| `summary.ts`, `dates.ts` | Home summary. Dates compare as calendar days (dates saved at UTC midnight are date-only). |
+| `summary.ts`, `dates.ts` | Home summary (totals and `thisMonth`), `firstSteps` for the empty app. Dates compare as calendar days (dates saved at UTC midnight are date-only); `sameMonth`. |
+| `search.ts` | `matchesSearch`: list search ignoring accents and case. |
 | `numbers.ts` | `roundTo`, `roundMoney`, `roundQuantity`, `firstValue`, `formatMoney`. |
 
 **`OperationsService`** (`src/app/services/operations.service.ts`) is the only place that applies cross-entity changes: `savePurchase`/`deletePurchase`, `planProduction`/`registerProduction`, `saveSale`/`deleteSale`, `saveOrder`/`deleteOrder`/`deliverOrder`, `syncUnitsSold` (also run once at startup from `AppComponent`), and `productsUsingMaterial`/`productsUsingTool`.
@@ -110,20 +115,32 @@ Pure functions with no Angular or Electron imports, tested in `tests/unit/domain
 - **One `AppModule`.** There are no standalone components and no lazy loading. Every new component (and pipe) must be added to `declarations` in `src/app/app.module.ts`.
 - **Routes** (`src/app/app.routing.ts`): each entity has a list route (`/materials`) and detail routes (`/material/:action` and `/material/:action/:id`). `action` is `new`, `edit` or `view`, and detail pages read it from `activatedRoute.snapshot.paramMap`. `/help` has its own child routes, and its screenshots are in `src/assets/img/help/`.
 - **`app/base/`**: shared base pieces.
-  - `InputComponent`: the form-input base class that the classes in `app/inputs/` extend. Inputs take a `[control]` FormControl as an `@Input` instead of implementing `ControlValueAccessor`.
-  - `ModalComponent`: wraps `NgbModal` with a static backdrop and Esc disabled.
-  - `PageComponent`: a page layout wrapper.
+  - `InputComponent`: the form-input base class that the classes in `app/inputs/` extend. Inputs take a `[control]` FormControl as an `@Input` instead of implementing `ControlValueAccessor`. Their `help` input shows a «?» (`app-help-tip`).
+  - `ModalComponent`: wraps `NgbModal` with a static backdrop and Esc disabled. If the parent listens to `(closeRequest)`, the × emits it instead of dismissing (so the modal can ask before losing changes).
+  - `PageComponent`: a page layout wrapper. `help="materials"` adds a «¿Cómo funciona?» link to `/help/materials`.
+  - `detail-page/`: what every detail page shares (`docs/decisiones/0008-fichas-ventanas-y-ayuda.md`):
+    - `DetailPage`, the base class of the seven detail pages: action from the route, `isViewAction`..., `canLeave()`, `back()`, `formIsReady()`, `afterSave()`.
+    - `UnsavedChangesGuard` (`canDeactivate` on every detail route and on `/settings`): asks before leaving with unsaved changes. Any `LeavablePage` (with `canLeave()`) works.
+    - `form-check.ts`: `formIsReady(form, root, notifications)` (Save is never disabled: it says which fields are missing and focuses the first; modals use it too) and `confirmLeaveWithoutSaving`.
+    - `FreshPageStrategy`: a route is reused only with the same config and params, so going from one detail page to another of the same type loads the new one.
 - **Dialogs and toasts**: use `NotificationService`.
   - `confirm({ ..., cancelLabel: 'Cancelar' })` asks for confirmation; Cancel rejects the promise. Use `confirm`, not `alert`, for anything destructive.
   - `error/success/info({ header, message, persistent?, link? })` shows a toast.
 - **Modals**: each modal component's template wraps `<app-modal #modal>` and exposes `open(mode, ...)`, which returns the `NgbModalRef.result` promise. Parent components get the modal through `@ViewChild` and `await` it.
+  - **One modal at a time** (U29): a modal never opens another modal. It closes and tells its opener what to do next (`VariantModalResult.next` from the variant modal), or the opener navigates (a new sale opens prefilled with `/sale/new?product=&variant=`). Only confirmation dialogs may appear on top. Viewer modals swallow their own dismissal.
 - **Types and helpers**: entity types are in `src/libs/types/`. Each `I<Entity>Input` makes some fields optional using `PartialBy`. Static helpers (`CoreUtils`, `MathUtils`, `StrUtils`, `DateUtils`) are in `src/libs/utils/`. Imports use absolute paths like `src/...`.
 - **Styling**: Bootstrap 5 and ng-bootstrap. jQuery and the Bootstrap JS bundle are loaded through `scripts` in `angular.json`. Fonts are system fonts; don't add CDN links (the CSP blocks them). The production build fails if any one component's CSS is over 8 kB.
+  - `angular.json` loads Bootstrap's CSS **before** `src/styles.css`, so the app's rules win. The root font is 16 px (U32); use `rem`. Links use a light blue (`--bs-link-color` in `:root`) that reads on the dark background.
+  - Global classes: `ficha` (a detail page or modal in view mode: reads like a record card, empty fields show «—» through `shows-dash`), `required-mark`, `field-error`, `check-cell` (a checkbox in a row of fields), `text-secondary-light` (secondary text with enough contrast), `help-topic` and `help-note` (help pages).
+- **Select inputs** (`app-select-input`) render two `<select>`s, one for `multiple`: binding `[multiple]` made Angular use the multiple-select accessor for every select, and a value that wasn't an array showed the first option. The single select accepts a string or a one-element array.
+- **Locale**: main sets `lang es-ES`, so number inputs accept a decimal comma.
+- **Header menu**: the sections are in `components/header/header-menu.ts` (`MAIN_MENU`, `SECONDARY_MENU`, `sectionOf(url)`), plain TS so Vitest can test them.
+- **Help** (`pages/help/`): the topics, their order and groups are in `help-topics.ts`; each topic is a component under `pages/help/pages/` whose template is one `<article class="help-topic">` (never an `<app-page>`), routed as a child of `/help`. A new screen gets `help="<topic>"` on its `app-page`; screenshots come from `npm run capturas-ayuda`. Use `<app-help-tip text="...">` for a «?» outside a field.
 
 ### Adding a new persisted entity
 
 1. Add an interface in `src/libs/types/`.
 2. Add the name to `COLLECTION_NAMES` in `electron/database.js` and to `COLLECTIONS` in `electron/storage.js`, add a schema migration (bump `SCHEMA_VERSION` and create the table in a new `if (version < N)` step in `migrate()`, because existing databases skip step 1, which builds the tables from `COLLECTION_NAMES`), and add it to `APP_ONLY_COLLECTIONS` if the old app version didn't have it.
 3. Add a service that extends `BaseDataService<T>` with `{ collection, label }`.
-4. Add list and detail pages, plus their routes in `app.routing.ts`.
+4. Add list and detail pages, plus their routes in `app.routing.ts`. The detail page extends `DetailPage` and its routes get `canDeactivate: [UnsavedChangesGuard]`. Link both pages to a help topic (`help` on `app-page`).
 5. Declare everything in `app.module.ts`.

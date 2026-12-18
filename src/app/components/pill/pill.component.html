@@ -1,9 +1,11 @@
-<span style="font-size: 12px;" class="badge text-bg-{{type}}">
+<span class="badge pill-badge text-bg-{{type}}">
     <app-icon *ngIf="icon"
               [name]="icon"
-              className="mr-2"></app-icon> {{label}} <button *ngIf="removable"
+              className="me-2"></app-icon> {{label}} <button *ngIf="removable"
             type="button"
-            class="btn-close ml-2"
-            aria-label="Close"
+            class="btn-close ms-2"
+            [class.btn-close-white]="type !== 'light' && type !== 'warning' && type !== 'info'"
+            aria-label="Quitar"
+            title="Quitar"
             (click)="onRemoveClick()"></button>
 </span>

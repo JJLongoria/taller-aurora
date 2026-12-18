@@ -2,6 +2,7 @@ import { Component, EventEmitter, Input, OnInit, Output, ViewChild } from '@angu
 import { FormControl, FormGroup, Validators } from '@angular/forms';
 import { ProductService } from 'src/app/services/product.service';
 import { IProduct, IProductVariant } from 'src/libs/types/product.interface';
+import { firstValue, formatMoney } from 'src/libs/domain';
 import { saleLineProfit, saleUnitPrice } from 'src/libs/domain/sales';
 import { ProductVariantViewerModalComponent } from '../product-variant-viewer-modal/product-variant-viewer-modal.component';
 import { ProductViewerModalComponent } from '../product-viewer-modal/product-viewer-modal.component';
@@ -29,31 +30,30 @@ export class ProductSaleSelectorComponent implements OnInit {
     unitPrice: new FormControl<number | null>(null),
     profit: new FormControl<number | null>(null),
   });
+  /** Se puede quitar la línea (no si es la única). */
+  @Input() canRemove = true;
   productVariants: IProductVariant[] = [];
   product?: IProduct;
   variant?: IProductVariant;
+  /** PVP sugerido de una pieza de la variante elegida, como orientación. */
+  suggestedPrice = 0;
+  readonly money = (value: number | null | undefined) => formatMoney(value ?? 0);
 
   constructor(
     public readonly productService: ProductService
   ) { }
 
   ngOnInit(): void {
-    this.formGroup.controls.product.valueChanges.subscribe((value: string | string[] | null) => {
-      const val = Array.isArray(value) ? value[0] : value;
-      this.product = this.productService.findById(val || '');
-      if (this.product) {
-        this.productVariants = this.product.variants || [];
-      } else {
-        this.productVariants = [];
+    this.formGroup.controls.product.valueChanges.subscribe(() => {
+      this.loadProduct();
+      // La variante elegida era de otro producto: hay que elegirla otra vez.
+      const variantId = firstValue(this.formGroup.controls.productVariant.value);
+      if (variantId && !this.productVariants.some((variant) => variant.id === variantId)) {
+        this.formGroup.controls.productVariant.setValue(null);
       }
     });
-    this.formGroup.controls.productVariant.valueChanges.subscribe((value: string | string[] | null) => {
-      const val = Array.isArray(value) ? value[0] : value;
-      if (val && this.product) {
-        this.variant = this.product.variants?.find(v => v.id === val);
-      } else {
-        this.variant = undefined;
-      }
+    this.formGroup.controls.productVariant.valueChanges.subscribe(() => {
+      this.loadVariant();
       // Al cambiar de variante cambia su coste: recalcular el beneficio.
       this.calculatePriceAndProfit();
     });
@@ -63,31 +63,20 @@ export class ProductSaleSelectorComponent implements OnInit {
     this.formGroup.controls.price.valueChanges.subscribe((value) => {
       this.calculatePriceAndProfit(this.formGroup.controls.units.value || 0, value || 0);
     });
-
-    if (this.formGroup.controls.product.value) {
-      const val = Array.isArray(this.formGroup.controls.product.value) ? this.formGroup.controls.product.value[0] : this.formGroup.controls.product.value;
-      this.product = this.productService.findById(val || '');
-      if (this.product) {
-        this.productVariants = this.product.variants || [];
-      } else {
-        this.productVariants = [];
-      }
-    }
-    if (this.formGroup.controls.productVariant.value) {
-      const val = Array.isArray(this.formGroup.controls.productVariant.value) ? this.formGroup.controls.productVariant.value[0] : this.formGroup.controls.productVariant.value;
-      if (val && this.product) {
-        this.variant = this.product.variants?.find(v => v.id === val);
-      } else {
-        this.variant = undefined;
-      }
-    }
-    if (this.formGroup.controls.units.value) {
-      this.calculatePriceAndProfit(this.formGroup.controls.units.value || 0, this.formGroup.controls.price.value || 0);
-    }
-    if (this.formGroup.controls.price.value) {
-      this.calculatePriceAndProfit(this.formGroup.controls.units.value || 0, this.formGroup.controls.price.value || 0);
-    }
+    this.loadProduct();
+    this.loadVariant();
     this.calculatePriceAndProfit();
+  }
+
+  private loadProduct() {
+    this.product = this.productService.findById(firstValue(this.formGroup.controls.product.value) || '');
+    this.productVariants = this.product?.variants || [];
+  }
+
+  private loadVariant() {
+    const variantId = firstValue(this.formGroup.controls.productVariant.value);
+    this.variant = variantId && this.product ? this.product.variants?.find(v => v.id === variantId) : undefined;
+    this.suggestedPrice = this.variant ? this.productService.calculateVariantPrice(this.variant) : 0;
   }
 
   calculatePriceAndProfit(units?: number, price?: number) {
@@ -107,22 +96,12 @@ export class ProductSaleSelectorComponent implements OnInit {
   }
 
   previewProduct() {
-    try {
-      const val = Array.isArray(this.formGroup.controls.product.value) ? this.formGroup.controls.product.value[0] : this.formGroup.controls.product.value;
-      this.productViewerModal.open(val || '');
-    } catch (error) {
-
-    }
+    this.productViewerModal.open(firstValue(this.formGroup.controls.product.value) || '');
   }
 
   previewVariant() {
-    try {
-      const productId = Array.isArray(this.formGroup.controls.product.value) ? this.formGroup.controls.product.value[0] : this.formGroup.controls.product.value;
-      const val = Array.isArray(this.formGroup.controls.productVariant.value) ? this.formGroup.controls.productVariant.value[0] : this.formGroup.controls.productVariant.value;
-      this.productVariantViewerModal.open(productId || '', val || '');
-    } catch (error) {
-
-    }
+    const productId = firstValue(this.formGroup.controls.product.value) || '';
+    this.productVariantViewerModal.open(productId, firstValue(this.formGroup.controls.productVariant.value) || '');
   }
 
 }

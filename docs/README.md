@@ -5,11 +5,11 @@ Aquí se guardan los planes, las decisiones y el estado del trabajo sobre «El T
 ## Dónde estamos
 
 **Fecha:** 18-12-2026
-**Fase actual:** [Fase 2](plan.md#fase-2-almacenamiento-y-proceso-principal-) terminada. Los datos están en una base de datos SQLite (`datos/taller.db`) y cada operación se guarda entera o no se guarda. Queda apuntado cada movimiento del almacén, las fotos se guardan por su nombre y la app va en Electron 45 con la ventana aislada del disco ([decisión 0007](decisiones/0007-sqlite-como-almacen-de-documentos.md)). La siguiente es la [Fase 3](plan.md#fase-3-experiencia-de-uso): experiencia de uso.
+**Fase actual:** la [Fase 3](plan.md#fase-3-experiencia-de-uso-) (experiencia de uso) está terminada: fallos que se ven, listas, formularios y fichas, inicio con primeros pasos, la ayuda entera (12 temas, con capturas hechas solas y un «¿Cómo funciona?» en cada pantalla) y lectura y accesibilidad. Lo siguiente es la [Fase 4](plan.md#fase-4-actualización-técnica-y-distribución): actualizar Angular, el instalador y las actualizaciones automáticas.
 
-**Se puede entregar ya.** Al abrir la versión nueva, la app pasa sola a la base de datos lo que hubiera guardado con la versión anterior y guarda los ficheros antiguos en `datos/version-anterior/`. Si viene de la versión antigua, busca sus datos como antes. Ver [desarrollo.md → Empaquetar e instalar](desarrollo.md#empaquetar-e-instalar-en-el-ordenador-de-tu-madre).
+**Todavía no se entrega:** la app se le da a tu madre cuando esté pulida, en una sola versión. Lo que no puede fallar es traer los datos de la versión antigua (la carpeta `data/`): eso lo comprueban las pruebas E2E en cada cambio.
 
-**Tests:** `npm test` (196 unitarios) y `npm run test:e2e` (17 de extremo a extremo), todos en verde. El `.exe` empaquetado también se ha probado con los datos antiguos de ejemplo.
+**Tests:** `npm test` (231 unitarios) y `npm run test:e2e` (26 de extremo a extremo), todos en verde. Las capturas de la ayuda se rehacen con `npm run capturas-ayuda`.
 
 ## Documentos
 

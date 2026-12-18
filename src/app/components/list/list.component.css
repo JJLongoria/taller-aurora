@@ -1,0 +1,21 @@
+.list-message {
+    text-align: center;
+    padding: 48px 16px;
+    border: 1px dashed var(--bs-border-color, #495057);
+    border-radius: 8px;
+}
+
+.list-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-height: 40px;
+}
+
+.list-pages {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-left: auto;
+}

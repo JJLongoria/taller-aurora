@@ -1,7 +1,8 @@
-import { _electron as electron, ElectronApplication, Locator, Page } from '@playwright/test';
+import { _electron as electron, ElectronApplication, expect, Locator, Page } from '@playwright/test';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { DemoData, demoData } from '../fixtures/demo-data';
 
 export const REPO_ROOT = path.resolve(__dirname, '../..');
 export const LEGACY_FIXTURES = path.join(REPO_ROOT, 'tests/fixtures/legacy-data');
@@ -51,9 +52,36 @@ export function seedData(sandbox: Sandbox, files: Record<string, unknown | strin
   }
 }
 
+/** Pone los datos de demostración (`tests/fixtures/demo-data.ts`), con fechas relativas a `today`. */
+export function seedDemoData(sandbox: Sandbox, today = new Date()): DemoData {
+  const data = demoData(today);
+  seedData(sandbox, Object.fromEntries(Object.entries(data).map(([collection, items]) => [`${collection}.json`, items])));
+  return data;
+}
+
 /** Lee un fichero JSON de la versión anterior, tal como quedó tras pasarlo a la base de datos. */
 export function readPreviousVersionFile(sandbox: Sandbox, file: string): string {
   return fs.readFileSync(path.join(sandbox.data, 'version-anterior', file), 'utf8');
+}
+
+/** Errores de la ventana (consola y excepciones) de la última app arrancada. */
+const appErrors: string[] = [];
+const allowedErrors: RegExp[] = [];
+
+/** Para las pruebas que provocan un error a propósito: no cuenta los que coincidan. */
+export function allowAppErrors(...patterns: RegExp[]) {
+  allowedErrors.push(...patterns);
+}
+
+/**
+ * Ninguna pantalla debe dejar errores en la consola: un error a mitad de pintar una pantalla
+ * la deja a medias (por ejemplo, un `eval` bloqueado por la CSP vaciaba el formulario de encargos).
+ * Se llama en el `afterEach` de cada fichero de pruebas.
+ */
+export function expectNoAppErrors() {
+  const errors = appErrors.filter((error) => !allowedErrors.some((pattern) => pattern.test(error)));
+  appErrors.length = 0;
+  expect(errors, 'errores en la consola de la app').toEqual([]);
 }
 
 export async function launchApp(sandbox: Sandbox): Promise<{ app: ElectronApplication; page: Page }> {
@@ -68,9 +96,22 @@ export async function launchApp(sandbox: Sandbox): Promise<{ app: ElectronApplic
     },
   });
   const page = await app.firstWindow();
+  appErrors.length = 0;
+  allowedErrors.length = 0;
+  page.on('console', (message) => {
+    if (message.type() === 'error') {
+      appErrors.push(message.text());
+    }
+  });
+  page.on('pageerror', (error) => appErrors.push(String(error)));
   await page.waitForLoadState('domcontentloaded');
   await page.locator('app-header').waitFor();
   return { app, page };
+}
+
+/** Pulsa «Nuevo...» o «Nueva...» de la lista abierta (si la lista está vacía hay dos: vale cualquiera). */
+export async function clickNew(page: Page) {
+  await page.getByRole('link', { name: /^Nuev[oa] / }).first().click();
 }
 
 /** Navega con el menú principal. */
@@ -81,8 +122,13 @@ export async function goTo(page: Page, menuText: string) {
 /** Abre el menú de acciones de la fila que contiene `rowText` y pulsa `action`. */
 export async function rowAction(page: Page, rowText: string, action: string) {
   const row = page.locator('app-datatable tbody tr', { hasText: rowText }).first();
-  await row.locator('.dropdown-toggle-link').click();
-  await page.locator('.dropdown-menu.show .dropdown-item', { hasText: action }).click();
+  const menu = row.locator('.dropdown-toggle-link');
+  if (await menu.count()) {
+    await menu.click();
+    await page.locator('.dropdown-menu.show .dropdown-item', { hasText: action }).click();
+  } else {
+    await row.getByRole('button', { name: action, exact: true }).click();
+  }
 }
 
 /** Hace que el próximo diálogo «elegir carpeta» del proceso principal devuelva `folder` sin mostrarse. */

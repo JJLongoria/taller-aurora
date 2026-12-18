@@ -3,45 +3,33 @@
         <app-search-input label="Material"
                           [control]="formGroup.controls.materialId"
                           model="Material"
-                          messageWhenRecordsNotFound="No se encontraron materiales"
-                          messageWhenValueIsMissing="El material es obligatorio"
+                          messageWhenRecordsNotFound="No hay ningún material así. Créalo antes en «Materiales»."
+                          messageWhenValueIsMissing="Elige el material"
                           [disabled]="isViewAction">
             <app-button type="secondary"
                         [outline]="true"
                         srcIcon="preview.svg"
                         [iconSize]="15"
+                        title="Ver el material"
                         (onClick)="previewMaterial()"
                         [disabled]="!formGroup.controls.materialId.value"></app-button>
         </app-search-input>
     </div>
     <div class="col">
-        <div class="row p-2"
-             *ngIf="material">
-            <div class="col">
-                <dl class="row">
-                    <dt class="col-sm-4">Precio en</dt>
-                    <dd class="col-sm-8">{{priceCalculation}}</dd>
-                    <dt class="col-sm-4">Cantidad</dt>
-                    <dd class="col-sm-8">{{material.quantity}} {{quantityMagnitude}}</dd>
-                    <dt class="col-sm-4">Categoría(s)</dt>
-                    <dd class="col-sm-8">{{categories}}</dd>
-                </dl>
-            </div>
-            <div class="col">
-                <dl class="row">
-                    <dt class="col-sm-4">Precio Máximo</dt>
-                    <dd class="col-sm-8">{{material.highPrice}} {{priceCalculation}}</dd>
-                    <dt class="col-sm-4">Precio Mínimo</dt>
-                    <dd class="col-sm-8">{{material.lowPrice}} {{priceCalculation}}</dd>
-                    <dt class="col-sm-4">Precio Medio</dt>
-                    <dd class="col-sm-8">{{material.highPrice + material.lowPrice / 2}} {{priceCalculation}}</dd>
-                </dl>
-            </div>
-        </div>
+        <dl class="row p-2 mb-0 material-summary"
+            *ngIf="material">
+            <dt class="col-sm-4">Tienes</dt>
+            <dd class="col-sm-8">{{quantityText}}</dd>
+            <dt class="col-sm-4">Te ha costado</dt>
+            <dd class="col-sm-8">{{priceText}}</dd>
+            <dt class="col-sm-4">Categorías</dt>
+            <dd class="col-sm-8">{{categories || 'Ninguna'}}</dd>
+        </dl>
     </div>
     <div class="col-auto pt-3"
-         *ngIf="!isViewAction">
+         *ngIf="!isViewAction && canRemove">
         <app-button type="danger"
+                    title="Quitar este material de la compra"
                     (onClick)="removeMaterial()"
                     srcIcon="trash.svg"></app-button>
     </div>

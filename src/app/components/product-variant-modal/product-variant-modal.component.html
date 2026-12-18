@@ -1,79 +1,87 @@
 <app-modal #modal
-           [title]="title">
-    <form [formGroup]="form">
+           [title]="title"
+           (closeRequest)="cancel()">
+    <form #formElement
+          [formGroup]="form"
+          [class.ficha]="isViewAction">
         <div class="row">
-            <div class="col-12 p-2">
-                <app-button text="Registrar Ventas"
-                            type="primary"
-                            style="float: right; margin-right: 5px;"
-                            (onClick)="addSale()"
-                            *ngIf="productVariant.id && !isEditAction"></app-button>
-                <app-button text="Añadir Producción"
-                            type="primary"
-                            style="float: right; margin-right: 5px;"
-                            (onClick)="addProduction()"
-                            *ngIf="productVariant.id && !isEditAction"></app-button>
-            </div>
-        </div>
-        <div class="row">
-            <div class="col-8">
-                <div class="col-6 p-2">
-                    <app-text-input label="Nombre"
-                                    [control]="form.controls.name"
-                                    [disabled]="isViewAction"
-                                    messageWhenValueIsMissing="El nombre de la variante del producto es obligatorio"></app-text-input>
-                </div>
+            <div class="col-8"
+                 *ngIf="!imageExpanded">
                 <div class="row">
-                    <div class="col-4 p-2">
-                        <app-number-input label="Coste (€)"
-                                          [control]="form.controls.price"
-                                          help="Materiales (al precio más alto que has pagado) más el uso de las herramientas"
-                                          [disabled]="true">
-                        </app-number-input>
+                    <div class="col-12 p-2">
+                        <app-text-input label="Nombre"
+                                        [control]="form.controls.name"
+                                        [readonly]="isViewAction"
+                                        messageWhenValueIsMissing="Ponle un nombre (por ejemplo, «Gota azul»)"></app-text-input>
                     </div>
-                    <div class="col-4 p-2">
-                        <app-number-input label="Con imprevistos (€)"
-                                          [control]="form.controls.estimatedCost"
-                                          help="El coste más el % de imprevistos de «Ajustes»"
-                                          [disabled]="true">
-                        </app-number-input>
+                    <div class="col-12 p-2">
+                        <app-textarea-input label="Descripción"
+                                            [control]="form.controls.description"
+                                            [rows]="2"
+                                            [readonly]="isViewAction"></app-textarea-input>
                     </div>
-                    <div class="col-4 p-2">
-                        <app-number-input label="PVP sugerido (€)"
-                                          [control]="form.controls.suggestedPrice"
-                                          help="El coste con imprevistos por el multiplicador de «Ajustes». Es una referencia: el precio lo decides tú"
-                                          [disabled]="true">
-                        </app-number-input>
-                    </div>
-                </div>
-                <div class="p-2"
-                     *ngIf="hasMissingItems">
-                    <div class="alert alert-warning mb-0">
-                        Ojo: esta variante lleva materiales o herramientas que ya no existen, así que su coste sale
-                        <strong>más barato de lo real</strong>. Edítala y cámbialos por otros.
-                    </div>
-                </div>
-                <div class="col-12 p-2">
-                    <app-textarea-input label="Descripción"
-                                        [control]="form.controls.description"
-                                        [disabled]="isViewAction"></app-textarea-input>
                 </div>
             </div>
-            <div class="col-4 p-2 text-center"
-                 style="max-height: 250px;">
+            <div class="p-2 text-center variant-image"
+                 [class.col-4]="!imageExpanded"
+                 [class.col-12]="imageExpanded"
+                 [class.expanded]="imageExpanded">
                 <img *ngIf="imgPath"
                      [src]="previewSrc | imageUrl"
                      class="clickable"
-                     (click)="clickOnImage()"
-                     style="height: 100%; width: 100%; margin: 0 auto;" />
+                     [title]="isViewAction ? (imageExpanded ? 'Ver en pequeño' : 'Ver en grande') : 'Cambiar la foto'"
+                     (click)="clickOnImage()" />
                 <app-icon *ngIf="!imgPath"
                           src="camera.svg"
-                          class="clickable"
-                          (onClick)="clickOnImage()"
-                          style="height: 100%; width: 100%; margin: 0 auto;"></app-icon>
+                          [class.clickable]="!isViewAction"
+                          [title]="isViewAction ? 'Sin foto' : 'Poner una foto'"
+                          (onClick)="clickOnImage()"></app-icon>
             </div>
-            <div class="col-6 p-2">
-                <app-search-input label="Herramienta(s)"
+        </div>
+
+        <p class="variant-summary mt-2"
+           data-testid="variant-summary">
+            <span>Te cuesta hacerla<app-help-tip [text]="pricingHelp.cost"></app-help-tip>: <strong>{{money(pricing?.cost)}}</strong><span class="text-secondary-light"> ({{money(pricing?.estimatedCost)}} con imprevistos<app-help-tip [text]="pricingHelp.estimatedCost"></app-help-tip>)</span></span>
+            <span>PVP sugerido<app-help-tip [text]="pricingHelp.suggestedPrice"></app-help-tip>: <strong>{{money(pricing?.suggestedPrice)}}</strong></span>
+            <ng-container *ngIf="!isNewAction">
+                <span>Hechas: <strong>{{productVariant.unitsProduced || 0}}</strong></span>
+                <span>Vendidas: <strong>{{productVariant.unitsSold || 0}}</strong></span>
+            </ng-container>
+        </p>
+        <div class="alert alert-warning"
+             *ngIf="hasMissingItems">
+            Ojo: esta variante lleva materiales o herramientas que ya no existen, así que su coste sale
+            <strong>más barato de lo real</strong>. Edítala y cámbialos por otros.
+        </div>
+
+        <h3 class="mt-3">Materiales ({{form.controls.materials.controls.length}})</h3>
+        <p class="text-secondary-light mb-2"
+           *ngIf="!isViewAction">Lo que lleva <strong>una</strong> pieza. Con esto se calcula lo que te cuesta y, cuando apuntes piezas hechas, se descuenta de lo que tienes.</p>
+        <p *ngIf="isViewAction && form.controls.materials.controls.length === 0">No lleva materiales.</p>
+        <ul class="list-group mb-2"
+            *ngIf="form.controls.materials.controls.length > 0">
+            <li *ngFor="let materialGroup of form.controls.materials.controls; index as i"
+                class="list-group-item list-group-item-dark">
+                <app-material-selector [index]="i"
+                                       [formGroup]="materialGroup"
+                                       [isViewAction]="isViewAction"
+                                       [isEditAction]="isEditAction"
+                                       [isNewAction]="isNewAction"
+                                       (onRemove)="removeMaterial($event)"
+                                       (costChange)="calculateCost()"></app-material-selector>
+            </li>
+        </ul>
+        <app-button *ngIf="!isViewAction"
+                    text="Añadir otro material"
+                    type="secondary"
+                    [outline]="true"
+                    srcIcon="add.svg"
+                    (onClick)="addMaterial()"></app-button>
+
+        <h3 class="mt-4">Herramientas</h3>
+        <div class="row">
+            <div class="col-8 p-2">
+                <app-search-input label="Herramientas que usas"
                                   model="Tool"
                                   [query]="{
                                     name: '{!value}',
@@ -81,70 +89,42 @@
                                   }"
                                   [multiple]="true"
                                   [control]="form.controls.tools"
-                                  [required]="true"
                                   [readonly]="isViewAction"
-                                  messageWhenRecordsNotFound="No se han encontrado herramientas">
-                </app-search-input>
-            </div>
-            <div class="col-3 p-2">
-                <app-number-input label="Unidades Producidas"
-                                  [control]="form.controls.unitsProduced"
-                                  [disabled]="true">
-                </app-number-input>
-            </div>
-            <div class="col-3 p-2">
-                <app-number-input label="Unidades Vendidas"
-                                  [control]="form.controls.unitsSold"
-                                  [disabled]="true">
-                </app-number-input>
-            </div>
-        </div>
-        <div class="row mt-2">
-            <div class="col-12 p-2">
-                <h2>Materiales ({{form.controls.materials.controls.length}})</h2>
-            </div>
-            <div class="col-12 p-2"
-                 style="max-height: 400px; overflow: auto;"
-                 formArrayName="materials">
-                <ul class="list-group">
-                    <li *ngFor="let materialGroup of form.controls.materials.controls; index as i"
-                        class="list-group-item list-group-item-action list-group-item-dark">
-                        <app-material-selector [index]="i"
-                                               [formGroup]="materialGroup"
-                                               [isViewAction]="isViewAction"
-                                               [isEditAction]="isEditAction"
-                                               [isNewAction]="isNewAction"
-                                               (onRemove)="removeMaterial($event)"
-                                               (costChange)="costChange($event)"></app-material-selector>
-                    </li>
-                </ul>
-            </div>
-            <div class="col-12">
-                <app-button type="primary"
-                            srcIcon="add.svg"
-                            style="margin-right: 5px; float: right;"
-                            (onClick)="addMaterial()"
-                            *ngIf="!isViewAction"></app-button>
+                                  help="Cada pieza suma a su coste el «coste por uso» de cada herramienta, y al apuntar piezas hechas se cuenta un uso más."
+                                  messageWhenRecordsNotFound="No hay ninguna herramienta así"></app-search-input>
+                <p *ngIf="isViewAction && !(form.controls.tools.value?.length)"
+                   class="mb-0">No usa herramientas.</p>
             </div>
         </div>
     </form>
-    <div footer>
-        <app-button text="Editar"
-                    type="primary"
-                    style="margin-right: 5px;"
-                    (onClick)="edit()"
-                    *ngIf="isViewAction"></app-button>
-        <app-button text="Guardar"
-                    type="primary"
-                    style="margin-right: 5px;"
-                    (onClick)="save()"
-                    [disabled]="form.invalid"
-                    *ngIf="!isViewAction"></app-button>
-        <app-button text="Cancelar"
-                    type="secondary"
-                    (onClick)="cancel()"></app-button>
+    <div footer
+         class="variant-footer">
+        <ng-container *ngIf="isViewAction">
+            <ng-container *ngIf="productId">
+            <app-button text="Apuntar piezas hechas"
+                        type="primary"
+                        [outline]="true"
+                        title="Restar de lo que tienes los materiales que llevan"
+                        (onClick)="handOff('production')"></app-button>
+            <app-button text="Apuntar una venta"
+                        type="primary"
+                        [outline]="true"
+                        (onClick)="handOff('sale')"></app-button>
+            </ng-container>
+            <app-button text="Editar"
+                        type="primary"
+                        (onClick)="edit()"></app-button>
+            <app-button text="Cerrar"
+                        type="secondary"
+                        (onClick)="cancel()"></app-button>
+        </ng-container>
+        <ng-container *ngIf="!isViewAction">
+            <app-button text="Guardar"
+                        type="primary"
+                        (onClick)="save()"></app-button>
+            <app-button text="Cancelar"
+                        type="secondary"
+                        (onClick)="cancel()"></app-button>
+        </ng-container>
     </div>
 </app-modal>
-<app-add-production-modal #addProductionModal></app-add-production-modal>
-<app-add-sales-modal #addSalesModal></app-add-sales-modal>
-<app-image-viewer-modal #imageViewerModal></app-image-viewer-modal>

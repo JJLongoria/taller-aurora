@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { roundMoney } from 'src/libs/domain/numbers';
-import { estimatedCostOf, suggestedPriceOf, variantPricing, VariantPricing } from 'src/libs/domain/pricing';
+import { estimatedCostOf, pricingHelp, PricingHelp, suggestedPriceOf, variantPricing, VariantPricing } from 'src/libs/domain/pricing';
 import { IProduct, IProductVariant } from 'src/libs/types/product.interface';
 import { BaseDataService } from './base-data.service';
 import { DataStoreService } from './data-store.service';
@@ -23,23 +23,6 @@ export class ProductService extends BaseDataService<IProduct> {
     super(store, notificationService, { collection: 'products', label: 'productos' });
   }
 
-  updateVariant(productId: string, productVariant: IProductVariant) {
-    const product = this.findById(productId);
-    if (!product) {
-      return;
-    }
-    if (!product.variants) {
-      product.variants = [];
-    }
-    const variantIndex = product.variants.findIndex((variant: IProductVariant) => variant.id === productVariant.id);
-    if (variantIndex >= 0) {
-      product.variants[variantIndex] = productVariant;
-    } else {
-      product.variants.push(productVariant);
-    }
-    this.saveItems([product]);
-  }
-
   /** Coste, coste con imprevistos, PVP sugerido y los materiales o herramientas que faltan. */
   variantPricing(variant: Pick<IProductVariant, 'materials' | 'tools'>): VariantPricing {
     return variantPricing(variant, this.materialService.getAll(), this.toolService.getAll(), this.settingsService.pricing);
@@ -60,6 +43,11 @@ export class ProductService extends BaseDataService<IProduct> {
   /** Coste con imprevistos de un coste cualquiera, con los ajustes actuales. */
   estimatedCostOf(cost: number) {
     return estimatedCostOf(cost, this.settingsService.pricing);
+  }
+
+  /** Qué es cada número de precio, con los ajustes actuales (para los «?»). */
+  get pricingHelp(): PricingHelp {
+    return pricingHelp(this.settingsService.pricing);
   }
 
   /** PVP sugerido de un coste cualquiera, con los ajustes actuales. */

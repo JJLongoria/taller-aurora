@@ -1,35 +1,61 @@
-<h2>Productos</h2>
-<p>Un <strong>producto</strong> es cada pieza que fabricas y vendes: un colgante, un posavasos, una bandeja...</p>
-<p>Cada producto tiene una o varias <strong>variantes</strong>: el mismo producto en distintos tamaños, colores o acabados (por ejemplo, «Posavasos redondo» y «Posavasos cuadrado»). Lo que se fabrica y se vende es siempre una variante.</p>
+<article class="help-topic">
+    <h2>Productos y variantes</h2>
+    <p class="lead">
+        Un <strong>producto</strong> es cada cosa que haces y vendes: «Pendientes de gota», «Posavasos»...
+        Cada producto tiene una o varias <strong>variantes</strong>: los colores, tamaños o acabados que haces de él
+        («Azul océano», «Con pan de oro»...). Lo que se vende y se encarga es siempre una variante.
+    </p>
 
-<h3>Qué lleva cada variante</h3>
-<ul>
-    <li><strong>Materiales:</strong> qué materiales gasta y cuánto de cada uno (por ejemplo, 30 ml de resina y 1 g de mica).</li>
-    <li><strong>Herramientas:</strong> qué herramientas usas para hacerla (molde, pistola de calor...). Cada uso descuenta una parte de lo que costó la herramienta.</li>
-</ul>
+    <h3>Crear un producto</h3>
+    <ol>
+        <li>En <a routerLink="/products">Productos</a>, pulsa <strong>Nuevo producto</strong>, ponle nombre y, si quieres, una descripción.</li>
+        <li>Pulsa <strong>Nueva variante</strong> para añadir la primera. Puedes añadir todas las que quieras.</li>
+        <li>Cuando estén todas, pulsa <strong>Guardar</strong>.</li>
+    </ol>
+    <figure>
+        <img src="./assets/img/help/producto.png"
+             alt="La ficha de un producto con sus variantes">
+        <figcaption>
+            Cada variante con lo que te cuesta hacerla, su PVP sugerido y cuántas has hecho y vendido.
+            Desde aquí puedes apuntar piezas hechas o una venta de cada variante.
+        </figcaption>
+    </figure>
 
-<h3>Cómo se calcula el precio</h3>
-<table class="table table-dark table-striped">
-    <tbody>
-        <tr>
-            <th>Coste</th>
-            <td>Lo que gastas en materiales (cantidad × el precio más alto que has pagado por cada material) más el precio por uso de cada herramienta.</td>
-        </tr>
-        <tr>
-            <th>Coste estimado</th>
-            <td>El coste más un tanto por ciento para imprevistos (lo que se pierde, se derrama o sale mal). Al principio es un 10 %.</td>
-        </tr>
-        <tr>
-            <th>PVP sugerido</th>
-            <td>El coste estimado multiplicado por un número (al principio, 3). Es una referencia: tú decides el precio final.</td>
-        </tr>
-    </tbody>
-</table>
-<p>El tanto por ciento de imprevistos y el multiplicador se cambian en <strong>Ajustes</strong> (arriba a la derecha). Al cambiarlos, se recalculan los PVP sugeridos de todos los productos.</p>
-<p>Por eso es importante que los precios de los materiales estén al día: se actualizan solos cuando registras una compra. Si borras un material o una herramienta que lleva una variante, la ficha de la variante te avisará, porque su coste saldría más barato de lo real.</p>
+    <h3>Lo que lleva una variante</h3>
+    <p>En cada variante apuntas lo que lleva <strong>una sola pieza</strong>:</p>
+    <dl>
+        <dt>Materiales</dt>
+        <dd>
+            Para cada material, <strong>cuánto lleva</strong> una pieza y <strong>en</strong> qué medida:
+            «4 Gramos» de resina, «2 Unidades» de ganchos, «45 Centímetros» de cadena.
+            Mientras eliges, la app te enseña lo que tienes de ese material y lo que cuesta lo que lleva la pieza.
+            Pulsa <strong>Añadir otro material</strong> para el siguiente.
+        </dd>
+        <dt>Herramientas que usas</dt>
+        <dd>Los moldes, la lámpara, la pistola... Cada una suma su coste por uso a la pieza.</dd>
+    </dl>
+    <figure>
+        <img src="./assets/img/help/variante.png"
+             alt="La ventana de una variante con sus materiales y herramientas">
+        <figcaption>
+            Arriba ves lo que te cuesta hacerla, con imprevistos, y el PVP sugerido.
+            Se recalculan solos cuando cambia el precio de algún material.
+        </figcaption>
+    </figure>
+    <div class="help-note">
+        ¿De dónde salen esos números? Lo tienes explicado en <a routerLink="/help/prices">Cómo se calcula el precio</a>.
+    </div>
 
-<h3>Producción y ventas desde la variante</h3>
-<ul>
-    <li><strong>Añadir producción:</strong> cuando fabriques piezas, indica cuántas. La app resta del stock los materiales que llevan y suma los usos de las herramientas. Si no hay material suficiente, te avisa antes.</li>
-    <li><strong>Registrar ventas:</strong> registra una venta de esa variante sin tener que ir a la pantalla de Ventas.</li>
-</ul>
+    <h3>Hechas y vendidas</h3>
+    <ul>
+        <li>
+            <strong>Hechas</strong> sube cuando apuntas piezas hechas (o cuando entregas un encargo y restas sus materiales).
+            Lo tienes en <a routerLink="/help/production">Piezas hechas</a>.
+        </li>
+        <li><strong>Vendidas</strong> sube con cada venta y con cada encargo entregado y cobrado.</li>
+    </ul>
+    <div class="help-note warning">
+        Si un material o una herramienta que lleva una variante se elimina, la app te avisa en esa variante:
+        su coste sale más barato de lo real hasta que lo cambies por otro.
+    </div>
+</article>

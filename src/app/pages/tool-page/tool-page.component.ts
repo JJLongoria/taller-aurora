@@ -1,11 +1,12 @@
 import { Component, OnInit, ViewChild } from '@angular/core';
 import { FormControl, FormGroup, Validators } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
+import { DetailPage } from 'src/app/base/detail-page/detail-page';
 import { ImageViewerModalComponent } from 'src/app/components/image-viewer-modal/image-viewer-modal.component';
 import { IpcService } from 'src/app/services/ipc.service';
 import { ToolService } from 'src/app/services/tool.service';
+import { roundTo } from 'src/libs/domain';
 import { ITool, IToolInput } from 'src/libs/types/tool.interface';
-import { CoreUtils } from 'src/libs/utils/core.utils';
 import { imageSrc } from 'src/libs/utils/image.utils';
 
 @Component({
@@ -13,16 +14,15 @@ import { imageSrc } from 'src/libs/utils/image.utils';
   templateUrl: './tool-page.component.html',
   styleUrls: ['./tool-page.component.css']
 })
-export class ToolPageComponent implements OnInit {
+export class ToolPageComponent extends DetailPage implements OnInit {
 
   @ViewChild('imageViewerModal') private imageViewerModal!: ImageViewerModalComponent;
-  action: string = 'new';
   tool: IToolInput = {} as IToolInput;
   form = new FormGroup({
     id: new FormControl<string | null>(null),
     name: new FormControl<string | null>(null, [Validators.required]),
     description: new FormControl<string | null>(null),
-    price: new FormControl<number | null>(null, [Validators.required]),
+    price: new FormControl<number | null>(null, [Validators.required, Validators.min(0)]),
     location: new FormControl<string | null>(null),
     electric: new FormControl<boolean | null>(null),
     power: new FormControl<number | null>(null, [Validators.min(0)]),
@@ -40,24 +40,12 @@ export class ToolPageComponent implements OnInit {
 
   get title(): string {
     if (this.action === 'new') {
-      return 'Nueva Herramienta';
+      return 'Nueva herramienta';
     }
     if (this.action === 'edit') {
-      return 'Editar Herramienta: ' + this.tool.name;
+      return 'Editar: ' + this.tool.name;
     }
-    return 'Detalles de la Herramienta: ' + this.tool.name;
-  }
-
-  get isViewAction() {
-    return this.action === 'view';
-  }
-
-  get isEditAction() {
-    return this.action === 'edit';
-  }
-
-  get isNewAction() {
-    return this.action === 'new';
+    return this.tool.name;
   }
 
   constructor(
@@ -65,7 +53,7 @@ export class ToolPageComponent implements OnInit {
     private readonly activatedRoute: ActivatedRoute,
     private readonly ipcService: IpcService
   ) {
-
+    super();
   }
 
   ngOnInit(): void {
@@ -75,20 +63,8 @@ export class ToolPageComponent implements OnInit {
       this.tool = this.toolService.findById(id) || {} as IToolInput;
       this.mapToolToForm();
     }
-    this.form.controls.amortizationUses.valueChanges.subscribe((value) => {
-      if (value && this.form.controls.price.value) {
-        this.form.controls.usePrice.setValue(this.form.controls.price.value / value);
-      } else {
-        this.form.controls.usePrice.setValue(null);
-      }
-    });
-    this.form.controls.price.valueChanges.subscribe((value) => {
-      if (value && this.form.controls.amortizationUses.value) {
-        this.form.controls.usePrice.setValue(value / this.form.controls.amortizationUses.value);
-      } else {
-        this.form.controls.usePrice.setValue(null);
-      }
-    });
+    this.form.controls.amortizationUses.valueChanges.subscribe(() => this.updateUsePrice());
+    this.form.controls.price.valueChanges.subscribe(() => this.updateUsePrice());
     this.form.controls.power.valueChanges.subscribe((value) => {
       if (value) {
         this.form.controls.consumption.setValue(value / 1000);
@@ -98,24 +74,36 @@ export class ToolPageComponent implements OnInit {
     });
   }
 
-  save(createNew: boolean) {
-    this.mapFormToTool();
-    if (this.isNewAction) {
-      this.toolService.createOne(this.tool as ITool);
-    }
-    if (this.isEditAction && this.tool.id) {
-      this.toolService.updateById(this.tool.id, this.tool as ITool);
-      if (this.imgPath != this.oldImgPath) {
-        this.ipcService.invoke('deleteImage', this.oldImgPath).then(() => {
+  /** Lo que te costó entre los usos para amortizarla (con 4 decimales: un molde puede salir a 0,0125 € por uso). */
+  private updateUsePrice() {
+    const price = this.form.controls.price.value;
+    const uses = this.form.controls.amortizationUses.value;
+    this.form.controls.usePrice.setValue(price && uses ? roundTo(price / uses, 4) : null);
+  }
 
-        });
-      }
+  async save(createNew: boolean) {
+    if (!this.formIsReady()) {
+      return;
+    }
+    this.mapFormToTool();
+    const tool = this.tool as ITool;
+    const saved = this.isNewAction ? await this.toolService.addOne(tool) : await this.toolService.saveOne(tool);
+    if (!saved) {
+      return; // no se ha guardado: ya se ha avisado y el formulario sigue como estaba
+    }
+    if (this.isEditAction && this.imgPath !== this.oldImgPath) {
+      this.ipcService.invoke('deleteImage', this.oldImgPath);
     }
     if (createNew) {
+      // Otra herramienta desde cero, también sin la foto de la anterior (si no, la compartirían).
+      this.tool = {} as IToolInput;
+      this.imgPath = '';
+      this.tmpImg = '';
+      this.oldImgPath = '';
+      this.previewSrc = '';
       this.form.reset();
-    } else {
-      window.history.back();
     }
+    this.afterSave('Herramienta guardada', `«${tool.name}» está guardada.`, createNew);
   }
 
   private mapToolToForm() {
@@ -158,12 +146,15 @@ export class ToolPageComponent implements OnInit {
     };
   }
 
-  cancel() {
-    this.ipcService.invoke('deleteImage', this.tmpImg).then(() => {
+  protected override hasOtherChanges() {
+    return !!this.tmpImg;
+  }
 
-    });
-    this.form.reset();
-    window.history.back();
+  /** Al salir sin guardar, la foto nueva elegida sobra. */
+  protected override discardChanges() {
+    if (this.tmpImg) {
+      this.ipcService.invoke('deleteImage', this.tmpImg);
+    }
   }
 
   edit() {
@@ -179,21 +170,17 @@ export class ToolPageComponent implements OnInit {
             this.imgPath = filePath;
             this.previewSrc = imageSrc(this.imgPath);
           }).catch((error) => {
-            console.log(error);
+            console.error(error);
           });
         }
       }).catch((error) => {
-        console.log(error);
+        console.error(error);
       });
     } else {
       if (!this.imgPath) {
         return;
       }
-      try {
-        this.imageViewerModal.open(this.previewSrc);
-      } catch (error) {
-        console.log(error);
-      }
+      this.imageViewerModal.open(this.previewSrc);
     }
   }
 

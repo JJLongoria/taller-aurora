@@ -8,6 +8,8 @@ import { Component, EventEmitter, Input, OnInit, Output } from '@angular/core';
 export class ButtonComponent implements OnInit {
 
   @Input() text?: string;
+  /** Lo que se ve al pasar el ratón. En los botones de solo icono, también su nombre (U28). */
+  @Input() title?: string;
   @Input() type?: 'primary' | 'secondary' | 'danger' | 'warning' | 'info' = 'primary';
   @Input() size?: 'small' | 'medium' | 'large' = 'medium';
   @Input() outline?: boolean = false;

@@ -1,4 +1,5 @@
-<app-page title="Copias de seguridad">
+<app-page title="Copias de seguridad"
+          help="backups">
     <div *ngIf="loading">
         <app-spinner></app-spinner>
     </div>
@@ -16,7 +17,7 @@
         </section>
 
         <section class="backup-section"
-                 *ngIf="info?.migration">
+                 *ngIf="info?.migration?.kind === 'legacy'">
             <h2>Tus datos de la versión antigua</h2>
             <p>
                 Al abrir esta versión por primera vez traje tus datos desde <span class="data-path-inline">{{info?.migration?.from}}</span>.

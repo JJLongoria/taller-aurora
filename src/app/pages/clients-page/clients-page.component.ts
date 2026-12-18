@@ -1,9 +1,11 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
-import { ColumnDefinition, RowActionEvent } from 'src/app/components/datatable/datatable.component';
-import { calculateMaxPages } from 'src/app/components/pagination/pagination.component';
+import { Subscription } from 'rxjs';
+import { ColumnDefinition } from 'src/app/components/datatable/datatable.component';
 import { ClientService } from 'src/app/services/client.service';
 import { NotificationService } from 'src/app/services/notification.service';
+import { OrderService } from 'src/app/services/order.service';
+import { formatNumber, isPendingOrder } from 'src/libs/domain';
 import { IClient } from 'src/libs/types/client.interface';
 
 @Component({
@@ -11,132 +13,83 @@ import { IClient } from 'src/libs/types/client.interface';
   templateUrl: './clients-page.component.html',
   styleUrls: ['./clients-page.component.css']
 })
-export class ClientsPageComponent implements OnInit {
+export class ClientsPageComponent implements OnInit, OnDestroy {
 
-  maxPages = 1;
-  currentPage = 1;
-  size: number = 200;
   clients: IClient[] = [];
-  loading = false;
-  rowsOffset: number = 0;
-  columns: ColumnDefinition[] = [
+  readonly columns: ColumnDefinition[] = [
     {
       name: 'name',
       label: 'Nombre',
-      type: 'string',
-      link: {
-        href: '/client/view/:id',
-        params: {
-          id: 'id',
-        }
-      },
+      link: { href: '/client/view/:id', params: { id: 'id' } },
+      subtitle: (row: IClient) => row.alias,
     },
     {
-      name: 'alias',
-      label: 'Alias',
-      type: 'string',
+      name: 'phone',
+      label: 'Teléfono',
+      subtitle: (row: IClient) => row.email,
     },
     {
-      name: 'actions',
-      label: 'Acciones',
-      type: 'action',
-      typeAttributes: {
-        showAsMenu: true,
+      name: 'orders',
+      label: 'Encargos',
+      transform: (row: IClient) => formatNumber(this.ordersOf(row).length, 0),
+      badge: (row: IClient) => {
+        const pending = this.ordersOf(row).filter(isPendingOrder).length;
+        return pending > 0 ? { text: pending === 1 ? '1 pendiente' : `${pending} pendientes`, variant: 'info' } : undefined;
       },
-      attributes: {
-        width: 100,
-      },
-      rowActions: [
-        {
-          name: 'view',
-          label: 'Ver',
-          icon: {
-            src: 'preview.svg',
-            altText: 'Ver',
-            color: 'danger'
-          },
-        },
-        {
-          name: 'edit',
-          label: 'Editar',
-          icon: {
-            src: 'edit.svg',
-            altText: 'Editar',
-            color: 'primary'
-          },
-        },
-        {
-          name: 'delete',
-          label: 'Eliminar',
-          icon: {
-            src: 'trash.svg',
-            altText: 'Eliminar',
-            color: 'danger'
-          },
-        },
-      ]
-    }
+    },
   ];
+  /** Se busca también por teléfono (escrito con o sin espacios) y por email (U25). */
+  readonly searchText = (client: IClient) => [client.name, client.alias, client.phone, client.phone?.replace(/\D/g, ''), client.email];
+  private readonly subscriptions = new Subscription();
+
   constructor(
     public readonly clientService: ClientService,
+    private readonly orderService: OrderService,
     private readonly notificationService: NotificationService,
     private readonly router: Router
-  ) {
-    clientService.onLoad.subscribe(() => {
-      this.loadClients();
-      this.maxPages = calculateMaxPages(this.clientService.getAll().length, this.size);
-      this.loading = false;
-    });
+  ) { }
+
+  ngOnInit(): void {
+    this.loadClients();
+    this.subscriptions.add(this.clientService.onLoad.subscribe(() => this.loadClients()));
+    this.subscriptions.add(this.orderService.onLoad.subscribe(() => this.loadClients()));
+  }
+
+  ngOnDestroy(): void {
+    this.subscriptions.unsubscribe();
   }
 
   loadClients() {
-    this.clients = [];
-    const start = (this.currentPage - 1) * this.size;
-    const end = start + this.size;
-    this.clients = this.clientService.getAll().slice(start, end);
-    this.rowsOffset = start;
+    this.clients = [...this.clientService.getAll()];
   }
 
-  handleRowAction(event: RowActionEvent) {
-    if (event.action.name === 'view') {
-      this.router.navigate(['/client/view', event.row.id]);
-    } else if (event.action.name === 'edit') {
-      this.router.navigate(['/client/edit', event.row.id]);
-    } else if (event.action.name === 'delete') {
-      this.deleteTool(event.row.id);
-    }
+  view(client: IClient) {
+    this.router.navigate(['/client/view', client.id]);
   }
 
-  ngOnInit(): void {
-    this.loading = true;
-    this.loadClients();
-    this.maxPages = calculateMaxPages(this.clientService.getAll().length, this.size);
-    this.loading = false;
+  edit(client: IClient) {
+    this.router.navigate(['/client/edit', client.id]);
   }
 
-  handleClickPage(page: number) {
-    this.currentPage = page;
-    this.loadClients();
-  }
-
-  async deleteTool(id: string) {
-    const client = this.clientService.findById(id);
+  async delete(client: IClient) {
     try {
       await this.notificationService.confirm({
         title: 'Eliminar cliente',
-        message: `¿Seguro que quieres eliminar a «${client?.name}»? Sus encargos no se borran.`,
+        message: `¿Seguro que quieres eliminar a «${client.name}»? Sus encargos no se borran.`,
         danger: true,
         acceptLabel: 'Sí, eliminar',
         cancelLabel: 'Cancelar',
       });
-      this.clientService.deleteById(id);
-      this.notificationService.success({
-        header: 'Cliente eliminado',
-        message: `Se ha eliminado a «${client?.name}».`,
-      });
-      this.loadClients();
-    } catch (error) {
-
+    } catch {
+      return; // ha pulsado «Cancelar»
     }
+    if (await this.clientService.removeById(client.id)) {
+      this.notificationService.success({ header: 'Cliente eliminado', message: `Se ha eliminado a «${client.name}».` });
+    }
+    this.loadClients();
+  }
+
+  private ordersOf(client: IClient) {
+    return this.orderService.getAll().filter((order) => order.client === client.id);
   }
 }

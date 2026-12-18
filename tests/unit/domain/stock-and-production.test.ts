@@ -170,7 +170,7 @@ describe('movimientos del almacén', () => {
   it('describe cada motivo en palabras del taller', () => {
     expect(describeStockMovement({ reason: 'compra', refLabel: 'C-00000003' })).toBe('Compra C-00000003');
     expect(describeStockMovement({ reason: 'compra-borrada', refLabel: 'C-00000003' })).toBe('Compra C-00000003 borrada');
-    expect(describeStockMovement({ reason: 'produccion', refLabel: 'Pendientes · Gota azul ×2' })).toBe('Producción: Pendientes · Gota azul ×2');
+    expect(describeStockMovement({ reason: 'produccion', refLabel: 'Pendientes · Gota azul ×2' })).toBe('Piezas hechas: Pendientes · Gota azul ×2');
     expect(describeStockMovement({ reason: 'encargo', refLabel: 'E-00000001' })).toBe('Encargo E-00000001 entregado');
     expect(describeStockMovement({ reason: 'ajuste', refLabel: null })).toBe('Cambiado a mano');
     expect(describeStockMovement({ reason: 'desconocido', refLabel: null })).toBe('Otro cambio');

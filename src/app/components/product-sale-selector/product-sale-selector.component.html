@@ -1,64 +1,70 @@
 <div class="row">
-    <div class="col-6">
+    <div class="col">
         <app-search-input label="Producto"
                           [control]="formGroup.controls.product"
                           model="Product"
-                          messageWhenRecordsNotFound="No se encontraron productos"
-                          messageWhenValueIsMissing="El producto es obligatorio"
+                          messageWhenRecordsNotFound="No hay ningún producto así"
+                          messageWhenValueIsMissing="Elige el producto"
                           [disabled]="isViewAction"
                           [required]="true">
             <app-button type="secondary"
                         [outline]="true"
                         srcIcon="preview.svg"
                         [iconSize]="15"
+                        title="Ver el producto"
                         (onClick)="previewProduct()"
-                        [disabled]="!formGroup.controls.product.value">
-
-            </app-button>
+                        [disabled]="!formGroup.controls.product.value"></app-button>
         </app-search-input>
     </div>
-    <div class="col-6">
-        <app-search-input label="Variante del Producto"
+    <div class="col">
+        <app-search-input label="Variante"
                           [control]="formGroup.controls.productVariant"
                           [records]="productVariants"
                           model="ProductVariant"
-                          messageWhenValueIsMissing="La variante del producto es obligatoria"
-                          messageWhenRecordsNotFound="No se encontraron variantes de producto asociadas al producto seleccionado"
+                          messageWhenValueIsMissing="Elige la variante"
+                          messageWhenRecordsNotFound="Este producto no tiene ninguna variante así"
                           [disabled]="isViewAction || !formGroup.controls.product.value"
                           [required]="true">
             <app-button type="secondary"
                         [outline]="true"
                         srcIcon="preview.svg"
                         [iconSize]="15"
+                        title="Ver la variante"
                         (onClick)="previewVariant()"
-                        [disabled]="!formGroup.controls.productVariant.value">
-            </app-button>
+                        [disabled]="!formGroup.controls.productVariant.value"></app-button>
         </app-search-input>
     </div>
+    <div class="col-auto pt-4"
+         *ngIf="!isViewAction && canRemove">
+        <app-button type="danger"
+                    title="Quitar esta línea"
+                    (onClick)="removeProduct()"
+                    srcIcon="trash.svg"></app-button>
+    </div>
+</div>
+<div class="row">
     <div class="col-3 p-2">
-        <app-number-input label="Unidades"
+        <app-number-input label="Piezas"
                           [control]="formGroup.controls.units"
-                          messageWhenValueIsMissing="Las unidades son obligatorias"
-                          messageWhenWrongMinValue="Las unidades deben ser mayor que 0"
+                          messageWhenValueIsMissing="Escribe cuántas"
+                          messageWhenWrongMinValue="Como mínimo 1"
                           [readonly]="isViewAction"></app-number-input>
     </div>
     <div class="col-3 p-2">
-        <app-number-input label="Precio (€)"
+        <app-number-input label="Te pagaron (€)"
                           [control]="formGroup.controls.price"
-                          messageWhenValueIsMissing="El precio es obligatorio"
-                          messageWhenWrongMinValue="El precio debe ser mayor o igual que 0"
+                          help="Lo que te pagaron por todas las piezas de esta línea juntas."
+                          messageWhenValueIsMissing="Escribe lo que te pagaron (0 si fue un regalo)"
+                          messageWhenWrongMinValue="No puede ser negativo"
                           [readonly]="isViewAction"></app-number-input>
     </div>
-    <div class="col-3 p-2">
-        <app-number-input label="Precio Unitario (€)"
-                          [control]="formGroup.controls.unitPrice"
-                          help="Precio por unidad"
-                          [readonly]="true"></app-number-input>
-    </div>
-    <div class="col-3 p-2">
-        <app-number-input label="Beneficio (€)"
-                          [control]="formGroup.controls.profit"
-                          [readonly]="true"></app-number-input>
+    <div class="col-6 p-2 sale-line-numbers"
+         *ngIf="variant">
+        <p class="mb-1"
+           *ngIf="formGroup.controls.units.value">Cada una a <strong>{{money(formGroup.controls.unitPrice.value)}}</strong>
+            · ganancia <strong>{{money(formGroup.controls.profit.value)}}</strong></p>
+        <p class="mb-0 text-secondary-light"
+           *ngIf="!isViewAction">PVP sugerido: {{money(suggestedPrice)}} cada una</p>
     </div>
 </div>
 <app-product-viewer-modal #productViewerModal></app-product-viewer-modal>

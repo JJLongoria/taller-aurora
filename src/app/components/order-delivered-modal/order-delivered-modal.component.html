@@ -1,38 +1,36 @@
 <app-modal #modal
            [title]="title">
-    <form [formGroup]="form">
+    <form #formElement
+          [formGroup]="form">
         <div class="row">
             <div class="col-6 p-2">
                 <app-number-input label="Lo que te han pagado (€)"
                                   [control]="form.controls.paidment"
-                                  help="Dinero que has cobrado por el encargo"
                                   messageWhenWrongMinValue="El pago no puede ser negativo"
                                   messageWhenValueIsMissing="Escribe lo que te han pagado (0 si era un regalo)"></app-number-input>
             </div>
             <div class="col-6 p-2">
-                <app-date-input label="Fecha de entrega"
+                <app-date-input label="Cuándo lo entregaste"
                                 [control]="form.controls.deliveryDate"
-                                help="Día en que entregaste el encargo"
                                 messageWhenValueIsMissing="Elige el día en que lo entregaste"></app-date-input>
             </div>
             <div class="col-12 p-2"
                  *ngIf="!order.productionRegistered">
-                <app-check-input label="Descontar del almacén los materiales de estas piezas"
+                <app-check-input label="Restar de lo que tienes los materiales de estas piezas"
                                  [control]="form.controls.registerProduction"
-                                 help="Desmárcalo si ya las registraste con «Añadir producción» o si las tenías hechas de antes"></app-check-input>
+                                 help="Desmárcalo si ya las apuntaste como piezas hechas o si las tenías hechas de antes."></app-check-input>
             </div>
             <div class="col-12 p-2"
                  *ngIf="order.productionRegistered">
-                <p class="text-secondary mb-0">Los materiales de este encargo ya se descontaron del almacén.</p>
+                <p class="text-secondary-light mb-0">Los materiales de este encargo ya se restaron de lo que tienes.</p>
             </div>
         </div>
     </form>
-    <div footer>
+    <div footer
+         class="d-flex gap-2">
         <app-button text="Guardar"
                     type="primary"
-                    style="margin-right: 5px;"
                     (onClick)="save()"
-                    [disabled]="form.invalid"
                     *ngIf="!isViewAction"></app-button>
         <app-button text="Cancelar"
                     type="secondary"

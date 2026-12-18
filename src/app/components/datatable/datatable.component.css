@@ -5,3 +5,17 @@
 .dropdown-toggle-link:hover {
     color: var(--primary) !important;
 }
+.cell-subtitle {
+    font-size: 0.9em;
+    /* Gris claro: se lee bien sobre las filas oscuras. */
+    color: #aeb4ba;
+    margin-top: 2px;
+}
+
+.row-action + .row-action {
+    margin-left: 6px;
+}
+
+td {
+    vertical-align: middle;
+}

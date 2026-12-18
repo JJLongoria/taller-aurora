@@ -1,0 +1,33 @@
+.variant-image {
+    height: 200px;
+}
+
+.variant-image img,
+.variant-image app-icon {
+    display: block;
+    height: 100%;
+    width: 100%;
+    object-fit: contain;
+}
+
+/* La foto en grande, dentro de la misma ventana (U29). */
+.variant-image.expanded {
+    height: auto;
+}
+
+.variant-image.expanded img {
+    height: auto;
+    max-height: 65vh;
+}
+
+.variant-summary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 24px;
+}
+
+.variant-footer {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}

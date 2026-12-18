@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  calendarDay, daysBetween, firstValue, isPerUnitPurchase, materialUnitOfPurchase, normalizePurchaseMode,
-  roundMoney, roundQuantity, roundTo, scaleMultiplier, toBaseQuantity,
+  calendarDay, daysBetween, firstValue, formatDay, formatMoneyRange, formatNumber, formatPriceRange, formatQuantity, formatUnitPrice, fromDateInputValue, toDateInputValue, isPerUnitPurchase, materialUnitOfPurchase, normalizePurchaseMode,
+  roundMoney, roundQuantity, roundTo, scaleMultiplier, toBaseQuantity, COMMON_SCALES, purchaseModeFor, SCALES,
 } from 'src/libs/domain';
 
 describe('redondeo', () => {
@@ -93,5 +93,81 @@ describe('fechas como días de calendario (L14)', () => {
     expect(daysBetween(today, '2026-12-17T00:00:00.000Z')).toBe(-1);
     expect(daysBetween(today, undefined)).toBeUndefined();
     expect(daysBetween(today, 'no es una fecha')).toBeUndefined();
+  });
+
+  it('los campos de fecha enseñan el día guardado, venga como venga', () => {
+    expect(toDateInputValue('2026-11-03T00:00:00.000Z')).toBe('2026-11-03');
+    expect(toDateInputValue('2023-08-30')).toBe('2023-08-30');
+    expect(toDateInputValue(new Date(2026, 11, 18, 23, 59))).toBe('2026-12-18');
+    expect(toDateInputValue(null)).toBe('');
+    expect(toDateInputValue('no es una fecha')).toBe('');
+  });
+
+  it('las listas enseñan el día guardado', () => {
+    expect(formatDay('2026-11-03T00:00:00.000Z')).toBe('3/11/2026');
+    expect(formatDay(new Date(2026, 11, 18, 23, 59))).toBe('18/12/2026');
+    expect(formatDay(undefined)).toBe('');
+  });
+
+  it('el día elegido en un campo se guarda a medianoche UTC', () => {
+    expect(fromDateInputValue('2026-12-18')?.toISOString()).toBe('2026-12-18T00:00:00.000Z');
+    expect(fromDateInputValue(new Date(2026, 11, 18, 0, 30))?.toISOString()).toBe('2026-12-18T00:00:00.000Z');
+    expect(fromDateInputValue('')).toBeUndefined();
+  });
+});
+
+/** Los importes llevan un espacio duro antes de «€» (para que no se separe); aquí se compara sin él. */
+const plain = (text: string) => text.replace(/\u00a0/g, ' ');
+
+describe('números y precios en formato español (U6)', () => {
+  it('sin ceros de más', () => {
+    expect(formatNumber(1640)).toBe('1640');
+    expect(formatNumber(2.5)).toBe('2,5');
+    expect(formatNumber(0.07)).toBe('0,07');
+    expect(formatNumber(12345.678)).toBe('12.345,68');
+    expect(formatQuantity(3.2, 'm')).toBe('3,2 metros');
+  });
+
+  it('el precio de cada material en la escala que se entiende', () => {
+    expect(plain(formatUnitPrice(0.0299, 'g'))).toBe('29,90 €/kg');
+    expect(plain(formatUnitPrice(0.299, 'g'))).toBe('0,299 €/g');
+    expect(plain(formatUnitPrice(0.24, 'u'))).toBe('0,24 €/unidad');
+    expect(plain(formatUnitPrice(0.065, 'u'))).toBe('0,065 €/unidad');
+    expect(plain(formatUnitPrice(115, 'l'))).toBe('115,00 €/l');
+    expect(plain(formatUnitPrice(1.8, 'm'))).toBe('1,80 €/m');
+    expect(plain(formatUnitPrice(12, 'm2'))).toBe('12,00 €/m²');
+  });
+
+  it('el precio más bajo y más alto, juntos', () => {
+    expect(plain(formatPriceRange(0.0266, 0.0299, 'g'))).toBe('26,60 – 29,90 €/kg');
+    expect(plain(formatPriceRange(0.24, 0.24, 'u'))).toBe('0,24 €/unidad');
+    expect(plain(formatPriceRange(0, 0.24, 'u'))).toBe('0,24 €/unidad');
+    expect(plain(formatPriceRange(0, 0, 'g'))).toBe('Sin precio');
+  });
+
+  it('un rango de importes', () => {
+    expect(plain(formatMoneyRange([0.95, 0.92, 0.94]))).toBe('0,92 – 0,95 €');
+    expect(plain(formatMoneyRange([3, 3]))).toBe('3,00 €');
+    expect(plain(formatMoneyRange([]))).toBe('');
+  });
+});
+
+describe('compras más sencillas (U24)', () => {
+  it('el modo sale del material y de cuántos lleva la compra', () => {
+    expect(purchaseModeFor('g', 1)).toBe('g');
+    expect(purchaseModeFor('g', 3)).toBe('g/u');
+    expect(purchaseModeFor('m2', 2)).toBe('m2/u');
+    expect(purchaseModeFor('u', 1)).toBe('u');
+    expect(purchaseModeFor('u', 2)).toBeUndefined();
+    expect(purchaseModeFor(undefined, 1)).toBeUndefined();
+  });
+
+  it('solo se proponen las escalas de siempre, y todas existen', () => {
+    for (const [unit, scales] of Object.entries(COMMON_SCALES)) {
+      for (const scale of scales) {
+        expect(SCALES[unit][scale], `${unit}: ${scale}`).toBeDefined();
+      }
+    }
+    expect(COMMON_SCALES.g).toEqual(['g', 'kg']);
   });
 });

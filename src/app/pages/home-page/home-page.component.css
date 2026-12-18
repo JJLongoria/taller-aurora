@@ -1,0 +1,9 @@
+.home-date {
+    margin-top: -12px;
+    margin-bottom: 20px;
+    font-size: 1.1rem;
+}
+
+.home-date::first-letter {
+    text-transform: uppercase;
+}

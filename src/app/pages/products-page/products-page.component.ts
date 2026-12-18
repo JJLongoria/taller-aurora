@@ -1,9 +1,10 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
-import { ColumnDefinition, RowActionEvent } from 'src/app/components/datatable/datatable.component';
-import { calculateMaxPages } from 'src/app/components/pagination/pagination.component';
+import { Subscription } from 'rxjs';
+import { ColumnDefinition } from 'src/app/components/datatable/datatable.component';
 import { NotificationService } from 'src/app/services/notification.service';
 import { ProductService } from 'src/app/services/product.service';
+import { formatMoneyRange, formatNumber, toNumber } from 'src/libs/domain';
 import { IProduct } from 'src/libs/types/product.interface';
 
 @Component({
@@ -11,173 +12,82 @@ import { IProduct } from 'src/libs/types/product.interface';
   templateUrl: './products-page.component.html',
   styleUrls: ['./products-page.component.css']
 })
-export class ProductsPageComponent implements OnInit {
+export class ProductsPageComponent implements OnInit, OnDestroy {
 
-  maxPages = 1;
-  currentPage = 1;
-  size: number = 200;
   products: IProduct[] = [];
-  loading = false;
-  rowsOffset: number = 0;
-  columns: ColumnDefinition[] = [
+  readonly columns: ColumnDefinition[] = [
     {
       name: 'name',
       label: 'Nombre',
-      type: 'string',
-      link: {
-        href: '/product/view/:id',
-        params: {
-          id: 'id',
-        }
-      },
+      link: { href: '/product/view/:id', params: { id: 'id' } },
+      subtitle: (row: IProduct) => row.description,
+    },
+    { name: 'variants', label: 'Variantes', transform: (row: IProduct) => formatNumber(row.variants?.length ?? 0, 0) },
+    {
+      name: 'cost',
+      label: 'Coste',
+      transform: (row: IProduct) => formatMoneyRange((row.variants ?? []).map((variant) => this.productService.variantPricing(variant).cost)),
+      attributes: { style: 'white-space: nowrap;' },
     },
     {
-      name: 'description',
-      label: 'Descripción',
-      type: 'string',
+      name: 'suggestedPrice',
+      label: 'PVP sugerido',
+      transform: (row: IProduct) => formatMoneyRange((row.variants ?? []).map((variant) => this.productService.variantPricing(variant).suggestedPrice)),
+      attributes: { style: 'white-space: nowrap;' },
     },
-    {
-      name: 'variants',
-      label: 'Número de Variantes',
-      type: 'string',
-      transform: (row) => row.variants?.length || 0,
-    },
-    {
-      name: 'lowPrice',
-      label: 'Precio Mínimo (€)',
-      type: 'number',
-      transform: (row) => this.productService.geProductMinCost(row),
-    },
-    {
-      name: 'highPrice',
-      label: 'Precio Máximo (€)',
-      type: 'number',
-      transform: (row) => this.productService.getProductMaxCost(row),
-    },
-    {
-      name: 'avgPrice',
-      label: 'Precio Medio (€)',
-      type: 'number',
-      transform: (row) => this.productService.getProductAvgCost(row),
-    },
-    {
-      name: 'unitsSold',
-      label: 'Unidades Vendidas',
-      type: 'number',
-      transform: (row: IProduct) => {
-        return row.variants?.reduce((acc, curr) => acc + (curr.unitsSold || 0), 0) || 0;
-      },
-    },
-    {
-      name: 'unitsProduced',
-      label: 'Unidades Producidas',
-      type: 'number',
-      transform: (row: IProduct) => {
-        return row.variants?.reduce((acc, curr) => acc + (curr.unitsProduced || 0), 0) || 0;
-      },
-    },
-    {
-      name: 'actions',
-      label: 'Acciones',
-      type: 'action',
-      typeAttributes: {
-        showAsMenu: true,
-      },
-      attributes: {
-        width: 100,
-      },
-      rowActions: [
-        {
-          name: 'view',
-          label: 'Ver',
-          icon: {
-            src: 'preview.svg',
-            altText: 'Ver',
-            color: 'danger'
-          },
-        },
-        {
-          name: 'edit',
-          label: 'Editar',
-          icon: {
-            src: 'edit.svg',
-            altText: 'Editar',
-            color: 'primary'
-          },
-        },
-        {
-          name: 'delete',
-          label: 'Eliminar',
-          icon: {
-            src: 'trash.svg',
-            altText: 'Eliminar',
-            color: 'danger'
-          },
-        },
-      ]
-    }
+    { name: 'unitsProduced', label: 'Hechas', transform: (row: IProduct) => formatNumber(this.sum(row, 'unitsProduced'), 0) },
+    { name: 'unitsSold', label: 'Vendidas', transform: (row: IProduct) => formatNumber(this.sum(row, 'unitsSold'), 0) },
   ];
+  readonly searchText = (product: IProduct) => [product.name, product.description, ...(product.variants ?? []).map((variant) => variant.name)];
+  private readonly subscriptions = new Subscription();
+
   constructor(
     public readonly productService: ProductService,
     private readonly notificationService: NotificationService,
     private readonly router: Router
-  ) {
-    productService.onLoad.subscribe(() => {
-      this.loadProducts();
-      this.maxPages = calculateMaxPages(this.productService.getAll().length, this.size);
-      this.loading = false;
-    });
+  ) { }
+
+  ngOnInit(): void {
+    this.loadProducts();
+    this.subscriptions.add(this.productService.onLoad.subscribe(() => this.loadProducts()));
+  }
+
+  ngOnDestroy(): void {
+    this.subscriptions.unsubscribe();
   }
 
   loadProducts() {
-    this.products = [];
-    const start = (this.currentPage - 1) * this.size;
-    const end = start + this.size;
-    this.products = this.productService.getAll().slice(start, end);
-    this.rowsOffset = start;
+    this.products = [...this.productService.getAll()];
   }
 
-  handleRowAction(event: RowActionEvent) {
-    if (event.action.name === 'view') {
-      this.router.navigate(['/product/view', event.row.id]);
-    } else if (event.action.name === 'edit') {
-      this.router.navigate(['/product/edit', event.row.id]);
-    } else if (event.action.name === 'delete') {
-      this.deleteProduct(event.row.id);
-    }
+  view(product: IProduct) {
+    this.router.navigate(['/product/view', product.id]);
   }
 
-  ngOnInit(): void {
-    this.loading = true;
-    this.loadProducts();
-    this.maxPages = calculateMaxPages(this.productService.getAll().length, this.size);
-    this.loading = false;
+  edit(product: IProduct) {
+    this.router.navigate(['/product/edit', product.id]);
   }
 
-  handleClickPage(page: number) {
-    this.currentPage = page;
-    this.loadProducts();
-  }
-
-  async deleteProduct(id: string) {
-    const product = this.productService.findById(id);
+  async delete(product: IProduct) {
     try {
       await this.notificationService.confirm({
         title: 'Eliminar producto',
-        message: `¿Seguro que quieres eliminar «${product?.name}» y todas sus variantes?`,
+        message: `¿Seguro que quieres eliminar «${product.name}» y todas sus variantes? `
+          + 'Las ventas y los encargos que ya tienes apuntados no se borran.',
         danger: true,
         acceptLabel: 'Sí, eliminar',
         cancelLabel: 'Cancelar',
       });
-      this.productService.deleteById(id);
-      this.notificationService.success({
-        header: 'Producto eliminado',
-        message: `Se ha eliminado «${product?.name}».`,
-      });
-      this.loadProducts();
-    } catch (error) {
-
+    } catch {
+      return; // ha pulsado «Cancelar»
     }
+    if (await this.productService.removeById(product.id)) {
+      this.notificationService.success({ header: 'Producto eliminado', message: `Se ha eliminado «${product.name}».` });
+    }
+    this.loadProducts();
   }
 
+  private sum(product: IProduct, field: 'unitsProduced' | 'unitsSold'): number {
+    return (product.variants ?? []).reduce((total, variant) => total + toNumber(variant[field]), 0);
+  }
 }

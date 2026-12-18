@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  orderDeliveryStatus, firstSteps, sameMonth,
   buildSummary, orderLines, orderProfit, saleLineProfit, saleTotals, saleUnitPrice, unitsSoldByVariant, unitsSoldUpdates,
 } from 'src/libs/domain';
 import { material, order, product, purchase, sale, tool, variant } from './factories';
@@ -90,6 +91,22 @@ describe('resumen de inicio', () => {
     });
   });
 
+  it('cuenta aparte el dinero de este mes: compras y ventas por su fecha, encargos por el día de entrega', () => {
+    const summary = buildSummary({
+      ...base,
+      purchases: [purchase({ totalPrice: 20, date: due(2) as never }), purchase({ totalPrice: 50, date: '2026-11-30T00:00:00.000Z' as never })],
+      tools: [tool({ id: 't', price: 30 })],
+      sales: [sale({ id: 's1', price: 15, salesDate: due(17) as never }), sale({ id: 's2', price: 10, salesDate: '2025-12-17T00:00:00.000Z' as never })],
+      orders: [
+        order({ id: 'o1', paid: true, paidment: 40, deliveryDate: due(1) as never }),
+        order({ id: 'o2', paid: true, paidment: 60, deliveryDate: '2026-11-28T00:00:00.000Z' as never }),
+      ],
+    });
+    // Las herramientas no tienen fecha de compra: solo cuentan en el total.
+    expect(summary.thisMonth).toEqual({ materialExpenses: 20, salesIncome: 15, ordersIncome: 40, profit: 35 });
+    expect(summary.profit).toBe(25);
+  });
+
   it('un encargo que se entrega hoy es «próximo», no «con retraso» (L14)', () => {
     const summary = buildSummary({ ...base, orders: [order({ id: 'hoy', estimatedDeliveryDate: due(18) as never })] });
     expect(summary.upcomingOrders.map((o) => [o.order.id, o.days])).toEqual([['hoy', 0]]);
@@ -133,5 +150,45 @@ describe('resumen de inicio', () => {
       ['Pendientes', 4],
       ['Collar', 2],
     ]);
+  });
+});
+
+describe('cómo va cada encargo', () => {
+  const today = new Date(2026, 11, 18, 10, 0);
+  const due = (date: string) => order({ paid: false, deliveryDate: undefined, estimatedDeliveryDate: new Date(date) });
+
+  it('para hoy, retrasado, pronto o más adelante', () => {
+    expect(orderDeliveryStatus(due('2026-12-18T00:00:00.000Z'), today)).toEqual({ kind: 'today', days: 0 });
+    expect(orderDeliveryStatus(due('2026-12-16T00:00:00.000Z'), today)).toEqual({ kind: 'late', days: -2 });
+    expect(orderDeliveryStatus(due('2026-12-21T00:00:00.000Z'), today)).toEqual({ kind: 'soon', days: 3 });
+    expect(orderDeliveryStatus(due('2027-01-30T00:00:00.000Z'), today)).toEqual({ kind: 'later', days: 43 });
+  });
+
+  it('entregado si ya se entregó o se cobró', () => {
+    expect(orderDeliveryStatus(order({ paid: true, deliveryDate: undefined }), today)).toEqual({ kind: 'delivered' });
+    expect(orderDeliveryStatus(order({ paid: false, deliveryDate: new Date('2026-12-01T00:00:00.000Z') }), today)).toEqual({ kind: 'delivered' });
+  });
+});
+
+describe('primeros pasos', () => {
+  it('se enseñan mientras falten materiales o productos, y cada paso se marca solo', () => {
+    const empty = firstSteps({ materials: 0, tools: 0, products: 0, activity: 0 });
+    expect(empty.show).toBe(true);
+    expect(empty.steps.map((step) => [step.key, step.done, step.optional])).toEqual([
+      ['materials', false, false], ['tools', false, true], ['products', false, false], ['activity', false, false],
+    ]);
+    expect(firstSteps({ materials: 3, tools: 0, products: 0, activity: 0 }).steps[0].done).toBe(true);
+    expect(firstSteps({ materials: 3, tools: 0, products: 0, activity: 0 }).show).toBe(true);
+    // Las herramientas son opcionales: con materiales y productos ya no hacen falta.
+    expect(firstSteps({ materials: 3, tools: 0, products: 1, activity: 0 }).show).toBe(false);
+  });
+});
+
+describe('mismo mes', () => {
+  it('compara meses del calendario, también con fechas guardadas a medianoche UTC', () => {
+    expect(sameMonth('2026-12-01T00:00:00.000Z', new Date(2026, 11, 31, 23, 0))).toBe(true);
+    expect(sameMonth('2026-11-30T00:00:00.000Z', new Date(2026, 11, 1, 0, 30))).toBe(false);
+    expect(sameMonth('2025-12-18T00:00:00.000Z', new Date(2026, 11, 18))).toBe(false);
+    expect(sameMonth(undefined, new Date(2026, 11, 18))).toBe(false);
   });
 });

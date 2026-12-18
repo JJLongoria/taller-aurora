@@ -20,7 +20,8 @@ export class ImageViewerModalComponent implements OnInit {
   /** @param imgSrc nombre de la foto guardada o su dirección */
   open(imgSrc: string) {
     this.imgSrc = imageSrc(imgSrc);
-    return this.modal?.open(undefined, { centered: true, size: DialogSize.lg });
+    // Solo se mira: cerrarlo no es un error.
+    return this.modal?.open(undefined, { centered: true, size: DialogSize.lg })?.catch(() => undefined);
   }
 
 

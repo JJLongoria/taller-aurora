@@ -1,7 +1,7 @@
 import { Component, EventEmitter, Input, OnInit, Output } from '@angular/core';
 import { CoreUtils } from 'src/libs/utils/core.utils';
 import { DateFormatOptions } from 'src/libs/utils/date.utils';
-import { MathUtils } from 'src/libs/utils/math.utils';
+import { formatDay, formatMoney, formatNumber } from 'src/libs/domain';
 
 export interface ColumnAttributes {
   minWidth?: number;
@@ -36,7 +36,8 @@ export interface ColumnTypeAttributes {
 export interface ColumnDefinition {
   name: string;
   label: string;
-  type?: 'string' | 'number' | 'date' | 'datetime' | 'time' | 'boolean' | 'action';
+  /** `money`: «1.234,50 €». `number`: formato español, con hasta `decimalPlaces` decimales (2 si no se dice). */
+  type?: 'string' | 'number' | 'money' | 'date' | 'datetime' | 'time' | 'boolean' | 'action';
   editable?: boolean;
   attributes?: ColumnAttributes;
   headerAttributes?: ColumnAttributes;
@@ -49,6 +50,10 @@ export interface ColumnDefinition {
     onClick?: (row: any, index: number) => any;
   };
   transform?: (row: any) => any;
+  /** Texto pequeño debajo del valor (por ejemplo, la descripción debajo del nombre). */
+  subtitle?: (row: any) => string | null | undefined;
+  /** Etiqueta de color junto al valor (por ejemplo, «Quedan pocos»). */
+  badge?: (row: any) => { text: string; variant: 'danger' | 'warning' | 'success' | 'secondary' | 'info' } | null | undefined;
 }
 
 export interface DatatableAction {
@@ -62,6 +67,8 @@ export interface DatatableAction {
     color?: string;
   },
   tooltip?: string;
+  /** Color del botón cuando las acciones se ven como botones (no en menú). */
+  variant?: 'primary' | 'secondary' | 'danger' | 'light';
   toggle?: boolean;
   checked?: boolean | ((row: any) => boolean);
   disabled?: boolean | ((row: any) => boolean);
@@ -135,19 +142,12 @@ export class DatatableComponent implements OnInit {
   }
 
   getCellData(row: any, column: ColumnDefinition) {
-    let data;
     if (column.transform) {
-      return column.transform(row);
+      // Un número calculado se formatea igual que uno guardado; un texto se deja como viene.
+      const value = column.transform(row);
+      return typeof value === 'number' ? this.formatCellData(value, column) : value;
     }
-    if (column.name.indexOf('.') > -1) {
-      const columnNames = column.name.split('.');
-      let data = row;
-      for (let i = 0; i < columnNames.length; i++) {
-        data = data[columnNames[i]];
-      }
-    } else {
-      data = row[column.name]
-    }
+    const data = column.name.split('.').reduce((value, key) => value?.[key], row);
     return this.formatCellData(data, column);
   }
 
@@ -233,10 +233,13 @@ export class DatatableComponent implements OnInit {
 
   private formatCellData(data: any, column: ColumnDefinition) {
     if (column.type === 'date') {
-      if (data instanceof Date) {
-        return this.formatDate(data, column);
+      if (CoreUtils.isNull(data) || data === '') {
+        return '';
       }
-      return !CoreUtils.isNull(data) ? this.formatDate(new Date(data), column) : '';
+      // Sin formato propio, el día de calendario (las fechas elegidas se guardan a medianoche UTC).
+      return column.typeAttributes?.dateFormat ? this.formatDate(new Date(data), column) : formatDay(data);
+    } else if (column.type === 'money') {
+      return CoreUtils.isNull(data) || data === '' ? '' : formatMoney(Number(data));
     } else if (column.type === 'number') {
       if (CoreUtils.isNumber(data)) {
         return this.formatNumber(data, column);
@@ -252,11 +255,14 @@ export class DatatableComponent implements OnInit {
   }
 
   private formatDate(date: Date, column: ColumnDefinition) {
-    return column?.typeAttributes?.dateFormat ? date.toLocaleDateString(column.typeAttributes.dateFormat.locale, column.typeAttributes.dateFormat.options) : date.toLocaleDateString();
+    if (Number.isNaN(date.getTime())) {
+      return '';
+    }
+    return column?.typeAttributes?.dateFormat ? date.toLocaleDateString(column.typeAttributes.dateFormat.locale, column.typeAttributes.dateFormat.options) : date.toLocaleDateString('es-ES');
   }
 
   private formatNumber(number: number, column: ColumnDefinition) {
-    return column?.typeAttributes?.round ? MathUtils.round(number, column.typeAttributes?.decimalPlaces || 2) : number.toFixed(column.typeAttributes?.decimalPlaces || 2);
+    return formatNumber(number, column?.typeAttributes?.decimalPlaces ?? 2);
   }
 
   getActions(actions?: DatatableAction[], row?: any) {

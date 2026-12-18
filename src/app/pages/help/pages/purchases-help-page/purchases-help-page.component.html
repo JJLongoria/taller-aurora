@@ -1,84 +1,69 @@
-<app-page title="Compras">
-    <p style="font-size: 15px;">Página para la gestión de las compras de material.</p>
-    <p>Como en todas las pantallas principales, nos encontraremos una lista con los resultados y datos almacenados. No todas las listas se pueden filtrar, como en este caso.</p>
-    <p>Al mismo tiempo se podrán realizar determinadas acciones sobre los registros desde la columna de Acciones com Ver, Editar o Eliminar.</p>
-    <img src="./assets/img/help/Screenshot_7.png"
-         height="650">
+<article class="help-topic">
+    <h2>Compras</h2>
+    <p class="lead">
+        Cada vez que compras material, apúntalo aquí. Una compra hace dos cosas:
+        <strong>suma lo comprado a lo que tienes</strong> y dice <strong>cuánto te cuesta</strong> cada gramo, litro, metro o unidad,
+        que es lo que se usa para saber lo que te cuesta hacer cada pieza.
+    </p>
+    <div class="help-note">
+        El material tiene que estar apuntado antes en <a routerLink="/materials">Materiales</a>.
+        Desde la ficha de un material, <strong>Apuntar una compra de este material</strong> te trae aquí con él ya elegido.
+    </div>
 
-    <h2>Nueva Compra</h2>
-    <p style="font-size: 15px;">Para registrar una nueva compra de material, debemos hacer click en el botón de Nuevo, tras lo que nos aparecerá la ventana para registrar la compra. <br/>
-        Es obligatorio que exista previamente el material dado de alta en la plataforma para poder registrar una compra. Por ejemplo, Si vamos a registrar la compra de Mica Roja, primero creamos el material Mica Roja (si no lo tenemos ya) y después reigstramos la compra.</p>
-    <img src="./assets/img/help/Screenshot_9.png"
-         height="650">
-    <p>La pantalla de compras de material es una de las pantallas más "complejas" de la aplicación, debido a todas las distintas formas en las que podemos comprar un material.</p>
-    <p>A grandes rasgos, podemos diferenciar las compras de material en 2 tipos. Compras de un sólo material, o compras multimaterial, Por ejemplo: La compra de 1, 2 o 10 litros de una misma resina se considera una compra de un sólo material (aunque se compren muchos litros o botes). <br>
-    Como compra multimaterial, tendríamos el ejemplo de los botes de mica, donde en una misma compra nos vienen 5, 10 o 15 botes de Mica, de 5 gramos cada uno... Este en el fondo es una compra de 5 gramos para 5, 10 o 15 materiales</p>
-    <p>La forma de diferenciar una compra simple, de una compra multimaterial es por la forma de calcular el precio. Todas las compras con un precio por: Gramos/Unidad, Litros/Unidad, Metros/Unidad o Metros Cuadrados/Unidad son compras multimaterial.</p>
-    <p style="font-size: 15px;">Además, encontraremos los siguientes campos en el formulario (los campos obligatorios están marcados con asterisco rojo):</p>
-    <table class="table table-dark table-striped">
-        <tbody>
-            <tr>
-                <th>Id</th>
-                <td>ID de la compra. Se le asigna una vez que se crea y no se puede modificar nunca</td>
-            </tr>
-            <tr>
-                <th>Fecha de Compra</th>
-                <td>Fecha en la que se realiza la compra</td>
-            </tr>
-            <tr>
-                <th>Nombre del Vendedor</th>
-                <td>Nombre del vendedor para esta compra determinada</td>
-            </tr>
-            <tr>
-                <th>URL del Vendedor</th>
-                <td>Dirección WEB (URL) del vendedor (o del producto en cuestión)</td>
-            </tr>
-            <tr>
-                <th>Descripción</th>
-                <td>Campo para incluir una descripción sobre la compra si fuera necesario. No tiene límite, se puede escribir todo lo que sea necesario.</td>
-            </tr>
-            <tr>
-                <th>No actualizar la cantidad de material</th>
-                <td>Este campo sirve para indicar si se quiere que una compra en cuestión no repercuta en la cantidad de material.</td>
-            </tr>
-            <tr>
-                <th>No actualizar los precios del material</th>
-                <td>Campo para indicar si se quiere que esta compra repercuta sobre los precios del material. Un ejemplo para no actualzar los precios es, por ejemplo, una compra de material a un precio excesivamente caro (por necesidades) que puede alterar mucho los precios reales de los productos.</td>
-            </tr>
-            <tr>
-                <th>Precio por</th>
-                <td>Campo para indicar la forma en la que se va a calcular el precio de la compra. Este es uno de los campos más importantes de una compra, ya que sirve para determinar si es una compra simple o multimaterial, y la forma para calcular los precios.</td>
-            </tr>
-            <tr>
-                <th>Escala</th>
-                <td>Escala de la compra, por ejemplo, si compramos 10 gramos de mica, elegiremos "Gramos" en la escala. Si fueran 100 miligramos, elegiríamos "Miligramos" en la escala...</td>
-            </tr>
-            <tr>
-                <th>Precio</th>
-                <td>Precio de la compra, es decir, el valor del producto comprado</td>
-            </tr>
-            <tr>
-                <th>Unidades</th>
-                <td>Este campo sólo es visible en las compras multimaterial, y servirá para indicar el número de unidades de la compra. Por ejemplo, una compra de mica de 10 botes de 5 gramos de distintos colores. En este campo indicaríamos los 10 botes.</td>
-            </tr>
-            <tr>
-                <th>Cantidad</th>
-                <td>Cantidad de material comprada en la unidad indicada por la forma de calcular el precio y la escala elegida. Por ejemplo, si hemos elegido el Precio por Gramos, y la escala en Miligramos, aqúi pondríamos el número de miligramos de la compra</td>
-            </tr>
-            <tr>
-                <th>Precio Relativo</th>
-                <td>Este valor se calcula de forma automática en función del precio de la compra, el número de unidades y la cantidad. Será el precio que se trasladará al material o materiales comprados.</td>
-            </tr>
-        </tbody>
-    </table>
-    <h3>Sección de Materiales</h3>
-    <p style="font-size: 15px;">Tras los campos del formulario, nos encotramos una sección para seleccionar el o los materiales de la compra. En el caso de ser compras multimaterial, aparecerá un botón a la derecha con un símbolo + para aladir tantos materiales como sea necesario</p>
-    <p>Cuando el formulario sea válido (estén los campos obligatorios rellenos y con los valores correctos) se habilitarán los botones para guardar.</p>
-    <h3>Qué hace la app al guardar</h3>
+    <h3>Apuntar una compra</h3>
+    <p>Pulsa <strong>Nueva compra</strong> y rellena la ficha de arriba abajo:</p>
+    <dl>
+        <dt>Qué has comprado</dt>
+        <dd>Busca el material escribiendo parte de su nombre y elígelo.</dd>
+        <dt>Cuánto, y En</dt>
+        <dd>
+            Lo que trae el paquete y en qué viene: si compraste un kit de resina de 1,5 kg, escribe <strong>1,5</strong>
+            y elige <strong>Kilogramos</strong>; si es un bote de 100 ml, <strong>100</strong> y <strong>Mililitros</strong>.
+            No hace falta pasarlo a gramos o litros: la app lo hace sola.
+        </dd>
+        <dt>Lo que pagaste</dt>
+        <dd>
+            Todo lo que pagaste por esa compra. Al momento verás a cuánto te sale:
+            «Te sale a <strong>26,60 €/kg</strong>».
+        </dd>
+        <dt>Dónde y cuándo</dt>
+        <dd>La fecha, la tienda y, si quieres, su web y unas notas, para saber dónde volver a comprarlo.</dd>
+    </dl>
+    <figure>
+        <img src="./assets/img/help/compra.png"
+             alt="Una compra de resina de 1,5 kg">
+        <figcaption>Un kit de 1,5 kg de resina por 39,90 €: te sale a 26,60 € el kilo.</figcaption>
+    </figure>
+
+    <h3>Packs de varios materiales</h3>
+    <p>
+        A veces una compra trae varios materiales con la misma cantidad cada uno, como un pack de 3 pigmentos de 10 g.
+        Elige el primero y añade los demás con <strong>Añadir otro material del pack</strong>.
+        En <strong>Cantidad de cada uno</strong> pon lo que trae uno solo (10 g), y en lo que pagaste, el precio de todo el pack.
+        La app reparte el precio a partes iguales.
+    </p>
+    <figure>
+        <img src="./assets/img/help/compra-pack.png"
+             alt="Una compra de un pack de tres pigmentos">
+        <figcaption>3 pigmentos de 10 g por 8,97 €: cada uno sale a 0,299 € el gramo.</figcaption>
+    </figure>
+
+    <h3>Las dos casillas de abajo</h3>
+    <p>Déjalas marcadas casi siempre:</p>
     <ul>
-        <li>Suma la cantidad comprada al stock de cada material (salvo que marques «No actualizar la cantidad de material»).</li>
-        <li>El precio mínimo y máximo de cada material salen de todas sus compras: el más barato y el más caro que has pagado.</li>
-        <li>Si <strong>editas</strong> una compra, solo se aplica la diferencia. Si la <strong>borras</strong>, se descuenta del stock lo que había sumado y los precios se vuelven a calcular con las compras que quedan.</li>
-        <li>Desde la ficha de un material puedes pulsar «Registrar una compra de este material» y la compra ya vendrá con ese material elegido.</li>
+        <li>
+            <strong>Sumar lo comprado a la cantidad que tienes</strong>: desmárcala solo si apuntas una compra antigua
+            que ya estaba contada en lo que tienes.
+        </li>
+        <li>
+            <strong>Usar este precio para calcular el coste de tus productos</strong>: desmárcala si fue una compra rara
+            (muy cara por una urgencia, o un regalo) que no quieres que cambie el coste de tus piezas.
+        </li>
     </ul>
-</app-page>
+
+    <h3>Si te equivocas</h3>
+    <p>
+        Edita la compra y corrígela: la cantidad que tienes se ajusta sola con la diferencia.
+        Si la eliminas, lo que sumó se resta de lo que tienes.
+    </p>
+</article>

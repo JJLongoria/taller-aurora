@@ -1,6 +1,7 @@
 import { Component, OnInit, ViewChild } from '@angular/core';
 import { FormControl, FormGroup, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
+import { DetailPage } from 'src/app/base/detail-page/detail-page';
 import { DialogMode } from 'src/app/base/modal/modal.component';
 import { CategoryModalComponent } from 'src/app/components/category-modal/category-modal.component';
 import { ColumnDefinition } from 'src/app/components/datatable/datatable.component';
@@ -12,9 +13,11 @@ import { MaterialService } from 'src/app/services/material.service';
 import { PurchaseService } from 'src/app/services/purchase.service';
 import { StockMovementService } from 'src/app/services/stock-movement.service';
 import { describeStockMovement, formatStockDelta, StockMovement } from 'src/libs/domain/stock-movements';
-import { formatQuantity } from 'src/libs/domain/units';
+import { firstValue } from 'src/libs/domain/numbers';
+import { formatPurchaseQuantity, initialUnitPrice, materialPriceRange } from 'src/libs/domain/purchases';
+import { formatPriceRange, formatQuantity, formatUnitPrice, MaterialUnit, UNIT_NAMES } from 'src/libs/domain/units';
 import { IMaterial, IMaterialInput } from 'src/libs/types/material.interface';
-import { MATERIAL_PRICE_CALCULATION } from 'src/libs/utils/constants.utils';
+import { IPurchase } from 'src/libs/types/purchase.interface';
 import { CoreUtils } from 'src/libs/utils/core.utils';
 import { imageSrc } from 'src/libs/utils/image.utils';
 
@@ -23,11 +26,10 @@ import { imageSrc } from 'src/libs/utils/image.utils';
   templateUrl: './material-page.component.html',
   styleUrls: ['./material-page.component.css']
 })
-export class MaterialPageComponent implements OnInit {
+export class MaterialPageComponent extends DetailPage implements OnInit {
 
   @ViewChild('categoryModal') private categoryModal!: CategoryModalComponent;
   @ViewChild('imageViewerModal') private imageViewerModal!: ImageViewerModalComponent;
-  action: string = 'new';
   form = new FormGroup({
     id: new FormControl<string | null>(null),
     code: new FormControl<string | null>(null),
@@ -35,7 +37,9 @@ export class MaterialPageComponent implements OnInit {
     description: new FormControl<string | null>(null),
     lowPrice: new FormControl<number | null>(null),
     highPrice: new FormControl<number | null>(null),
-    avgPrice: new FormControl<number | null>(null),
+    /** Precio inicial de un material sin compras (U23): «te costó 49 € por 1.640 g». */
+    refPrice: new FormControl<number | null>(null, [Validators.min(0)]),
+    refAmount: new FormControl<number | null>(null, [Validators.min(0.000001)]),
     priceCalculation: new FormControl<'g' | 'l' | 'u' | 'm' | 'm2' | ['g' | 'l' | 'u' | 'm' | 'm2'] | null>('g', [Validators.required]),
     image: new FormControl<string | null>(null),
     qr: new FormControl<string | null>(null),
@@ -51,86 +55,88 @@ export class MaterialPageComponent implements OnInit {
     { value: 'l', label: 'Litros' },
     { value: 'u', label: 'Unidades' },
     { value: 'm', label: 'Metros' },
-    { value: 'm2', label: 'Metros Cuadrados' },
+    { value: 'm2', label: 'Metros cuadrados' },
   ];
   loadingCategories = false;
   loadingPurchases = false;
-  priceType = this.getPriceType(['u']);
-  priceCalculationType = 'Gramos';
   columns: ColumnDefinition[] = [
     {
+      name: 'date',
+      label: 'Fecha',
+      type: 'date',
+    },
+    {
       name: 'name',
-      label: 'Nombre',
+      label: 'Nº',
       type: 'string',
       link: {
         href: '/purchase/view/:id',
         params: {
           id: 'id',
         },
-      }
-    },
-    {
-      name: 'description',
-      label: 'Descripción',
-      type: 'string',
+      },
+      subtitle: (row: IPurchase) => row.description,
     },
     {
       name: 'seller',
-      label: 'Vendedor',
+      label: 'Tienda',
       type: 'string',
-      transform: (row) => {
-        return row.seller.name;
-      },
+      transform: (row: IPurchase) => row.seller?.name || '',
     },
     {
       name: 'quantity',
       label: 'Cantidad',
-      type: 'number',
+      type: 'string',
+      transform: (row: IPurchase) => formatPurchaseQuantity(row),
     },
     {
       name: 'totalPrice',
-      label: 'Precio Total',
-      type: 'number',
-      transform: (row) => {
-        return row.totalPrice + ' €';
-      },
+      label: 'Total',
+      type: 'money',
     },
-    {
-      name: 'date',
-      label: 'Fecha de Compra',
-      type: 'date',
-    }
   ];
 
 
   get title(): string {
     if (this.action === 'new') {
-      return 'Nuevo Material';
+      return 'Nuevo material';
     }
     if (this.action === 'edit') {
-      return 'Editar Material: ' + this.material.name;
+      return 'Editar: ' + this.material.name;
     }
-    return 'Detalles del Material: ' + this.material.name;
+    return this.material.name;
   }
 
-  get isViewAction() {
-    return this.action === 'view';
+  /** La unidad elegida en el formulario. */
+  get unit(): MaterialUnit {
+    return (firstValue(this.form.controls.priceCalculation.value) || 'g') as MaterialUnit;
   }
 
-  get isEditAction() {
-    return this.action === 'edit';
+  get unitPlural(): string {
+    return UNIT_NAMES[this.unit]?.plural ?? '';
   }
 
-  get isNewAction() {
-    return this.action === 'new';
+  /** El precio viene de compras apuntadas: entonces no se escribe a mano. */
+  get hasPurchasePrices(): boolean {
+    return !!this.material.id && !!materialPriceRange(this.material.id, this.purchaseService.getAll());
   }
 
-  get avgPrice() {
-    return ((this.form.controls.lowPrice.value || 0) + (this.form.controls.highPrice.value || 0)) / 2;
+  get priceText(): string {
+    const text = formatPriceRange(this.material.lowPrice, this.material.highPrice, this.material.priceCalculation);
+    return text === 'Sin precio' ? 'todavía sin precio' : text;
   }
 
+  /** «Te sale a 29,88 €/kg» mientras escribe el precio inicial. */
+  get refPriceText(): string {
+    const price = initialUnitPrice(this.form.controls.refPrice.value, this.form.controls.refAmount.value);
+    return price === undefined ? '' : formatUnitPrice(price, this.unit);
+  }
+
+  /** Las compras de este material, de la más reciente a la más antigua. */
   get purchases() {
-    return this.purchaseService.getAll().filter(p => this.material.id && p.materialIds?.includes(this.material.id));
+    return this.purchaseService.getAll()
+      .filter(p => this.material.id && p.materialIds?.includes(this.material.id))
+      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
   }
   tmpImg = '';
   imgPath = '';
@@ -149,16 +155,7 @@ export class MaterialPageComponent implements OnInit {
     private readonly ipcService: IpcService,
     private readonly stockMovementService: StockMovementService,
   ) {
-    this.form.controls.lowPrice.valueChanges.subscribe(() => {
-      this.form.controls.avgPrice.setValue(this.avgPrice);
-    });
-    this.form.controls.highPrice.valueChanges.subscribe(() => {
-      this.form.controls.avgPrice.setValue(this.avgPrice);
-    });
-    this.form.controls.priceCalculation.valueChanges.subscribe((value) => {
-      this.priceType = this.getPriceType(value || 'u');
-      this.priceCalculationType = this.priceCalculationOptions.find(o => o.value === value?.[0])?.label || 'Unidades';
-    });
+    super();
   }
 
   ngOnInit(): void {
@@ -193,25 +190,29 @@ export class MaterialPageComponent implements OnInit {
     return formatQuantity(movement.quantity, this.material.priceCalculation);
   }
 
-  save(createNew: boolean) {
-    this.mapFormToMaterial();
-    if (this.isNewAction) {
-      this.materialService.createOne(this.material as IMaterial);
+  async save(createNew: boolean) {
+    if (!this.formIsReady()) {
+      return;
     }
-    if (this.isEditAction && this.material.id) {
-      this.materialService.updateById(this.material.id, this.material as IMaterial);
+    this.mapFormToMaterial();
+    const material = this.material as IMaterial;
+    const saved = this.isNewAction ? await this.materialService.addOne(material) : await this.materialService.saveOne(material);
+    if (!saved) {
+      return; // no se ha guardado: ya se ha avisado y el formulario sigue como estaba
+    }
+    if (this.isEditAction && this.imgPath !== this.oldImgPath) {
+      this.ipcService.invoke('deleteImage', this.oldImgPath);
     }
     if (createNew) {
       // Un objeto nuevo: si se reutilizara, el siguiente guardado pisaría el material recién creado (L7).
       this.material = {} as IMaterialInput;
       this.imgPath = '';
       this.tmpImg = '';
+      this.oldImgPath = '';
       this.previewSrc = '';
-      this.action = 'new';
       this.form.reset({ priceCalculation: ['g'] } as any);
-    } else {
-      window.history.back();
     }
+    this.afterSave('Material guardado', `«${material.name}» está guardado.`, createNew);
   }
 
   private mapMaterialToForm() {
@@ -225,7 +226,6 @@ export class MaterialPageComponent implements OnInit {
       description: this.material.description,
       lowPrice: this.material.lowPrice,
       highPrice: this.material.highPrice,
-      avgPrice: ((this.material.lowPrice || 0) + (this.material.highPrice || 0)) / 2,
       priceCalculation: [this.material.priceCalculation],
       image: this.material.image,
       qr: this.material.qr,
@@ -241,9 +241,15 @@ export class MaterialPageComponent implements OnInit {
     this.material.code = this.form.get('code')?.value || '';
     this.material.name = this.form.get('name')?.value || '';
     this.material.description = this.form.get('description')?.value || undefined;
-    this.material.lowPrice = this.form.get('lowPrice')?.value || 0;
-    this.material.highPrice = this.form.get('highPrice')?.value || 0;
-    this.material.priceCalculation = Array.isArray(this.form.value.priceCalculation) ? this.form.value.priceCalculation[0] : this.form.value.priceCalculation || 'g';
+    this.material.lowPrice = this.material.lowPrice || 0;
+    this.material.highPrice = this.material.highPrice || 0;
+    // Precio inicial escrito a mano: solo si no hay compras de las que sacarlo (U23).
+    const initialPrice = this.hasPurchasePrices ? undefined : initialUnitPrice(this.form.controls.refPrice.value, this.form.controls.refAmount.value);
+    if (initialPrice !== undefined) {
+      this.material.lowPrice = initialPrice;
+      this.material.highPrice = initialPrice;
+    }
+    this.material.priceCalculation = this.unit;
     this.material.image = this.imgPath;
     this.material.qr = this.form.get('qr')?.value || undefined;
     this.material.categoryIds = this.form.get('category')?.value || [];
@@ -253,32 +259,29 @@ export class MaterialPageComponent implements OnInit {
     this.material.obsolete = this.form.get('obsolete')?.value || false;
   }
 
-  cancel() {
-    this.ipcService.invoke('deleteImage', this.tmpImg).then(() => {
+  protected override hasOtherChanges() {
+    return !!this.tmpImg;
+  }
 
-    });
-    this.form.reset();
-    this.form.reset();
-    window.history.back();
+  /** Al salir sin guardar, la foto nueva elegida sobra. */
+  protected override discardChanges() {
+    if (this.tmpImg) {
+      this.ipcService.invoke('deleteImage', this.tmpImg);
+    }
   }
 
   async newCategory() {
     try {
       this.loadingCategories = true;
       await this.categoryModal.open(DialogMode.New);
-    } catch (error) {
-      console.log(error);
+    } catch {
+      // Cerró la ventana sin guardar.
     }
     this.loadingCategories = false;
   }
 
   newPurchase() {
     this.router.navigate(['/purchase', 'new'], { queryParams: { material: this.material.id } });
-  }
-
-  getPriceType(value: string | string[]) {
-    const val = Array.isArray(value) ? value[0] : value;
-    return MATERIAL_PRICE_CALCULATION[val].label || MATERIAL_PRICE_CALCULATION.label;
   }
 
   edit() {
@@ -294,21 +297,17 @@ export class MaterialPageComponent implements OnInit {
             this.imgPath = filePath;
             this.previewSrc = imageSrc(this.imgPath);
           }).catch((error) => {
-            console.log(error);
+            console.error(error);
           });
         }
       }).catch((error) => {
-        console.log(error);
+        console.error(error);
       });
     } else {
       if (!this.imgPath) {
         return;
       }
-      try {
-        this.imageViewerModal.open(this.previewSrc);
-      } catch (error) {
-        console.log(error);
-      }
+      this.imageViewerModal.open(this.previewSrc);
     }
   }
 
