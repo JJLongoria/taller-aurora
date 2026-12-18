@@ -162,15 +162,16 @@ export class PurchasesPageComponent implements OnInit {
         acceptLabel: 'Sí, eliminar',
         cancelLabel: 'Cancelar',
       });
-      this.operationsService.deletePurchase(id);
+    } catch {
+      return; // ha pulsado «Cancelar»
+    }
+    if (await this.operationsService.deletePurchase(id)) {
       this.notificationService.success({
         header: 'Compra eliminada',
         message: `Se ha eliminado la compra ${purchase?.name}.`,
       });
-      this.loadPurchases();
-    } catch (error) {
-
     }
+    this.loadPurchases();
   }
 
 }

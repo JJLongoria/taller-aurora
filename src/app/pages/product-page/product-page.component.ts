@@ -11,6 +11,7 @@ import { NotificationService } from 'src/app/services/notification.service';
 import { ProductService } from 'src/app/services/product.service';
 import { IProduct, IProductInput, IProductVariant } from 'src/libs/types/product.interface';
 import { CoreUtils } from 'src/libs/utils/core.utils';
+import { imageSrc } from 'src/libs/utils/image.utils';
 
 @Component({
   selector: 'app-product-page',
@@ -213,7 +214,7 @@ export class ProductPageComponent implements OnInit {
   }
 
   cancel() {
-    this.ipcService.invoke('deleteFile', this.tmpImg).then(() => {
+    this.ipcService.invoke('deleteImage', this.tmpImg).then(() => {
 
     });
     this.form.reset();
@@ -223,7 +224,7 @@ export class ProductPageComponent implements OnInit {
   private mapProductToForm() {
     this.imgPath = this.product.image || '';
     this.oldImgPath = this.product.image;
-    this.previewSrc = 'file:///' + this.imgPath;
+    this.previewSrc = imageSrc(this.imgPath);
     this.form.patchValue({
       id: this.product.id,
       name: this.product.name,
@@ -341,12 +342,12 @@ export class ProductPageComponent implements OnInit {
 
   clickOnImage() {
     if (this.isEditAction || this.isNewAction) {
-      this.ipcService.invoke('selectImage', CoreUtils.createUUID()).then((filePath) => {
+      this.ipcService.invoke<string | undefined>('selectImage').then((filePath) => {
         if (filePath) {
-          this.ipcService.invoke('deleteFile', this.tmpImg).then(() => {
+          this.ipcService.invoke('deleteImage', this.tmpImg).then(() => {
             this.tmpImg = filePath;
             this.imgPath = filePath;
-            this.previewSrc = 'file:///' + this.imgPath;
+            this.previewSrc = imageSrc(this.imgPath);
           }).catch((error) => {
             console.log(error);
           });

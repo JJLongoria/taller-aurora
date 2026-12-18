@@ -11,22 +11,22 @@ export class TitleBarComponent implements OnInit, OnDestroy {
   maximized = false;
   title = 'El Taller de Aurora - Gestión e Inventario';
 
-  private readonly onMaximizedChange = (_event: unknown, maximized: boolean) => {
-    this.zone.run(() => this.maximized = maximized);
-  };
+  private stopListening: () => void = () => undefined;
 
   constructor(private ipcService: IpcService, private zone: NgZone) { }
 
   ngOnInit(): void {
     // La ventana avisa cuando se maximiza o se restaura (botones, doble clic en la barra o atajos de Windows).
-    this.ipcService.on('window-maximized', this.onMaximizedChange);
-    Promise.resolve(this.ipcService.invoke('isMaximized')).then((maximized) => {
+    this.stopListening = this.ipcService.on('window-maximized', (maximized: boolean) => {
+      this.zone.run(() => this.maximized = maximized);
+    });
+    this.ipcService.invoke<boolean>('isMaximized').then((maximized) => {
       this.maximized = !!maximized;
     });
   }
 
   ngOnDestroy(): void {
-    this.ipcService.removeListener('window-maximized', this.onMaximizedChange);
+    this.stopListening();
   }
 
   minimize(event: Event): void {

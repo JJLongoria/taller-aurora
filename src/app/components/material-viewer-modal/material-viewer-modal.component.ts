@@ -4,6 +4,7 @@ import { DialogMode, DialogSize, ModalComponent } from 'src/app/base/modal/modal
 import { MaterialService } from 'src/app/services/material.service';
 import { IMaterial } from 'src/libs/types/material.interface';
 import { ImageViewerModalComponent } from '../image-viewer-modal/image-viewer-modal.component';
+import { imageSrc } from 'src/libs/utils/image.utils';
 
 @Component({
   selector: 'app-material-viewer-modal',
@@ -48,7 +49,7 @@ export class MaterialViewerModalComponent implements OnInit {
   }
 
   mapProductToForm() {
-    this.previewImg = this.material.image ? 'file:///' + this.material.image : '';
+    this.previewImg = imageSrc(this.material.image);
     this.form.controls.name.setValue(this.material.name || '');
     this.form.controls.description.setValue(this.material.description || '');
   }

@@ -1,9 +1,11 @@
-// Proceso principal de Electron: ventana, acceso a disco y copias de seguridad.
-const { app, BrowserWindow, ipcMain, dialog, screen, shell } = require('electron');
+// Proceso principal de Electron: ventana, datos (SQLite), fotos y copias de seguridad.
+const { app, BrowserWindow, ipcMain, dialog, screen, shell, protocol, net } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
+const { pathToFileURL } = require('url');
 const storage = require('./electron/storage');
+const { Store } = require('./electron/store');
 
 const DEBUG = false;
 
@@ -11,26 +13,52 @@ const MIN_WIDTH = 1024;
 const MIN_HEIGHT = 640;
 const IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'bmp', 'gif', 'webp', 'svg'];
 const INDEX_HTML = path.join(__dirname, 'dist', 'index.html');
+/** Las fotos se muestran con direcciones `taller-imagen://imagenes/<nombre>` (ver `imageSrc` en el renderer). */
+const IMAGE_SCHEME = 'taller-imagen';
 
-/** Nombre de la colección → nombre usado en los canales IPC (`loadMaterials`, `saveMaterials`...). */
-const CHANNEL_NAMES = {
-	materials: 'Materials',
-	categories: 'Categories',
-	purchases: 'Purchases',
-	tools: 'Tools',
-	orders: 'Orders',
-	products: 'Products',
-	clients: 'Clients',
-	sales: 'Sales',
-	settings: 'Settings',
-};
+protocol.registerSchemesAsPrivileged([
+	{ scheme: IMAGE_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } },
+]);
 
 let mainWindow;
 let paths;
-/** Resultado del arranque (migración, copia automática, errores) para mostrarlo en la app. */
-const startup = { migration: undefined, autoBackup: undefined, errors: [] };
-/** Colecciones que no se han podido leer en esta sesión: no se permite sobrescribirlas. */
-const unreadable = new Set();
+/** @type {Store} */
+let store;
+/** Resultado del arranque (datos traídos de la versión anterior, copia automática, errores) para mostrarlo en la app. */
+let startup = { migration: undefined, autoBackup: undefined, errors: [] };
+
+// Con dos ventanas abiertas a la vez, cada una guardaría encima de lo que hace la otra.
+// (Las pruebas usan TALLER_DATA_DIR y abren la app varias veces, una tras otra.)
+if (!process.env.TALLER_DATA_DIR && !app.requestSingleInstanceLock()) {
+	app.quit();
+} else {
+	app.on('second-instance', () => {
+		if (mainWindow) {
+			if (mainWindow.isMinimized()) mainWindow.restore();
+			mainWindow.focus();
+		}
+	});
+	app.whenReady().then(() => {
+		try {
+			prepareStorage();
+		} catch (error) {
+			dialog.showErrorBox('El Taller de Aurora', `No se ha podido preparar la carpeta de datos:\n\n${error.message}`);
+			app.quit();
+			return;
+		}
+		registerImageProtocol();
+		registerHandlers();
+		createWindow();
+	});
+}
+
+app.on('window-all-closed', () => {
+	app.quit();
+});
+
+app.on('will-quit', () => {
+	store?.close();
+});
 
 function prepareStorage() {
 	const root = storage.resolveRoot({
@@ -40,37 +68,28 @@ function prepareStorage() {
 		appDir: __dirname,
 	});
 	paths = storage.getPaths(root);
-	storage.ensureDirs(paths);
-
-	if (!storage.hasData(paths)) {
-		const candidates = [
-			path.join(path.dirname(process.execPath), 'data'),
-			path.join(process.cwd(), 'data'),
-		];
-		// La versión nueva puede estar en otra carpeta que la antigua: se buscan sus datos en los sitios habituales.
-		// Solo con la app instalada y sin TALLER_DATA_DIR, para no recorrer el disco en desarrollo ni en los tests.
-		if (app.isPackaged && !process.env.TALLER_DATA_DIR) {
-			const bases = ['desktop', 'downloads', 'documents', 'home'].map((name) => {
-				try { return app.getPath(name); } catch { return ''; }
-			});
-			candidates.push(...storage.findDataFolders(bases, { maxDepth: 3 }));
-		}
-		const legacy = storage.findLegacyDataDir(candidates, paths);
-		if (legacy) {
-			try {
-				startup.migration = storage.migrateLegacyData(paths, legacy);
-				log('Datos migrados desde', legacy, startup.migration);
-			} catch (error) {
-				startup.errors.push(`No se han podido traer los datos de ${legacy}: ${error.message}`);
-			}
-		}
+	store = new Store(paths).open();
+	startup = store.start({ legacyCandidates });
+	if (startup.migration) {
+		log('Datos traídos de', startup.migration.from, startup.migration);
 	}
+}
 
-	try {
-		startup.autoBackup = storage.createBackup(paths, { reason: 'auto' });
-	} catch (error) {
-		startup.errors.push(`No se ha podido hacer la copia de seguridad automática: ${error.message}`);
+/** Sitios donde puede estar la carpeta `data` de la versión antigua. */
+function legacyCandidates() {
+	const candidates = [
+		path.join(path.dirname(process.execPath), 'data'),
+		path.join(process.cwd(), 'data'),
+	];
+	// La versión nueva puede estar en otra carpeta que la antigua: se buscan sus datos en los sitios habituales.
+	// Solo con la app instalada y sin TALLER_DATA_DIR, para no recorrer el disco en desarrollo ni en los tests.
+	if (app.isPackaged && !process.env.TALLER_DATA_DIR) {
+		const bases = ['desktop', 'downloads', 'documents', 'home'].map((name) => {
+			try { return app.getPath(name); } catch { return ''; }
+		});
+		candidates.push(...storage.findDataFolders(bases, { maxDepth: 3 }));
 	}
+	return candidates;
 }
 
 function createWindow() {
@@ -83,8 +102,11 @@ function createWindow() {
 		show: false,
 		backgroundColor: '#212529',
 		webPreferences: {
-			nodeIntegration: true,
-			contextIsolation: false,
+			// La ventana no tiene Node ni acceso al disco: solo lo que expone preload.js.
+			preload: path.join(__dirname, 'preload.js'),
+			contextIsolation: true,
+			nodeIntegration: false,
+			sandbox: true,
 		},
 		icon: path.join(__dirname, 'dist', 'assets', 'img', 'icons', 'icon.png'),
 		frame: false,
@@ -95,6 +117,17 @@ function createWindow() {
 			mainWindow.maximize();
 		}
 		mainWindow.show();
+	});
+	// La app nunca abre otras ventanas ni sale de sus pantallas: los enlaces a internet se abren en el navegador.
+	mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+		openExternalLink(url);
+		return { action: 'deny' };
+	});
+	mainWindow.webContents.on('will-navigate', (event, url) => {
+		if (!url.startsWith('file:')) {
+			event.preventDefault();
+			openExternalLink(url);
+		}
 	});
 	mainWindow.on('maximize', () => mainWindow.webContents.send('window-maximized', true));
 	mainWindow.on('unmaximize', () => mainWindow.webContents.send('window-maximized', false));
@@ -114,9 +147,21 @@ function createWindow() {
 	}
 }
 
+/** @param {string} url */
+function openExternalLink(url) {
+	if (/^https?:\/\//i.test(url)) {
+		shell.openExternal(url);
+	}
+}
+
 /** @param {string} [route] pantalla de la app, por ejemplo «/backups» */
 function loadApp(route) {
 	return mainWindow.loadFile(INDEX_HTML, route ? { hash: route } : undefined);
+}
+
+/** Vuelve a cargar la app para que todas las pantallas lean los datos nuevos (tras restaurar o traer datos). */
+function reloadAppSoon(route) {
+	setTimeout(() => loadApp(route), 300);
 }
 
 function log(...args) {
@@ -125,21 +170,22 @@ function log(...args) {
 	}
 }
 
-app.whenReady().then(() => {
-	try {
-		prepareStorage();
-	} catch (error) {
-		dialog.showErrorBox('El Taller de Aurora', `No se ha podido preparar la carpeta de datos:\n\n${error.message}`);
-		app.quit();
-		return;
-	}
-	registerHandlers();
-	createWindow();
-});
-
-app.on('window-all-closed', () => {
-	app.quit();
-});
+/** Sirve las fotos de `datos/imagenes`, y nada más. */
+function registerImageProtocol() {
+	protocol.handle(IMAGE_SCHEME, (request) => {
+		let name;
+		try {
+			name = decodeURIComponent(new URL(request.url).pathname.replace(/^\/+/, ''));
+		} catch {
+			return new Response('', { status: 400 });
+		}
+		const file = path.join(paths.images, name);
+		if (!storage.isImageName(name) || !fs.existsSync(file)) {
+			return new Response('', { status: 404 });
+		}
+		return net.fetch(pathToFileURL(file).toString());
+	});
+}
 
 function registerHandlers() {
 	// Ventana
@@ -149,30 +195,14 @@ function registerHandlers() {
 	ipcMain.handle('close', () => mainWindow.close());
 	ipcMain.handle('isMaximized', () => mainWindow.isMaximized());
 
-	// Datos: un par load/save por colección
-	for (const [collection, channel] of Object.entries(CHANNEL_NAMES)) {
-		ipcMain.handle(`load${channel}`, () => {
-			try {
-				const items = storage.readCollection(paths, collection);
-				unreadable.delete(collection);
-				return items;
-			} catch (error) {
-				unreadable.add(collection);
-				log(error.message);
-				throw error;
-			}
-		});
-		ipcMain.handle(`save${channel}`, (event, items) => {
-			if (unreadable.has(collection)) {
-				throw new Error(`No se guarda ${collection} porque no se pudo leer al arrancar (para no perder datos).`);
-			}
-			storage.writeCollection(paths, collection, items);
-		});
-	}
+	// Datos
+	ipcMain.handle('loadCollection', (event, collection) => store.load(String(collection)));
+	ipcMain.handle('saveChanges', (event, changeSet) => store.saveChanges(changeSet));
+	ipcMain.handle('stockMovements', (event, materialId) => store.stockMovements(String(materialId)));
 
 	// Información de arranque y carpeta de datos
 	ipcMain.handle('getDataInfo', () => ({
-		hasData: storage.hasData(paths),
+		hasData: store.hasData(),
 		root: paths.root,
 		dataDir: paths.data,
 		backupsDir: paths.backups,
@@ -183,13 +213,11 @@ function registerHandlers() {
 	ipcMain.handle('openDataFolder', () => shell.openPath(paths.root));
 
 	// Copias de seguridad
-	ipcMain.handle('listBackups', () => storage.listBackups(paths));
-	ipcMain.handle('createBackup', () => storage.createBackup(paths, { reason: 'manual' }));
+	ipcMain.handle('listBackups', () => store.listBackups());
+	ipcMain.handle('createBackup', () => store.createBackup({ reason: 'manual' }));
 	ipcMain.handle('restoreBackup', (event, id) => {
-		const result = storage.restoreBackup(paths, String(id));
-		unreadable.clear();
-		// Volver a cargar la app para que todas las pantallas lean los datos restaurados.
-		setTimeout(() => loadApp('/backups'), 300);
+		const result = store.restoreBackup(String(id));
+		reloadAppSoon('/backups');
 		return result;
 	});
 	ipcMain.handle('exportData', async () => {
@@ -201,9 +229,8 @@ function registerHandlers() {
 		if (result.canceled || result.filePaths.length === 0) {
 			return undefined;
 		}
-		return storage.exportData(paths, result.filePaths[0]);
+		return store.exportData(result.filePaths[0]);
 	});
-
 	ipcMain.handle('importLegacyData', async () => {
 		const result = await dialog.showOpenDialog(mainWindow, {
 			title: 'Elige la carpeta de la versión antigua (o su carpeta «data»)',
@@ -214,18 +241,14 @@ function registerHandlers() {
 		if (result.canceled || result.filePaths.length === 0) {
 			return { canceled: true };
 		}
-		const legacyDir = storage.resolveLegacyDataDir(result.filePaths[0]);
-		if (!legacyDir) {
-			return { notFound: true, folder: result.filePaths[0] };
+		const imported = store.importFolder(result.filePaths[0]);
+		if (!('notFound' in imported)) {
+			reloadAppSoon('/backups');
 		}
-		const safetyBackup = storage.createBackup(paths, { reason: 'antes-de-importar' });
-		const report = storage.migrateLegacyData(paths, legacyDir, { replace: true });
-		unreadable.clear();
-		setTimeout(() => loadApp('/backups'), 300);
-		return { report, safetyBackup };
+		return imported;
 	});
 
-	// Imágenes
+	// Fotos: se guardan en datos/imagenes y en los datos solo va su nombre.
 	ipcMain.handle('selectImage', async () => {
 		const result = await dialog.showOpenDialog(mainWindow, {
 			title: 'Elige una foto',
@@ -237,14 +260,17 @@ function registerHandlers() {
 			return undefined;
 		}
 		const source = result.filePaths[0];
-		const target = path.join(paths.images, crypto.randomUUID() + path.extname(source).toLowerCase());
-		fs.copyFileSync(source, target);
-		return storage.toForwardSlashes(target);
+		const name = crypto.randomUUID() + path.extname(source).toLowerCase();
+		fs.copyFileSync(source, path.join(paths.images, name));
+		return name;
 	});
-	ipcMain.handle('deleteFile', (event, file) => {
+	ipcMain.handle('deleteImage', (event, name) => {
 		// Solo se pueden borrar fotos de la carpeta de imágenes de la app.
-		if (typeof file === 'string' && file && storage.isInside(file, paths.images) && fs.existsSync(file)) {
-			fs.unlinkSync(file);
+		if (storage.isImageName(name)) {
+			const file = path.join(paths.images, name);
+			if (fs.existsSync(file)) {
+				fs.unlinkSync(file);
+			}
 		}
 	});
 }

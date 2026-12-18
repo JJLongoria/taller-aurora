@@ -157,15 +157,16 @@ export class SalesPageComponent implements OnInit {
         acceptLabel: 'Sí, eliminar',
         cancelLabel: 'Cancelar',
       });
-      this.operationsService.deleteSale(id);
+    } catch {
+      return; // ha pulsado «Cancelar»
+    }
+    if (await this.operationsService.deleteSale(id)) {
       this.notificationService.success({
         header: 'Venta eliminada',
         message: `Se ha eliminado la venta ${sale?.name}.`,
       });
-      this.loadSales();
-    } catch (error) {
-
     }
+    this.loadSales();
   }
 
 }

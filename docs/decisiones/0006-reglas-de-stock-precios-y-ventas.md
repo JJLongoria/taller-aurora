@@ -1,7 +1,7 @@
 # 0006. Cómo se calculan el stock, los precios de los materiales y las unidades vendidas
 
 - **Fecha:** 2026-12-18
-- **Estado:** aceptada
+- **Estado:** aceptada. Desde la Fase 2 sí hay registro de movimientos del almacén ([0007](0007-sqlite-como-almacen-de-documentos.md)); el stock se sigue calculando por incrementos, como aquí.
 
 ## Contexto
 

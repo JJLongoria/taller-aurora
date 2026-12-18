@@ -2,7 +2,7 @@ import { Injectable } from '@angular/core';
 import { normalizePricing, PricingSettings } from 'src/libs/domain/pricing';
 import { ISettings } from 'src/libs/types/settings.interface';
 import { BaseDataService } from './base-data.service';
-import { IpcService } from './ipc.service';
+import { DataStoreService } from './data-store.service';
 import { NotificationService } from './notification.service';
 
 export const SETTINGS_ID = 'ajustes';
@@ -12,8 +12,8 @@ export const SETTINGS_ID = 'ajustes';
 })
 export class SettingsService extends BaseDataService<ISettings> {
 
-  constructor(ipcService: IpcService, notificationService: NotificationService) {
-    super(ipcService, notificationService, { channel: 'Settings', label: 'ajustes' });
+  constructor(store: DataStoreService, notificationService: NotificationService) {
+    super(store, notificationService, { collection: 'settings', label: 'ajustes' });
   }
 
   private get current(): ISettings | undefined {
@@ -27,12 +27,13 @@ export class SettingsService extends BaseDataService<ISettings> {
 
   savePricing(pricing: PricingSettings): Promise<boolean> {
     const value = normalizePricing(pricing);
-    const current = this.current;
+    let current = this.current;
     if (current) {
       current.pricing = value;
     } else {
-      this.data.push({ id: SETTINGS_ID, pricing: value });
+      current = { id: SETTINGS_ID, pricing: value };
+      this.data.push(current);
     }
-    return this.save();
+    return this.saveItems([current]);
   }
 }

@@ -1,84 +1,48 @@
 import { Injectable } from '@angular/core';
-import { IpcRenderer } from "electron";
 
+/** Lo que `preload.js` expone en la ventana. */
+export interface TallerBridge {
+  invoke(channel: string, ...args: unknown[]): Promise<unknown>;
+  /** Escucha un aviso del proceso principal. Devuelve una función para dejar de escuchar. */
+  on(event: string, listener: (...args: any[]) => void): () => void;
+}
+
+declare global {
+  interface Window {
+    taller?: TallerBridge;
+  }
+}
+
+/**
+ * Comunicación con el proceso principal de Electron.
+ *
+ * Fuera de Electron (`ng serve`) no hay puente: `invoke` devuelve `undefined` y los servicios no cargan datos.
+ */
 @Injectable({
   providedIn: 'root'
 })
 export class IpcService {
 
-  private ipc: IpcRenderer | undefined;
+  private readonly bridge: TallerBridge | undefined = window.taller;
 
   constructor() {
-    if (window.require) {
-      try {
-        this.ipc = window.require("electron").ipcRenderer;
-      } catch (e) {
-        throw e;
-      }
-    } else {
-      console.warn("Electron IPC was not loaded");
+    if (!this.bridge) {
+      console.warn('Sin Electron: no se pueden leer ni guardar datos.');
     }
   }
 
-  invoke(channel: string, ...args: any[]){
-    if(!this.ipc){
-      return new Promise((resolve) => {
-        resolve(undefined)
-      });
+  invoke<T = any>(channel: string, ...args: unknown[]): Promise<T> {
+    if (!this.bridge) {
+      return Promise.resolve(undefined as unknown as T);
     }
-    return this.ipc.invoke(channel, ...args);
+    return this.bridge.invoke(channel, ...args) as Promise<T>;
   }
 
-  send(channel: string, ...args: any[]){
-    if(!this.ipc){
-      return;
+  /** Escucha un aviso del proceso principal. Devuelve una función para dejar de escuchar. */
+  on(event: string, listener: (...args: any[]) => void): () => void {
+    if (!this.bridge) {
+      return () => undefined;
     }
-    this.ipc.send(channel, ...args);
+    return this.bridge.on(event, listener);
   }
-
-  sendSync(channel: string, ...args: any[]){
-    if(!this.ipc){
-      return;
-    }
-    return this.ipc.sendSync(channel, ...args);
-  }
-
-  on(channel: string, listener: any){
-    if(!this.ipc){
-      return;
-    }
-    this.ipc.on(channel, listener);
-  }
-
-  once(channel: string, listener: any){
-    if(!this.ipc){
-      return;
-    }
-    this.ipc.once(channel, listener);
-  }
-
-  addListener(name: string, listener: any){
-    if(!this.ipc){
-      return;
-    }
-    this.ipc.addListener(name, listener);
-  }
-
-  removeListener(name: string, listener: any){
-    if(!this.ipc){
-      return;
-    }
-    this.ipc.removeListener(name, listener);
-  }
-
-  removeAllListeners(name: string){
-    if(!this.ipc){
-      return;
-    }
-    this.ipc.removeAllListeners(name);
-  }
-
-
-
-  
 }

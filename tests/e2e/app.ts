@@ -40,7 +40,10 @@ export function seedLegacyData(sandbox: Sandbox) {
   fs.cpSync(LEGACY_FIXTURES, path.join(sandbox.cwd, 'data'), { recursive: true });
 }
 
-/** Pone datos directamente en la carpeta nueva. */
+/**
+ * Pone datos en ficheros JSON en la carpeta de datos, como los dejaba la versión anterior (Fases 0 y 1).
+ * Al arrancar, la app los pasa a la base de datos y los guarda en `datos/version-anterior`.
+ */
 export function seedData(sandbox: Sandbox, files: Record<string, unknown | string>) {
   fs.mkdirSync(sandbox.data, { recursive: true });
   for (const [file, content] of Object.entries(files)) {
@@ -48,8 +51,9 @@ export function seedData(sandbox: Sandbox, files: Record<string, unknown | strin
   }
 }
 
-export function readData(sandbox: Sandbox, file: string): string {
-  return fs.readFileSync(path.join(sandbox.data, file), 'utf8');
+/** Lee un fichero JSON de la versión anterior, tal como quedó tras pasarlo a la base de datos. */
+export function readPreviousVersionFile(sandbox: Sandbox, file: string): string {
+  return fs.readFileSync(path.join(sandbox.data, 'version-anterior', file), 'utf8');
 }
 
 export async function launchApp(sandbox: Sandbox): Promise<{ app: ElectronApplication; page: Page }> {
@@ -108,7 +112,31 @@ export function numberInput(scope: Page | Locator, labelText: string): Locator {
   return scope.locator('app-number-input', { has: page.locator('label', { hasText: labelText }) }).locator('input').first();
 }
 
-/** Lee una lista de la carpeta de datos ya convertida. */
-export function readList<T = any>(sandbox: Sandbox, file: string): T[] {
-  return JSON.parse(readData(sandbox, file));
+/** Abre la base de datos de la app solo para leer (se puede mientras la app está abierta). */
+function openDatabase(sandbox: Sandbox) {
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const { DatabaseSync } = require('node:sqlite');
+  return new DatabaseSync(path.join(sandbox.data, 'taller.db'), { readOnly: true, timeout: 5000 });
+}
+
+/** Lee una lista guardada en la base de datos (vale «materials» o «materials.json»). */
+export function readList<T = any>(sandbox: Sandbox, collection: string): T[] {
+  const db = openDatabase(sandbox);
+  try {
+    const table = collection.replace(/\.json$/, '');
+    return db.prepare(`SELECT data FROM "${table}" ORDER BY rowid`).all().map((row: any) => JSON.parse(row.data));
+  } finally {
+    db.close();
+  }
+}
+
+/** Movimientos del almacén de un material, del más reciente al más antiguo. */
+export function readStockMovements(sandbox: Sandbox, materialId: string): { reason: string; delta: number; quantity: number; ref_label: string | null }[] {
+  const db = openDatabase(sandbox);
+  try {
+    return db.prepare('SELECT reason, delta, quantity, ref_label FROM stock_movements WHERE material_id = ? ORDER BY id DESC').all(materialId)
+      .map((row: any) => ({ ...row }));
+  } finally {
+    db.close();
+  }
 }

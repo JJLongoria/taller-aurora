@@ -1,14 +1,15 @@
 // @ts-check
 /**
- * Almacenamiento de datos de la app (proceso principal).
+ * Carpetas y ficheros de la app (proceso principal): dónde van los datos, datos de versiones anteriores,
+ * fotos y carpetas de copias de seguridad. Los datos en sí están en la base de datos (`database.js`).
  *
  * Node puro, sin Electron, para poder probarlo con Vitest.
- * Decisiones: docs/decisiones/0005-carpeta-de-datos.md
+ * Decisiones: docs/decisiones/0005-carpeta-de-datos.md y 0007-sqlite-como-almacen-de-documentos.md
  */
 const fs = require('fs');
 const path = require('path');
 
-/** Colecciones persistidas: nombre lógico → fichero dentro de `datos/`. */
+/** Listas de las versiones con ficheros JSON: nombre de la lista → fichero. */
 const COLLECTIONS = Object.freeze({
 	materials: 'materials.json',
 	categories: 'categories.json',
@@ -21,40 +22,24 @@ const COLLECTIONS = Object.freeze({
 	settings: 'settings.json',
 });
 
-/**
- * Listas que la versión antigua no tenía (los ajustes). No cuentan como «hay datos» y
- * traer los datos antiguos no las borra.
- */
-const APP_ONLY_COLLECTIONS = new Set(['settings']);
-const DATA_FILES = Object.entries(COLLECTIONS)
-	.filter(([collection]) => !APP_ONLY_COLLECTIONS.has(collection))
-	.map(([, file]) => file);
+/** Listas que la versión antigua no tenía: no sirven para reconocer una carpeta de datos antigua. */
+const APP_ONLY_FILES = new Set(['settings.json']);
+const DATA_FILES = Object.values(COLLECTIONS).filter((file) => !APP_ONLY_FILES.has(file));
 
 const APP_FOLDER_NAME = 'El Taller de Aurora';
 const DATA_FOLDER = 'datos';
+const DATABASE_FILE = 'taller.db';
 const IMAGES_FOLDER = 'imagenes';
 const BACKUPS_FOLDER = 'copias';
-const LEGACY_IMAGES_FOLDER = 'images';
+/** Donde se guardan los ficheros JSON de la versión anterior después de pasarlos a la base de datos. */
+const PREVIOUS_VERSION_FOLDER = 'version-anterior';
+/** Carpetas de fotos que puede traer una carpeta de datos antigua. */
+const IMAGE_FOLDERS = ['images', IMAGES_FOLDER];
 const LEGACY_README = 'LEEME - los datos se han movido.txt';
 const DEFAULT_KEEP_AUTO_BACKUPS = 30;
 const BACKUP_REASONS = Object.freeze(['auto', 'manual', 'antes-de-restaurar', 'antes-de-importar']);
 /** Carpetas que no merece la pena recorrer al buscar datos antiguos. */
 const SKIP_WHEN_SEARCHING = new Set(['node_modules', 'appdata', 'windows', '$recycle.bin', 'program files', 'program files (x86)', 'programdata']);
-
-class DataReadError extends Error {
-	/**
-	 * @param {string} collection
-	 * @param {string} file
-	 * @param {unknown} cause
-	 */
-	constructor(collection, file, cause) {
-		super(`No se ha podido leer ${file}: ${cause instanceof Error ? cause.message : String(cause)}`);
-		this.name = 'DataReadError';
-		this.code = 'DATA_READ_ERROR';
-		this.collection = collection;
-		this.file = file;
-	}
-}
 
 /**
  * Decide la carpeta raíz de los datos.
@@ -79,7 +64,9 @@ function getPaths(root) {
 	return {
 		root,
 		data,
+		database: path.join(data, DATABASE_FILE),
 		images: path.join(data, IMAGES_FOLDER),
+		previousVersion: path.join(data, PREVIOUS_VERSION_FOLDER),
 		backups: path.join(root, BACKUPS_FOLDER),
 	};
 }
@@ -95,134 +82,71 @@ function ensureDirs(paths) {
 	}
 }
 
-/**
- * @param {string} collection
- * @returns {string}
- */
-function fileOf(collection) {
-	const file = COLLECTIONS[/** @type {keyof typeof COLLECTIONS} */ (collection)];
-	if (!file) {
-		throw new Error(`Colección desconocida: ${collection}`);
-	}
-	return file;
-}
-
-/**
- * Lee una colección. Si el fichero no existe devuelve `[]`.
- * Si existe pero no se puede leer o no es una lista, lanza `DataReadError`
- * (nunca devuelve `[]` en ese caso, para que nadie lo sobrescriba con datos vacíos).
- * @param {StoragePaths} paths
- * @param {string} collection
- * @returns {any[]}
- */
-function readCollection(paths, collection) {
-	const file = fileOf(collection);
-	const fullPath = path.join(paths.data, file);
-	if (!fs.existsSync(fullPath)) {
-		return [];
-	}
-	try {
-		const raw = fs.readFileSync(fullPath, 'utf8').replace(/^\uFEFF/, '');
-		const parsed = JSON.parse(raw);
-		if (!Array.isArray(parsed)) {
-			throw new Error('el contenido no es una lista');
-		}
-		return parsed;
-	} catch (error) {
-		throw new DataReadError(collection, file, error);
-	}
-}
-
-/**
- * Escribe un fichero de forma atómica: primero en un temporal y luego lo renombra.
- * Un corte a mitad deja el fichero anterior intacto.
- * @param {string} fullPath
- * @param {string} content
- */
-function writeFileAtomic(fullPath, content) {
-	const tmpPath = `${fullPath}.${process.pid}.tmp`;
-	const fd = fs.openSync(tmpPath, 'w');
-	try {
-		fs.writeFileSync(fd, content, 'utf8');
-		fs.fsyncSync(fd);
-	} finally {
-		fs.closeSync(fd);
-	}
-	renameWithRetry(tmpPath, fullPath);
-}
-
-/**
- * En Windows el antivirus o el indexador pueden bloquear un instante el fichero destino.
- * @param {string} from
- * @param {string} to
- */
-function renameWithRetry(from, to) {
-	const attempts = 10;
-	for (let i = 1; ; i++) {
-		try {
-			fs.renameSync(from, to);
-			return;
-		} catch (error) {
-			const code = /** @type {NodeJS.ErrnoException} */ (error).code;
-			if (i >= attempts || (code !== 'EPERM' && code !== 'EBUSY' && code !== 'EACCES')) {
-				try { fs.unlinkSync(from); } catch { /* ya no existe */ }
-				throw error;
-			}
-			sleepSync(25 * i);
-		}
-	}
-}
-
-/** @param {number} ms */
-function sleepSync(ms) {
-	Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
-}
-
-/**
- * @param {StoragePaths} paths
- * @param {string} collection
- * @param {unknown} value
- */
-function writeCollection(paths, collection, value) {
-	if (!Array.isArray(value)) {
-		throw new Error(`Se esperaba una lista para ${collection}`);
-	}
-	fs.mkdirSync(paths.data, { recursive: true });
-	writeFileAtomic(path.join(paths.data, fileOf(collection)), JSON.stringify(value, null, 2));
-}
+// ---------------------------------------------------------------- Datos en ficheros JSON (versiones anteriores)
 
 /**
  * @param {string} dir
- * @returns {boolean} true si la carpeta contiene al menos un fichero de colección
+ * @returns {boolean} true si la carpeta contiene al menos un fichero de datos de la app
  */
 function containsCollections(dir) {
 	return DATA_FILES.some((file) => fs.existsSync(path.join(dir, file)));
 }
 
 /**
- * @param {StoragePaths} paths
+ * @typedef {{ collection: string, file: string, reason: string, original: string }} UnreadableFile
+ * @typedef {{ collections: Record<string, any[]>, unreadable: UnreadableFile[] }} JsonFolder
  */
-function hasData(paths) {
-	return containsCollections(paths.data);
+
+/**
+ * Lee las listas que haya en una carpeta de datos JSON. Las que no se pueden leer se devuelven aparte, con su contenido.
+ * @param {string} dir
+ * @returns {JsonFolder}
+ */
+function readJsonFolder(dir) {
+	/** @type {Record<string, any[]>} */
+	const collections = {};
+	/** @type {UnreadableFile[]} */
+	const unreadable = [];
+	for (const [collection, file] of Object.entries(COLLECTIONS)) {
+		const fullPath = path.join(dir, file);
+		if (!fs.existsSync(fullPath)) continue;
+		const original = fs.readFileSync(fullPath, 'utf8');
+		try {
+			const parsed = JSON.parse(original.replace(/^\uFEFF/, ''));
+			if (!Array.isArray(parsed)) {
+				throw new Error('el contenido no es una lista');
+			}
+			collections[collection] = parsed;
+		} catch (error) {
+			unreadable.push({
+				collection,
+				file,
+				reason: `No se ha podido leer ${file}: ${error instanceof Error ? error.message : String(error)}`,
+				original,
+			});
+		}
+	}
+	return { collections, unreadable };
 }
 
 /**
  * De entre las carpetas candidatas, devuelve la que tiene datos antiguos más recientes.
  * @param {string[]} candidates
- * @param {StoragePaths} [exclude] carpeta actual, para no migrar de sí misma
+ * @param {StoragePaths} [exclude] carpeta actual, para no traer datos de sí misma
  * @returns {string | undefined}
  */
 function findLegacyDataDir(candidates, exclude) {
 	let best;
 	let bestTime = -1;
 	const seen = new Set();
+	const excluded = exclude ? [exclude.data, exclude.previousVersion].map((dir) => path.resolve(dir).toLowerCase()) : [];
 	for (const candidate of candidates) {
 		if (!candidate) continue;
 		const dir = path.resolve(candidate);
 		const key = dir.toLowerCase();
 		if (seen.has(key)) continue;
 		seen.add(key);
-		if (exclude && key === path.resolve(exclude.data).toLowerCase()) continue;
+		if (excluded.includes(key)) continue;
 		if (!fs.existsSync(dir) || !containsCollections(dir)) continue;
 		const time = Math.max(...DATA_FILES
 			.map((file) => path.join(dir, file))
@@ -286,86 +210,125 @@ function resolveLegacyDataDir(dir) {
 }
 
 /**
- * Cambia las rutas de imagen que apuntan a un fichero copiado por la ruta nueva.
- * @param {any} item
- * @param {Map<string, string>} renamed nombre de fichero en minúsculas → ruta nueva
+ * Pasa los ficheros JSON de la carpeta de datos a `version-anterior`, con un LEEME, para que quede claro que ya no se usan.
+ * No borra nada.
+ * @param {StoragePaths} paths
+ * @returns {string[]} ficheros movidos
  */
-function rewriteImagePaths(item, renamed) {
-	if (!item || typeof item !== 'object') return;
-	if (typeof item.image === 'string' && item.image) {
-		const target = renamed.get(path.basename(item.image.replace(/\\/g, '/')).toLowerCase());
-		if (target) {
-			item.image = target;
+function moveJsonToPreviousVersion(paths) {
+	const files = Object.values(COLLECTIONS).filter((file) => fs.existsSync(path.join(paths.data, file)));
+	if (files.length === 0) return [];
+	fs.mkdirSync(paths.previousVersion, { recursive: true });
+	const moved = [];
+	for (const file of files) {
+		let target = path.join(paths.previousVersion, file);
+		for (let n = 2; fs.existsSync(target); n++) {
+			target = path.join(paths.previousVersion, file.replace(/\.json$/, `-${n}.json`));
+		}
+		try {
+			fs.renameSync(path.join(paths.data, file), target);
+			moved.push(file);
+		} catch {
+			// Si el fichero está bloqueado se queda donde está: los datos ya están en la base de datos.
 		}
 	}
-	if (Array.isArray(item.variants)) {
-		item.variants.forEach((variant) => rewriteImagePaths(variant, renamed));
-	}
+	writeReadme(paths.previousVersion, [
+		'Estos ficheros son los datos de la versión anterior de El Taller de Aurora.',
+		'',
+		`Ya no se usan: tus datos están ahora en «${DATABASE_FILE}», en la carpeta de arriba.`,
+		'No se han borrado por seguridad.',
+	]);
+	return moved;
 }
 
 /**
- * Copia los datos de la carpeta antigua a la nueva sin tocar la antigua (salvo un LEEME).
- * Con `replace`, las listas que no estén en la carpeta antigua quedan vacías (importación que sustituye todo).
- * @param {StoragePaths} paths
+ * Deja un LEEME en la carpeta de datos antigua diciendo adónde se han llevado los datos.
  * @param {string} legacyDir
- * @param {{ replace?: boolean }} [options]
- * @returns {{ from: string, collections: string[], images: number, skipped: string[] }}
+ * @param {StoragePaths} paths
  */
-function migrateLegacyData(paths, legacyDir, { replace = false } = {}) {
-	ensureDirs(paths);
-	const renamed = new Map();
-	const legacyImages = path.join(legacyDir, LEGACY_IMAGES_FOLDER);
-	if (fs.existsSync(legacyImages)) {
-		for (const name of fs.readdirSync(legacyImages)) {
-			const source = path.join(legacyImages, name);
-			if (!fs.statSync(source).isFile()) continue;
-			const target = path.join(paths.images, name);
-			fs.copyFileSync(source, target);
-			renamed.set(name.toLowerCase(), toForwardSlashes(target));
-		}
-	}
-
-	const collections = [];
-	const skipped = [];
-	for (const [collection, file] of Object.entries(COLLECTIONS)) {
-		const source = path.join(legacyDir, file);
-		if (!fs.existsSync(source)) {
-			const current = path.join(paths.data, file);
-			if (replace && !APP_ONLY_COLLECTIONS.has(collection) && fs.existsSync(current)) fs.unlinkSync(current);
-			continue;
-		}
-		let items;
-		try {
-			items = JSON.parse(fs.readFileSync(source, 'utf8').replace(/^\uFEFF/, ''));
-			if (!Array.isArray(items)) throw new Error('no es una lista');
-		} catch {
-			// Se copia tal cual: al leerlo la app avisará y no lo sobrescribirá.
-			fs.copyFileSync(source, path.join(paths.data, file));
-			skipped.push(file);
-			continue;
-		}
-		items.forEach((item) => rewriteImagePaths(item, renamed));
-		writeCollection(paths, collection, items);
-		collections.push(collection);
-	}
-
-	try {
-		fs.writeFileSync(path.join(legacyDir, LEGACY_README), [
-			'Los datos de El Taller de Aurora se han copiado a:',
-			'',
-			`    ${paths.data}`,
-			'',
-			`Fecha: ${new Date().toLocaleString('es-ES')}`,
-			'',
-			'Esta carpeta ya no se usa, pero no se ha borrado nada por seguridad.',
-			'',
-		].join('\r\n'), 'utf8');
-	} catch {
-		// Puede no tener permisos de escritura; la migración ya está hecha.
-	}
-
-	return { from: legacyDir, collections, images: renamed.size, skipped };
+function writeLegacyReadme(legacyDir, paths) {
+	writeReadme(legacyDir, [
+		'Los datos de El Taller de Aurora se han copiado a:',
+		'',
+		`    ${paths.data}`,
+		'',
+		'Esta carpeta ya no se usa, pero no se ha borrado nada por seguridad.',
+	], LEGACY_README);
 }
+
+/**
+ * @param {string} dir
+ * @param {string[]} lines
+ * @param {string} [name]
+ */
+function writeReadme(dir, lines, name = 'LEEME.txt') {
+	try {
+		fs.writeFileSync(path.join(dir, name), [...lines, '', `Fecha: ${new Date().toLocaleString('es-ES')}`, ''].join('\r\n'), 'utf8');
+	} catch {
+		// Puede no tener permisos de escritura; no es importante.
+	}
+}
+
+// ---------------------------------------------------------------- Fotos
+
+/**
+ * ¿Es un nombre de fichero sin carpetas? (Las fotos se guardan solo con su nombre, dentro de `datos/imagenes`.)
+ * @param {unknown} name
+ * @returns {name is string}
+ */
+function isImageName(name) {
+	// eslint-disable-next-line no-control-regex
+	return typeof name === 'string' && /^[^\\/:*?"<>|\u0000-\u001f]+$/.test(name) && name !== '.' && name !== '..';
+}
+
+/**
+ * Copia las fotos de una carpeta de datos (sus subcarpetas `images` o `imagenes`) a la carpeta de fotos de la app.
+ * @param {string} sourceDir
+ * @param {StoragePaths} paths
+ * @returns {number} fotos copiadas
+ */
+function copyImages(sourceDir, paths) {
+	let copied = 0;
+	for (const folder of IMAGE_FOLDERS) {
+		const dir = path.join(sourceDir, folder);
+		if (!fs.existsSync(dir) || path.resolve(dir).toLowerCase() === path.resolve(paths.images).toLowerCase()) continue;
+		for (const name of fs.readdirSync(dir)) {
+			const source = path.join(dir, name);
+			if (!fs.statSync(source).isFile()) continue;
+			fs.copyFileSync(source, path.join(paths.images, name));
+			copied++;
+		}
+	}
+	return copied;
+}
+
+/**
+ * Las versiones anteriores guardaban la ruta completa de cada foto. Ahora se guarda solo su nombre (D7),
+ * para que no dependa de en qué carpeta u ordenador estén los datos.
+ *
+ * Si la foto está en la carpeta de fotos de la app, se queda su nombre; si no, la ruta se deja como estaba
+ * (no se pierde nada y la app la intenta mostrar igual).
+ * @param {any[]} items registros de una lista (se cambian en el sitio)
+ * @param {StoragePaths} paths
+ */
+function normalizeImagePaths(items, paths) {
+	/** @param {any} item */
+	const visit = (item) => {
+		if (!item || typeof item !== 'object') return;
+		if (typeof item.image === 'string' && item.image && !isImageName(item.image)) {
+			const name = path.basename(item.image.replace(/\\/g, '/'));
+			if (isImageName(name) && fs.existsSync(path.join(paths.images, name))) {
+				item.image = name;
+			}
+		}
+		if (Array.isArray(item.variants)) {
+			item.variants.forEach(visit);
+		}
+	};
+	items.forEach(visit);
+}
+
+// ---------------------------------------------------------------- Copias de seguridad (carpetas)
 
 /**
  * @param {Date} date
@@ -376,17 +339,19 @@ function formatTimestamp(date) {
 }
 
 /**
- * Crea una copia de seguridad de los ficheros de datos (sin imágenes).
- * @param {StoragePaths} paths
- * @param {{ reason?: string, now?: Date, keep?: number }} [options]
- * @returns {BackupInfo | undefined} undefined si no hay datos que copiar
+ * @typedef {{ id: string, date: string, reason: string, files: string[] }} BackupInfo
  */
-function createBackup(paths, { reason = 'manual', now = new Date(), keep = DEFAULT_KEEP_AUTO_BACKUPS } = {}) {
+
+/**
+ * Crea la carpeta de una copia nueva.
+ * @param {StoragePaths} paths
+ * @param {string} reason
+ * @param {Date} now
+ * @returns {{ id: string, dir: string }}
+ */
+function newBackupDir(paths, reason, now) {
 	if (!BACKUP_REASONS.includes(reason)) {
 		throw new Error(`Tipo de copia desconocido: ${reason}`);
-	}
-	if (!hasData(paths)) {
-		return undefined;
 	}
 	fs.mkdirSync(paths.backups, { recursive: true });
 	let id = `${formatTimestamp(now)}_${reason}`;
@@ -395,23 +360,11 @@ function createBackup(paths, { reason = 'manual', now = new Date(), keep = DEFAU
 	}
 	const dir = path.join(paths.backups, id);
 	fs.mkdirSync(dir);
-	for (const file of Object.values(COLLECTIONS)) {
-		const source = path.join(paths.data, file);
-		if (fs.existsSync(source)) {
-			fs.copyFileSync(source, path.join(dir, file));
-		}
-	}
-	if (reason === 'auto') {
-		pruneAutoBackups(paths, keep);
-	}
-	return /** @type {BackupInfo} */ (listBackups(paths).find((backup) => backup.id === id));
+	return { id, dir };
 }
 
 /**
- * @typedef {{ id: string, date: string, reason: string, files: string[] }} BackupInfo
- */
-
-/**
+ * Las copias son carpetas con `taller.db` (desde esta versión) o con ficheros JSON (versiones anteriores).
  * @param {StoragePaths} paths
  * @returns {BackupInfo[]} de la más reciente a la más antigua
  */
@@ -426,14 +379,14 @@ function listBackups(paths) {
 		.map(({ id, match }) => {
 			const m = /** @type {RegExpExecArray} */ (match);
 			const date = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]);
-			const files = fs.readdirSync(path.join(paths.backups, id)).filter((f) => f.endsWith('.json'));
+			const files = fs.readdirSync(path.join(paths.backups, id)).filter((f) => f.endsWith('.json') || f === DATABASE_FILE);
 			return { id, date: date.toISOString(), reason: m[7], files };
 		})
 		.sort((a, b) => (a.id < b.id ? 1 : a.id > b.id ? -1 : 0));
 }
 
 /**
- * Borra las copias automáticas más antiguas. Las manuales no se tocan.
+ * Borra las copias automáticas más antiguas. Las demás no se tocan.
  * @param {StoragePaths} paths
  * @param {number} keep
  */
@@ -444,53 +397,7 @@ function pruneAutoBackups(paths, keep) {
 	}
 }
 
-/**
- * Restaura una copia. Antes guarda el estado actual como copia «antes-de-restaurar».
- * @param {StoragePaths} paths
- * @param {string} id
- * @returns {{ restored: string, safetyBackup: BackupInfo | undefined }}
- */
-function restoreBackup(paths, id) {
-	const backup = listBackups(paths).find((b) => b.id === id);
-	if (!backup) {
-		throw new Error(`No existe la copia ${id}`);
-	}
-	const dir = path.join(paths.backups, id);
-	// Validar antes de tocar nada: si la copia está dañada no se restaura.
-	const contents = new Map();
-	for (const file of backup.files) {
-		const raw = fs.readFileSync(path.join(dir, file), 'utf8');
-		const parsed = JSON.parse(raw.replace(/^\uFEFF/, ''));
-		if (!Array.isArray(parsed)) {
-			throw new Error(`La copia ${id} tiene ${file} dañado`);
-		}
-		contents.set(file, raw);
-	}
-	const safetyBackup = createBackup(paths, { reason: 'antes-de-restaurar' });
-	for (const file of Object.values(COLLECTIONS)) {
-		const target = path.join(paths.data, file);
-		if (contents.has(file)) {
-			writeFileAtomic(target, contents.get(file));
-		} else if (fs.existsSync(target)) {
-			// En el momento de la copia esa lista no existía: queda vacía.
-			fs.unlinkSync(target);
-		}
-	}
-	return { restored: id, safetyBackup };
-}
-
-/**
- * Copia toda la carpeta de datos (con imágenes) dentro de `targetDir`.
- * @param {StoragePaths} paths
- * @param {string} targetDir
- * @param {Date} [now]
- * @returns {string} carpeta creada
- */
-function exportData(paths, targetDir, now = new Date()) {
-	const dest = path.join(targetDir, `${APP_FOLDER_NAME} - copia ${formatTimestamp(now)}`);
-	fs.cpSync(paths.data, dest, { recursive: true, errorOnExist: true, force: false });
-	return dest;
-}
+// ---------------------------------------------------------------- Utilidades
 
 /**
  * ¿Está `file` dentro de `dir`?
@@ -510,23 +417,26 @@ function toForwardSlashes(p) {
 module.exports = {
 	COLLECTIONS,
 	APP_FOLDER_NAME,
-	DataReadError,
+	DATABASE_FILE,
+	BACKUP_REASONS,
+	DEFAULT_KEEP_AUTO_BACKUPS,
 	resolveRoot,
 	getPaths,
 	ensureDirs,
-	readCollection,
-	writeCollection,
-	writeFileAtomic,
-	hasData,
 	containsCollections,
+	readJsonFolder,
 	findLegacyDataDir,
 	findDataFolders,
 	resolveLegacyDataDir,
-	migrateLegacyData,
-	createBackup,
+	moveJsonToPreviousVersion,
+	writeLegacyReadme,
+	isImageName,
+	copyImages,
+	normalizeImagePaths,
+	formatTimestamp,
+	newBackupDir,
 	listBackups,
-	restoreBackup,
-	exportData,
+	pruneAutoBackups,
 	isInside,
 	toForwardSlashes,
 };

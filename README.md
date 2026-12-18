@@ -2,7 +2,7 @@
 
 Aplicación de escritorio para Windows para gestionar un pequeño taller de piezas de resina, joyería y decoración: materiales, herramientas, compras, productos y sus costes, clientes, encargos y ventas. Calcula el coste de cada pieza y sugiere un precio de venta.
 
-Está hecha con Angular 14 dentro de Electron 20. Los datos se guardan en la carpeta `Documentos\El Taller de Aurora\`, con copias de seguridad automáticas.
+Está hecha con Angular 14 dentro de Electron 45. Los datos se guardan en una base de datos SQLite en la carpeta `Documentos\El Taller de Aurora\`, con copias de seguridad automáticas. Para desarrollar hace falta Node 22.12 o superior.
 
 ```bash
 npm ci

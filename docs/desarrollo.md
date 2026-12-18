@@ -6,19 +6,13 @@
 npm ci
 ```
 
-### Problema conocido: Electron 20 con Node 22 o superior
+Hace falta **Node 22.12 o superior** (lo pide Electron 45).
 
-Con Node 22 o superior, el instalador de Electron 20 descarga el zip pero lo **descomprime a medias**: en `node_modules/electron/dist` solo aparece `locales` y la app no arranca («Electron failed to install correctly»). Se arregla descomprimiendo a mano el zip que quedó en la caché (PowerShell):
+El binario de Electron no se descarga al instalar, sino la primera vez que se usa (`npm run electron`, los tests E2E o `npm run package`). Para descargarlo antes:
 
-```powershell
-$zip  = Get-ChildItem "$env:LOCALAPPDATA\electron\Cache" -Recurse -Filter "electron-v20.*-win32-x64.zip" | Select-Object -First 1
-$dist = "node_modules\electron\dist"
-Remove-Item -Recurse -Force $dist; New-Item -ItemType Directory $dist | Out-Null
-& "$env:SystemRoot\System32\tar.exe" -xf $zip.FullName -C $dist
-Set-Content -NoNewline -Encoding ascii node_modules\electron\path.txt "electron.exe"
+```bash
+node node_modules/electron/install.js
 ```
-
-Esto desaparece al actualizar Electron (Fase 2, [decisión 0002](decisiones/0002-actualizar-angular-electron.md)).
 
 ## Comandos
 
@@ -42,15 +36,27 @@ Ver la [decisión 0005](decisiones/0005-carpeta-de-datos.md).
 | `npm run electron` desde el repositorio | `.dev-data/` (ignorada por git) |
 | Tests, o si se quiere otra | la que indique la variable `TALLER_DATA_DIR` |
 
-Dentro hay `datos/` (un JSON por lista, más `imagenes/`) y `copias/` (copias de seguridad).
+Dentro hay:
+
+- `datos/taller.db`: la base de datos SQLite con todas las listas ([decisión 0007](decisiones/0007-sqlite-como-almacen-de-documentos.md)). Hay una tabla por lista con una fila por registro (`id` y el registro en JSON), más `stock_movements` (movimientos del almacén), `blocked_collections` (listas que no se pudieron leer) y `meta`.
+- `datos/imagenes/`: las fotos. Los registros guardan solo el nombre del fichero.
+- `datos/version-anterior/`: los ficheros JSON de las Fases 0 y 1, si los había, tal como estaban antes de pasarlos a la base de datos.
+- `copias/<fecha>_<motivo>/taller.db`: las copias de seguridad. Las de antes de la Fase 2 son carpetas con un JSON por lista, y también se pueden restaurar.
+
+Para ver los datos a mano, abre `taller.db` con [DB Browser for SQLite](https://sqlitebrowser.org/) (mejor en modo solo lectura y con la app cerrada), o desde Node:
+
+```bash
+node -e "const {DatabaseSync}=require('node:sqlite'); const db=new DatabaseSync('.dev-data/datos/taller.db',{readOnly:true}); console.log(db.prepare('SELECT data FROM materials').all().map(r=>JSON.parse(r.data)))"
+```
 
 Para tener datos de prueba en desarrollo, copia `tests/fixtures/legacy-data/` como `data/` en la raíz del repositorio y arranca la app con `.dev-data/` vacía: los migrará como si fueran de la versión antigua.
 
 ## Tests
 
-- **Unitarios** (`tests/unit/`): el núcleo de negocio (`tests/unit/domain/`, con fábricas de datos en `factories.ts`), las utilidades, los servicios (con un IPC falso en memoria) y el módulo de almacenamiento (`electron/storage.js`). Importan el código con rutas `src/...`, igual que la app.
+- **Unitarios** (`tests/unit/`): el núcleo de negocio (`tests/unit/domain/`, con fábricas de datos en `factories.ts`), las utilidades, los servicios y el proceso principal sin Electron: `electron/database.js` (la base de datos), `electron/store.js` (arranque, migración, copias) y `electron/storage.js` (ficheros). Importan el código con rutas `src/...`, igual que la app.
+  - Los tests de servicios construyen los servicios de verdad con un IPC falso en memoria (`tests/unit/services/fake-ipc.ts`), que guarda cada conjunto de cambios y puede simular fallos al guardar o listas que no se pudieron leer.
 - **Extremo a extremo** (`tests/e2e/`): `datos.spec.ts` (migración, copias, ficheros dañados) y `recorridos.spec.ts` (compras, producción, ventas, encargos, ajustes). `tests/e2e/app.ts` tiene utilidades para crear una carpeta temporal, poner datos, arrancar la app, navegar por el menú, usar las acciones de las tablas, elegir en los buscadores (`pickFromSearch`) y encontrar campos numéricos por su etiqueta (`numberInput`).
-- **Playwright está fijado en 1.63.0**: a partir de la 1.64 usa `Element.checkVisibility()`, que no existe en el Chromium 104 de Electron 20. Se podrá subir al actualizar Electron.
+  - Para comprobar lo guardado, `readList(sandbox, 'materials')` y `readStockMovements(sandbox, id)` leen `taller.db` en modo solo lectura. `seedData` pone ficheros JSON como los de la versión anterior, que la app pasa a la base de datos al arrancar.
 
 Las etiquetas de los formularios no están enlazadas a sus campos, así que en los tests se localizan por componente: `app-text-input[label="Nombre"] input`.
 
@@ -58,13 +64,15 @@ Las etiquetas de los formularios no están enlazadas a sus campos, así que en l
 
 Como no se puede revisar su ordenador antes de instalar, la app busca sola los datos antiguos y, si no los encuentra, ella puede traerlos con un botón.
 
-1. `npm run package` genera `release/El Taller de Aurora - Gestion-win32-x64/`.
+1. `npm run package` genera `release/El Taller de Aurora - Gestion-win32-x64/` (unos 360 MB, casi todo Electron). El paquete no incluye `node_modules`, porque el proceso principal solo usa módulos que trae Node. Si algún día necesita una dependencia, hay que quitar `node_modules` de los `--ignore` del script `package`.
 2. Hazle llegar esa carpeta (comprimida en un zip, por un enlace de descarga o en un pendrive) y que la descomprima, por ejemplo, en el Escritorio. **No hace falta que borre la versión antigua.**
-3. Al abrir el `.exe` nuevo por primera vez, si la carpeta `Documentos\El Taller de Aurora\datos` está vacía, la app busca una carpeta `data` de la versión antigua (con `materials.json` y similares):
+3. Al abrir el `.exe` nuevo por primera vez, si todavía no tiene datos guardados, la app busca una carpeta `data` de la versión antigua (con `materials.json` y similares):
    - junto al `.exe` nuevo y en la carpeta desde la que se arranca;
    - en el Escritorio, Descargas, Documentos y la carpeta personal, hasta 3 niveles por debajo (sin entrar en carpetas del sistema ni ocultas).
 
-   Si encuentra varias, elige la que tiene cambios más recientes. Copia los datos y las fotos, avisa con un mensaje y hace una copia de seguridad. La carpeta antigua no se borra: se queda con un fichero `LEEME`.
+   Si ya había instalado una versión de las Fases 0 o 1 (con ficheros JSON en `Documentos\El Taller de Aurora\datos`), los pasa a la base de datos sin avisar y los guarda en `datos\version-anterior`.
+
+   Si encuentra varias carpetas antiguas, elige la que tiene cambios más recientes. Copia los datos y las fotos, avisa con un mensaje y hace una copia de seguridad. La carpeta antigua no se borra: se queda con un fichero `LEEME`.
 4. Si no encontró nada (o encontró una que no era), en **Copias → «¿Usabas la versión antigua de la app?» → «Traer los datos de la versión antigua...»** se elige la carpeta del programa antiguo o su carpeta `data`. Antes de traerlos se hace una copia de seguridad de lo que hubiera, para poder deshacerlo restaurándola.
 5. Pídele que te diga qué pone en **Copias → «Dónde están tus datos»** y si ve sus materiales y productos.
 

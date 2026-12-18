@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { IMaterial } from 'src/libs/types/material.interface';
 import { BaseDataService } from './base-data.service';
-import { IpcService } from './ipc.service';
+import { DataStoreService } from './data-store.service';
 import { NotificationService } from './notification.service';
 
 @Injectable({
@@ -9,7 +9,7 @@ import { NotificationService } from './notification.service';
 })
 export class MaterialService extends BaseDataService<IMaterial> {
 
-  constructor(ipcService: IpcService, notificationService: NotificationService) {
-    super(ipcService, notificationService, { channel: 'Materials', label: 'materiales' });
+  constructor(store: DataStoreService, notificationService: NotificationService) {
+    super(store, notificationService, { collection: 'materials', label: 'materiales' });
   }
 }

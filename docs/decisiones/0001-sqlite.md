@@ -1,7 +1,7 @@
 # 0001. Guardar los datos en SQLite
 
 - **Fecha:** 2026-12-18
-- **Estado:** aceptada. Se implementa en la Fase 2; hasta entonces se sigue con JSON reforzado (Fase 0).
+- **Estado:** aceptada, con cambios en la [0007](0007-sqlite-como-almacen-de-documentos.md). Hecha en la Fase 2 con `node:sqlite` en lugar de `better-sqlite3`, una tabla por lista con los registros en JSON (sin tablas relacionadas ni claves foráneas) y las reglas en el renderer; cada operación se guarda en una sola transacción.
 
 ## Contexto
 

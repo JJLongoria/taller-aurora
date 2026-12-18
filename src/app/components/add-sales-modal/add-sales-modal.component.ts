@@ -102,7 +102,9 @@ export class AddSalesModalComponent implements OnInit {
 
   async save() {
     this.mapFormToSale();
-    this.operationsService.saveSale(this.sale as ISale, true);
+    if (!await this.operationsService.saveSale(this.sale as ISale, true)) {
+      return; // no se ha guardado: ya se ha avisado y el formulario sigue abierto
+    }
     this.notificationService.success({
       header: 'Venta registrada',
       message: `${this.sale.units} ${this.sale.units === 1 ? 'pieza' : 'piezas'} de «${this.productVariant.name}» por ${this.sale.price} €.`,

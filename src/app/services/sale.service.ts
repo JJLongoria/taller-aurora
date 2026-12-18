@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { ISale } from 'src/libs/types/sale.interface';
 import { BaseDataService } from './base-data.service';
-import { IpcService } from './ipc.service';
+import { DataStoreService } from './data-store.service';
 import { NotificationService } from './notification.service';
 
 @Injectable({
@@ -9,7 +9,7 @@ import { NotificationService } from './notification.service';
 })
 export class SaleService extends BaseDataService<ISale> {
 
-  constructor(ipcService: IpcService, notificationService: NotificationService) {
-    super(ipcService, notificationService, { channel: 'Sales', label: 'ventas', numberPrefix: 'V' });
+  constructor(store: DataStoreService, notificationService: NotificationService) {
+    super(store, notificationService, { collection: 'sales', label: 'ventas', numberPrefix: 'V' });
   }
 }

@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { ICategory } from 'src/libs/types/category.interface';
 import { BaseDataService } from './base-data.service';
-import { IpcService } from './ipc.service';
+import { DataStoreService } from './data-store.service';
 import { NotificationService } from './notification.service';
 
 @Injectable({
@@ -9,7 +9,7 @@ import { NotificationService } from './notification.service';
 })
 export class CategoryService extends BaseDataService<ICategory> {
 
-  constructor(ipcService: IpcService, notificationService: NotificationService) {
-    super(ipcService, notificationService, { channel: 'Categories', label: 'categorías' });
+  constructor(store: DataStoreService, notificationService: NotificationService) {
+    super(store, notificationService, { collection: 'categories', label: 'categorías' });
   }
 }

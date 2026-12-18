@@ -7,5 +7,6 @@ export * from './production';
 export * from './purchases';
 export * from './sales';
 export * from './stock';
+export * from './stock-movements';
 export * from './summary';
 export * from './units';

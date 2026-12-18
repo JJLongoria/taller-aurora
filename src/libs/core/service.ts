@@ -7,7 +7,8 @@ export interface Service<T> {
     get isDataLoaded(): boolean;
 
     load(): void;
-    save(): void;
+    /** Guarda estos registros tal como están ahora. */
+    saveItems(items: readonly T[]): Promise<boolean>;
     getAll(): T[];
     find(query: { [key: string]: any}): T[];
     findById(id: string): T;

@@ -6,6 +6,7 @@ import { IpcService } from 'src/app/services/ipc.service';
 import { ToolService } from 'src/app/services/tool.service';
 import { ITool, IToolInput } from 'src/libs/types/tool.interface';
 import { CoreUtils } from 'src/libs/utils/core.utils';
+import { imageSrc } from 'src/libs/utils/image.utils';
 
 @Component({
   selector: 'app-tool-page',
@@ -105,7 +106,7 @@ export class ToolPageComponent implements OnInit {
     if (this.isEditAction && this.tool.id) {
       this.toolService.updateById(this.tool.id, this.tool as ITool);
       if (this.imgPath != this.oldImgPath) {
-        this.ipcService.invoke('deleteFile', this.oldImgPath).then(() => {
+        this.ipcService.invoke('deleteImage', this.oldImgPath).then(() => {
 
         });
       }
@@ -120,7 +121,7 @@ export class ToolPageComponent implements OnInit {
   private mapToolToForm() {
     this.imgPath = this.tool.image;
     this.oldImgPath = this.imgPath;
-    this.previewSrc = 'file:///' + this.imgPath;
+    this.previewSrc = imageSrc(this.imgPath);
     this.form.patchValue({
       id: this.tool.id,
       name: this.tool.name,
@@ -158,7 +159,7 @@ export class ToolPageComponent implements OnInit {
   }
 
   cancel() {
-    this.ipcService.invoke('deleteFile', this.tmpImg).then(() => {
+    this.ipcService.invoke('deleteImage', this.tmpImg).then(() => {
 
     });
     this.form.reset();
@@ -171,12 +172,12 @@ export class ToolPageComponent implements OnInit {
 
   clickOnImage() {
     if (this.isEditAction || this.isNewAction) {
-      this.ipcService.invoke('selectImage', CoreUtils.createUUID()).then((filePath) => {
+      this.ipcService.invoke<string | undefined>('selectImage').then((filePath) => {
         if (filePath) {
-          this.ipcService.invoke('deleteFile', this.tmpImg).then(() => {
+          this.ipcService.invoke('deleteImage', this.tmpImg).then(() => {
             this.tmpImg = filePath;
             this.imgPath = filePath;
-            this.previewSrc = 'file:///' + this.imgPath;
+            this.previewSrc = imageSrc(this.imgPath);
           }).catch((error) => {
             console.log(error);
           });

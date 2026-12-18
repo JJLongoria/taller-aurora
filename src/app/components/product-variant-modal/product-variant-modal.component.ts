@@ -14,6 +14,7 @@ import { CoreUtils } from 'src/libs/utils/core.utils';
 import { AddProductionModalComponent } from '../add-production-modal/add-production-modal.component';
 import { AddSalesModalComponent } from '../add-sales-modal/add-sales-modal.component';
 import { ImageViewerModalComponent } from '../image-viewer-modal/image-viewer-modal.component';
+import { imageSrc } from 'src/libs/utils/image.utils';
 
 @Component({
   selector: 'app-product-variant-modal',
@@ -124,7 +125,7 @@ export class ProductVariantModalComponent implements OnInit {
   }
 
   cancel() {
-    this.ipcService.invoke('deleteFile', this.tmpImg).then(() => {
+    this.ipcService.invoke('deleteImage', this.tmpImg).then(() => {
 
     });
     this.form.reset();
@@ -145,7 +146,7 @@ export class ProductVariantModalComponent implements OnInit {
   private mapProductVariantToForm() {
     this.imgPath = this.imgPath || this.productVariant.image || '';
     this.oldImgPath = this.productVariant.image;
-    this.previewSrc = 'file:///' + this.imgPath;
+    this.previewSrc = imageSrc(this.imgPath);
     this.form.controls.materials.clear();
     for (let i = 0; i < this.productVariant.materials?.length; i++) {
       this.form.controls.materials.push(new FormGroup({
@@ -276,12 +277,12 @@ export class ProductVariantModalComponent implements OnInit {
 
   clickOnImage() {
     if (this.isEditAction || this.isNewAction) {
-      this.ipcService.invoke('selectImage', CoreUtils.createUUID()).then((filePath) => {
+      this.ipcService.invoke<string | undefined>('selectImage').then((filePath) => {
         if (filePath) {
-          this.ipcService.invoke('deleteFile', this.tmpImg).then(() => {
+          this.ipcService.invoke('deleteImage', this.tmpImg).then(() => {
             this.tmpImg = filePath;
             this.imgPath = filePath;
-            this.previewSrc = 'file:///' + this.imgPath;
+            this.previewSrc = imageSrc(this.imgPath);
           }).catch((error) => {
             console.log(error);
           });

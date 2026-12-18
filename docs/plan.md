@@ -85,18 +85,36 @@ Hecho además por el camino:
 - [x] Resumen de inicio con importes en euros con formato español y plazos como «hoy», «mañana» o «hace 3 días».
 - [x] Ayuda de productos, compras y encargos actualizada con lo nuevo.
 
-## Fase 2: almacenamiento y proceso principal
+## Fase 2: almacenamiento y proceso principal ✅
 
-Objetivo: que cada operación se guarde entera o no se guarde, y que la app sea segura.
+Objetivo: que cada operación se guarde entera o no se guarde, y que la app sea segura. **Terminada el 18-12-2026.** Los detalles y el porqué están en la [decisión 0007](decisiones/0007-sqlite-como-almacen-de-documentos.md).
 
-- [x] Decisión: SQLite embebido ([0001](decisiones/0001-sqlite.md)).
-- [ ] Mover las reglas de la [decisión 0006](decisiones/0006-reglas-de-stock-precios-y-ventas.md) al proceso principal tal cual, y añadir una tabla de movimientos de stock para poder recalcularlo desde el historial.
-- [ ] Las operaciones de negocio («registrar compra», «registrar producción»...) se ejecutan en el proceso principal como una única transacción.
-- [ ] Imágenes con ruta relativa a la carpeta de datos (D7).
-- [ ] Electron a una versión con soporte, con `contextIsolation`, `preload` y una API mínima en lugar de acceso total al disco (T1, T5). Al hacerlo:
-  - desaparece el problema de descompresión de Electron con Node 22+ (ver [desarrollo.md](desarrollo.md));
-  - se puede quitar la fijación de Playwright en 1.63.
-- [ ] Limpiar el código muerto de `main.js` (T5).
+- [x] Decisión: SQLite embebido ([0001](decisiones/0001-sqlite.md)), concretada en la [0007](decisiones/0007-sqlite-como-almacen-de-documentos.md): `node:sqlite` (sin módulo nativo) y una tabla por lista con los registros en JSON, así que pantallas y núcleo no cambian.
+- [x] Todos los datos en un único fichero, `datos/taller.db`. Al arrancar, los JSON de la versión anterior pasan solos a la base de datos y se guardan en `datos/version-anterior/`. Si no hay, se traen los de la versión antigua (`data/`), como antes.
+- [x] **Cada operación de negocio («registrar compra», «registrar producción», «borrar venta»...) es una sola transacción**: o se guarda entera o no se guarda. Si falla, la app vuelve a cargar lo que hay guardado y avisa.
+  - Se hace de otra forma de la prevista: las reglas de la [0006](decisiones/0006-reglas-de-stock-precios-y-ventas.md) siguen en el núcleo probado del renderer, que manda al proceso principal todos los cambios de la operación de una vez. Moverlas no aportaba nada y había que reescribirlas sin tipos.
+- [x] **Movimientos del almacén**: cada cambio en la cantidad de un material queda apuntado (compra, compra borrada, producción, encargo, cambio a mano...) con lo que quedó. La ficha del material enseña los últimos.
+- [x] Las listas que no se pudieron leer siguen protegidas: se guarda su contenido original y no se dejan guardar hasta restaurar una copia (D3, D4).
+- [x] Copias de seguridad de la base de datos (`VACUUM INTO`), comprobadas antes de restaurar. Las copias antiguas en JSON se siguen pudiendo restaurar.
+- [x] Fotos guardadas por su nombre, no por su ruta, y servidas desde la carpeta de imágenes (D7).
+- [x] Electron 20 → 45, con `contextIsolation`, `sandbox`, `preload` y una API mínima (`window.taller`) en lugar de acceso total al disco (T1, T5). Con eso:
+  - desaparece el problema de descompresión de Electron con Node 22+;
+  - Playwright ya no está fijado en 1.63.
+- [x] `main.js` reescrito sin código muerto: sin canales por lista, sin `electron-reload` y sin `@types/electron` (T5).
+
+Hecho además por el camino:
+
+- [x] Política de seguridad de contenido (CSP) estricta. Se quitan Font Awesome y Google Fonts de internet (no se usaban o tenían alternativa del sistema), así que la app no pide nada fuera.
+- [x] **Fallo nuevo encontrado y corregido:** con la CSP, la optimización `inlineCritical` de Angular dejaba la app sin estilos. Se desactiva, y una prueba E2E recorre todas las pantallas comprobando estilos y errores.
+- [x] Solo se puede abrir una copia de la app a la vez, para que dos ventanas no escriban en la misma base de datos.
+- [x] No se abren ventanas nuevas y los enlaces externos se abren en el navegador.
+- [x] El paquete ya no incluye `node_modules`: `app.asar` pasa de 99 MB a 2,6 MB. Se ha probado que el `.exe` empaquetado trae los datos antiguos, enseña las fotos y guarda en `taller.db`.
+- [x] Tests: 196 unitarios (base de datos, almacén, servicios con transacciones y fallos) y 17 de extremo a extremo (migración desde JSON, fotos por nombre, movimientos del almacén, ventana aislada).
+
+Queda para más adelante:
+
+- Tablas relacionadas e informes (ventas por mes, beneficio por producto): se puede migrar el esquema con `user_version` cuando hagan falta.
+- Recalcular el stock desde los movimientos (hoy sigue siendo por incrementos, con los movimientos como rastro).
 
 ## Fase 3: experiencia de uso
 
@@ -106,11 +124,12 @@ Objetivo: que tu madre pueda usarla sola, sin llamarte.
 - [ ] Primeros pasos guiados la primera vez que se abre la app (orden: materiales → herramientas → productos → compras, ventas y encargos).
 - [ ] Ayuda contextual: un «?» junto a cada concepto difícil (escala, precio por unidad, amortización, coste estimado, PVP).
 - [ ] Mensajes de validación que dicen qué falta y por qué el botón Guardar está desactivado.
-- [~] Decimales con coma, importes en formato español (1.234,50 €). Hecho en el resumen de inicio y en los avisos; faltan las tablas y los formularios.
+- [~] Decimales con coma, importes en formato español (1.234,50 €). Hecho en el resumen de inicio y en los avisos; faltan las tablas y los formularios (por ejemplo, el precio medio de la lista de materiales sale sin redondear: `1700.0731675 €/Litro`).
 - [~] Al borrar, explicar las consecuencias («este material se usa en 3 productos»). Hecho para materiales, herramientas, compras y ventas.
 - [ ] Simplificar conceptos: revisar precio mínimo/máximo, modos de compra «por unidad» y nombres técnicos.
 - [ ] Enlazar cada etiqueta de formulario con su campo: pulsar la etiqueta lleva al campo, y es mejor para la accesibilidad y para los tests.
 - [ ] Revisión completa de la ayuda: capturas actualizadas, tema de copias de seguridad y de cómo se calcula el precio.
+- [ ] El botón de cerrar (×) de los diálogos casi no se ve con el tema oscuro.
 - [ ] El resto de puntos U* de la auditoría.
 
 ## Fase 4: actualización técnica y distribución

@@ -1,7 +1,7 @@
 # 0005. Carpeta de datos fija y copias de seguridad automáticas
 
 - **Fecha:** 2026-12-18
-- **Estado:** aceptada
+- **Estado:** aceptada. Desde la Fase 2 los datos están en `datos\taller.db` y las copias son de ese fichero ([0007](0007-sqlite-como-almacen-de-documentos.md)).
 
 ## Contexto
 

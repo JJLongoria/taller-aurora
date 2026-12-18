@@ -13,6 +13,8 @@ export interface BackupInfo {
 }
 
 export interface MigrationReport {
+  /** `legacy`: la carpeta `data` de la versión antigua. `json`: los ficheros de la versión anterior, pasados a la base de datos. */
+  kind: 'legacy' | 'json';
   from: string;
   collections: string[];
   images: number;
@@ -105,11 +107,12 @@ export class BackupService {
     if (info.migration?.skipped.length) {
       this.notificationService.error({
         header: 'Algunos datos antiguos estaban dañados',
-        message: `No he podido leer: ${info.migration.skipped.join(', ')}. Los he copiado tal cual para no perderlos.`,
+        message: `No he podido leer: ${info.migration.skipped.join(', ')}. Los he guardado tal cual para no perderlos.`,
         persistent: true,
       });
     }
-    if (info.migration) {
+    // Pasar los ficheros de la versión anterior a la base de datos no cambia nada para ella: no hace falta avisar.
+    if (info.migration?.kind === 'legacy') {
       await this.notificationService.alert({
         title: '¡Tus datos ahora están en un sitio fijo!',
         message: `He traído tus datos desde «${info.migration.from}» a «${info.dataDir}». `

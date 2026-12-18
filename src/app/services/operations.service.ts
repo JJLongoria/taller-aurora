@@ -10,6 +10,7 @@ import { IPurchase } from 'src/libs/types/purchase.interface';
 import { ISale } from 'src/libs/types/sale.interface';
 import { ITool } from 'src/libs/types/tool.interface';
 import { BaseDataService } from './base-data.service';
+import { ChangeRef, DataStoreService } from './data-store.service';
 import { MaterialService } from './material.service';
 import { OrderService } from './order.service';
 import { ProductService } from './product.service';
@@ -34,8 +35,12 @@ export interface DeliveryData {
  * Operaciones que tocan varias listas a la vez: compras, producción, ventas y encargos.
  *
  * Toda la lógica de números está en `src/libs/domain` (probada); aquí solo se aplica a los datos.
- * Los cambios se escriben **sobre los mismos objetos** que ya tienen abiertas las pantallas,
- * para que ninguna se quede con una copia desfasada y la guarde encima después.
+ * - Cada operación se guarda en **una sola transacción**: o se guarda entera o no se guarda nada
+ *   (y entonces las listas vuelven a quedar como estaban guardadas).
+ * - Devuelven una promesa con el resultado cuando se ha guardado, o `undefined` si no se ha guardado
+ *   (el aviso de error ya lo da `DataStoreService`).
+ * - Los cambios se escriben **sobre los mismos objetos** que ya tienen abiertas las pantallas,
+ *   para que ninguna se quede con una copia desfasada y la guarde encima después.
  */
 @Injectable({
   providedIn: 'root'
@@ -43,6 +48,7 @@ export interface DeliveryData {
 export class OperationsService {
 
   constructor(
+    private readonly store: DataStoreService,
     private readonly materialService: MaterialService,
     private readonly toolService: ToolService,
     private readonly productService: ProductService,
@@ -54,32 +60,38 @@ export class OperationsService {
   /** Al arrancar: cuadra las unidades vendidas con las ventas y encargos (arregla los datos de la versión antigua). */
   async start(): Promise<void> {
     await this.whenLoaded([this.productService, this.saleService, this.orderService]);
-    this.syncUnitsSold();
+    await this.syncUnitsSold();
   }
 
   // ---------------------------------------------------------------- Compras
 
   /** Guarda una compra nueva (`previous` vacío) o editada, y ajusta el stock y los precios de sus materiales. */
-  savePurchase(purchase: IPurchase, previous?: IPurchase): IPurchase {
-    if (previous?.id) {
-      purchase.id = previous.id;
-      this.purchaseService.updateById(previous.id, purchase);
-    } else {
-      this.purchaseService.createOne(purchase);
-    }
-    this.updateMaterialsForPurchase(previous, purchase);
-    return purchase;
+  savePurchase(purchase: IPurchase, previous?: IPurchase): Promise<IPurchase | undefined> {
+    return this.store.transaction((tx) => {
+      if (previous?.id) {
+        purchase.id = previous.id;
+        this.purchaseService.updateById(previous.id, purchase);
+      } else {
+        this.purchaseService.createOne(purchase);
+      }
+      tx.describe({ reason: 'compra', ref: purchaseRef(purchase) });
+      this.updateMaterialsForPurchase(previous, purchase);
+      return purchase;
+    });
   }
 
   /** Borra una compra y deshace lo que sumó al stock (L5). */
-  deletePurchase(purchaseId: string): IPurchase | undefined {
+  deletePurchase(purchaseId: string): Promise<IPurchase | undefined> {
     const purchase = this.purchaseService.findById(purchaseId);
     if (!purchase) {
-      return undefined;
+      return Promise.resolve(undefined);
     }
-    this.purchaseService.deleteById(purchaseId);
-    this.updateMaterialsForPurchase(purchase, undefined);
-    return purchase;
+    return this.store.transaction((tx) => {
+      tx.describe({ reason: 'compra-borrada', ref: purchaseRef(purchase) });
+      this.purchaseService.deleteById(purchaseId);
+      this.updateMaterialsForPurchase(purchase, undefined);
+      return purchase;
+    });
   }
 
   private updateMaterialsForPurchase(before: IPurchase | undefined, after: IPurchase | undefined) {
@@ -110,7 +122,14 @@ export class OperationsService {
   }
 
   /** Registra piezas fabricadas: gasta materiales, suma usos de herramientas y unidades producidas. */
-  registerProduction(requests: readonly ProductionRequest[]): ProductionPlan {
+  registerProduction(requests: readonly ProductionRequest[]): Promise<ProductionPlan | undefined> {
+    return this.store.transaction((tx) => {
+      tx.describe({ reason: 'produccion', ref: this.productionRef(requests) });
+      return this.applyProduction(requests);
+    });
+  }
+
+  private applyProduction(requests: readonly ProductionRequest[]): ProductionPlan {
     const plan = this.planProduction(requests);
     this.patch(this.materialService, new Map(plan.updates.map((update) => [update.id, { quantity: update.quantity }])));
     this.patch(this.toolService, new Map(plan.toolUpdates.map((update): [string, Partial<ITool>] =>
@@ -131,43 +150,65 @@ export class OperationsService {
     return items;
   }
 
-  // ---------------------------------------------------------------- Ventas
-
-  saveSale(sale: ISale, isNew: boolean): ISale {
-    if (isNew || !sale.id) {
-      this.saleService.createOne(sale);
-    } else {
-      this.saleService.updateById(sale.id, sale);
+  /** «Pendientes · Gota azul ×3», para los movimientos del almacén. */
+  private productionRef(requests: readonly ProductionRequest[]): ChangeRef | undefined {
+    const first = requests[0];
+    if (!first) {
+      return undefined;
     }
-    this.syncUnitsSold();
-    return sale;
+    const label = requests.map((request) => {
+      const product = this.productService.findById(request.productId);
+      const variant = this.findVariant(request.productId, request.variantId);
+      return `${[product?.name, variant?.name].filter(Boolean).join(' · ')} ×${request.units}`;
+    }).join(', ');
+    return { collection: 'products', id: first.productId, label };
   }
 
-  deleteSale(saleId: string): ISale | undefined {
-    const sale = this.saleService.deleteById(saleId);
-    this.syncUnitsSold();
-    return sale;
+  // ---------------------------------------------------------------- Ventas
+
+  saveSale(sale: ISale, isNew: boolean): Promise<ISale | undefined> {
+    return this.store.transaction(() => {
+      if (isNew || !sale.id) {
+        this.saleService.createOne(sale);
+      } else {
+        this.saleService.updateById(sale.id, sale);
+      }
+      this.applyUnitsSold();
+      return sale;
+    });
+  }
+
+  deleteSale(saleId: string): Promise<ISale | undefined> {
+    return this.store.transaction(() => {
+      const sale = this.saleService.deleteById(saleId);
+      this.applyUnitsSold();
+      return sale;
+    });
   }
 
   // ---------------------------------------------------------------- Encargos
 
-  saveOrder(order: IOrder, isNew: boolean): IOrder {
-    if (order.paid) {
-      order.profit = orderProfit(order);
-    }
-    if (isNew || !order.id) {
-      this.orderService.createOne(order);
-    } else {
-      this.orderService.updateById(order.id, order);
-    }
-    this.syncUnitsSold();
-    return order;
+  saveOrder(order: IOrder, isNew: boolean): Promise<IOrder | undefined> {
+    return this.store.transaction(() => {
+      if (order.paid) {
+        order.profit = orderProfit(order);
+      }
+      if (isNew || !order.id) {
+        this.orderService.createOne(order);
+      } else {
+        this.orderService.updateById(order.id, order);
+      }
+      this.applyUnitsSold();
+      return order;
+    });
   }
 
-  deleteOrder(orderId: string): IOrder | undefined {
-    const order = this.orderService.deleteById(orderId);
-    this.syncUnitsSold();
-    return order;
+  deleteOrder(orderId: string): Promise<IOrder | undefined> {
+    return this.store.transaction(() => {
+      const order = this.orderService.deleteById(orderId);
+      this.applyUnitsSold();
+      return order;
+    });
   }
 
   /** Qué gastaría registrar como producción las piezas de un encargo. */
@@ -176,23 +217,26 @@ export class OperationsService {
   }
 
   /** Marca un encargo como entregado y cobrado; opcionalmente descuenta los materiales de sus piezas (L11). */
-  deliverOrder(orderId: string, delivery: DeliveryData): { order: IOrder; production?: ProductionPlan } | undefined {
+  deliverOrder(orderId: string, delivery: DeliveryData): Promise<{ order: IOrder; production?: ProductionPlan } | undefined> {
     const order = this.orderService.findById(orderId);
     if (!order) {
-      return undefined;
+      return Promise.resolve(undefined);
     }
-    let production: ProductionPlan | undefined;
-    if (delivery.registerProduction && !order.productionRegistered) {
-      production = this.registerProduction(orderLines(order));
-      order.productionRegistered = true;
-    }
-    order.paidment = delivery.paidment;
-    order.deliveryDate = delivery.deliveryDate;
-    order.paid = true;
-    order.profit = orderProfit(order);
-    this.orderService.updateById(order.id, order);
-    this.syncUnitsSold();
-    return { order, production };
+    return this.store.transaction((tx) => {
+      tx.describe({ reason: 'encargo', ref: { collection: 'orders', id: order.id, label: order.name } });
+      let production: ProductionPlan | undefined;
+      if (delivery.registerProduction && !order.productionRegistered) {
+        production = this.applyProduction(orderLines(order));
+        order.productionRegistered = true;
+      }
+      order.paidment = delivery.paidment;
+      order.deliveryDate = delivery.deliveryDate;
+      order.paid = true;
+      order.profit = orderProfit(order);
+      this.orderService.updateById(order.id, order);
+      this.applyUnitsSold();
+      return { order, production };
+    });
   }
 
   // ---------------------------------------------------------------- Unidades vendidas
@@ -202,7 +246,11 @@ export class OperationsService {
    * No hace nada si alguna de esas listas no se pudo leer (se pondrían a 0 por error).
    * @returns cuántas variantes han cambiado
    */
-  syncUnitsSold(): number {
+  syncUnitsSold(): Promise<number | undefined> {
+    return this.store.transaction(() => this.applyUnitsSold());
+  }
+
+  private applyUnitsSold(): number {
     const sources = [this.productService, this.saleService, this.orderService];
     if (sources.some((service) => !service.isDataLoaded || service.loadFailed)) {
       return 0;
@@ -232,32 +280,33 @@ export class OperationsService {
     return this.productService.findById(productId)?.variants?.find((variant) => variant.id === variantId);
   }
 
-  /** Aplica los cambios sobre los objetos de la lista y la guarda una sola vez. */
+  /** Aplica los cambios sobre los objetos de la lista y los guarda. */
   private patch<T extends { id: string }>(service: BaseDataService<T>, changes: Map<string, Partial<T>>): void {
-    let changed = false;
+    const changed: T[] = [];
     for (const [id, values] of changes) {
       const item = service.findById(id);
       if (item) {
         Object.assign(item, values);
-        changed = true;
+        changed.push(item);
       }
     }
-    if (changed) {
-      service.save();
+    if (changed.length > 0) {
+      service.saveItems(changed);
     }
   }
 
   private patchVariants(changes: { productId: string; variantId: string; changes: Partial<IProductVariant> }[]): void {
-    let changed = false;
+    const changed = new Set<IProduct>();
     for (const change of changes) {
-      const variant = this.findVariant(change.productId, change.variantId);
-      if (variant) {
+      const product = this.productService.findById(change.productId);
+      const variant = product?.variants?.find((item) => item.id === change.variantId);
+      if (product && variant) {
         Object.assign(variant, change.changes);
-        changed = true;
+        changed.add(product);
       }
     }
-    if (changed) {
-      this.productService.save();
+    if (changed.size > 0) {
+      this.productService.saveItems([...changed]);
     }
   }
 
@@ -266,6 +315,10 @@ export class OperationsService {
       ? Promise.resolve()
       : new Promise<void>((resolve) => service.onLoad.subscribe(() => resolve())))).then(() => undefined);
   }
+}
+
+function purchaseRef(purchase: IPurchase): ChangeRef {
+  return { collection: 'purchases', id: purchase.id, label: purchase.name };
 }
 
 function merge<T>(changes: Map<string, Partial<T>>, id: string, values: Partial<T>) {

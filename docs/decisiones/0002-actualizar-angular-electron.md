@@ -1,7 +1,7 @@
 # 0002. Actualizar Angular y Electron
 
 - **Fecha:** 2026-12-18
-- **Estado:** aceptada
+- **Estado:** aceptada. Electron hecho en la Fase 2 (Electron 45, ventana aislada; ver [0007](0007-sqlite-como-almacen-de-documentos.md)). Angular, pendiente para la Fase 4.
 
 ## Contexto
 

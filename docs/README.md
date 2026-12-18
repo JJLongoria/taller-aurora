@@ -5,11 +5,11 @@ Aquí se guardan los planes, las decisiones y el estado del trabajo sobre «El T
 ## Dónde estamos
 
 **Fecha:** 18-12-2026
-**Fase actual:** [Fase 1](plan.md#fase-1-tests-y-núcleo-de-negocio-) terminada: la lógica de stock, costes, PVP y ventas está en un núcleo probado (`src/libs/domain/`) y se han corregido los fallos de números de la auditoría. La siguiente es la [Fase 2](plan.md#fase-2-almacenamiento-y-proceso-principal): SQLite y actualizar Electron.
+**Fase actual:** [Fase 2](plan.md#fase-2-almacenamiento-y-proceso-principal-) terminada. Los datos están en una base de datos SQLite (`datos/taller.db`) y cada operación se guarda entera o no se guarda. Queda apuntado cada movimiento del almacén, las fotos se guardan por su nombre y la app va en Electron 45 con la ventana aislada del disco ([decisión 0007](decisiones/0007-sqlite-como-almacen-de-documentos.md)). La siguiente es la [Fase 3](plan.md#fase-3-experiencia-de-uso): experiencia de uso.
 
-**Se puede entregar ya.** Las fases 0 y 1 dejan la app mucho más segura y con los números bien. Como no puedes revisar el ordenador de tu madre, la app busca sola sus datos antiguos y, si no los encuentra, tiene un botón para traerlos (ver [desarrollo.md → Empaquetar e instalar](desarrollo.md#empaquetar-e-instalar-en-el-ordenador-de-tu-madre)).
+**Se puede entregar ya.** Al abrir la versión nueva, la app pasa sola a la base de datos lo que hubiera guardado con la versión anterior y guarda los ficheros antiguos en `datos/version-anterior/`. Si viene de la versión antigua, busca sus datos como antes. Ver [desarrollo.md → Empaquetar e instalar](desarrollo.md#empaquetar-e-instalar-en-el-ordenador-de-tu-madre).
 
-**Tests:** `npm test` (152 unitarios) y `npm run test:e2e` (14 de extremo a extremo), todos en verde.
+**Tests:** `npm test` (196 unitarios) y `npm run test:e2e` (17 de extremo a extremo), todos en verde. El `.exe` empaquetado también se ha probado con los datos antiguos de ejemplo.
 
 ## Documentos
 

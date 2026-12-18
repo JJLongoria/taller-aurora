@@ -81,10 +81,12 @@ export class SalePageComponent implements OnInit {
 
   
 
-  save(createNew: boolean) {
+  async save(createNew: boolean) {
     this.mapFormToSale();
     // Las unidades vendidas de cada variante se recalculan con todas las ventas (L3, L4).
-    this.operationsService.saveSale(this.sale as ISale, this.isNewAction);
+    if (!await this.operationsService.saveSale(this.sale as ISale, this.isNewAction)) {
+      return; // no se ha guardado: ya se ha avisado y el formulario sigue como estaba
+    }
     if (createNew) {
       this.sale = {} as ISaleInput;
       this.oldSale = {} as ISaleInput;

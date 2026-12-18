@@ -1,5 +1,6 @@
 import { Component, OnInit, ViewChild } from '@angular/core';
 import { DialogSize, ModalComponent } from 'src/app/base/modal/modal.component';
+import { imageSrc } from 'src/libs/utils/image.utils';
 
 @Component({
   selector: 'app-image-viewer-modal',
@@ -16,12 +17,9 @@ export class ImageViewerModalComponent implements OnInit {
   ngOnInit(): void {
   }
 
+  /** @param imgSrc nombre de la foto guardada o su dirección */
   open(imgSrc: string) {
-    if (!imgSrc.startsWith('file:///')) {
-      this.imgSrc = 'file:///' + imgSrc;
-    } else {
-      this.imgSrc = imgSrc;
-    }
+    this.imgSrc = imageSrc(imgSrc);
     return this.modal?.open(undefined, { centered: true, size: DialogSize.lg });
   }
 

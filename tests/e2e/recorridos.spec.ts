@@ -1,5 +1,5 @@
 import { expect, Page, test } from '@playwright/test';
-import { createSandbox, goTo, launchApp, numberInput, pickFromSearch, readList, removeSandbox, rowAction, Sandbox, seedData } from './app';
+import { createSandbox, goTo, launchApp, numberInput, pickFromSearch, readList, readStockMovements, removeSandbox, rowAction, Sandbox, seedData } from './app';
 
 // Recorridos principales de la Fase 1: que los números (stock, costes, PVP, ventas) salgan bien de punta a punta.
 
@@ -100,12 +100,20 @@ test('una compra suma stock y pone precio al material, y al borrarla se descuent
     const [purchase] = readList(sandbox, 'purchases.json');
     expect(purchase).toMatchObject({ updateMaterialsQuantity: true, updateMaterialsPrice: true, scale: 'kg', quantity: 1 });
 
+    // La ficha enseña de dónde sale la cantidad (Fase 2).
+    const movements = page.getByTestId('stock-movements').locator('tbody tr');
+    await expect(movements).toHaveCount(2);
+    await expect(movements.first()).toContainText(`Compra ${purchase.name}`);
+    await expect(movements.first()).toContainText(/\+1\.?000 gramos/);
+    await expect(movements.last()).toContainText('Lo que había al empezar a apuntar los movimientos');
+
     await goTo(page, 'Compras');
     await rowAction(page, purchase.name, 'Eliminar');
     await page.locator('.modal-dialog').getByRole('button', { name: 'Sí, eliminar' }).click();
     await expect(page.getByText('Compra eliminada')).toBeVisible();
     expect(readList(sandbox, 'materials.json')[0].quantity).toBe(200);
     expect(readList(sandbox, 'purchases.json')).toEqual([]);
+    expect(readStockMovements(sandbox, 'resina').map((m) => [m.reason, m.delta])).toEqual([['compra-borrada', -1000], ['compra', 1000], ['inicial', 200]]);
   } finally {
     await app.close();
   }
@@ -137,6 +145,7 @@ test('un producto enseña su coste y PVP, y registrar producción baja el stock 
     expect(resin.quantity).toBe(850);
     expect(rings.quantity).toBe(4);
     expect(readList(sandbox, 'tools.json')[0].uses).toBe(3);
+    expect(readStockMovements(sandbox, 'resina')[0]).toMatchObject({ reason: 'produccion', delta: -150, quantity: 850, ref_label: 'Pendientes · Gota azul ×3' });
 
     // Sin anillas suficientes: avisa antes y, si se acepta, el stock se queda a 0 (no en negativo).
     await variant.getByRole('button', { name: 'Añadir Producción' }).click();

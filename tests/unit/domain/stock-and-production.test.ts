@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  applyStockChanges, describeProductionProblems, formatDaysFromToday, formatMoney, formatQuantity, needsRestock, planProduction,
+  applyStockChanges, describeProductionProblems, describeStockMovement, formatDaysFromToday, formatMoney, formatQuantity, formatStockDelta,
+  needsRestock, planProduction,
 } from 'src/libs/domain';
 import { material, tool, variant } from './factories';
 
@@ -162,5 +163,22 @@ describe('textos de cantidades y dinero', () => {
     expect(formatDaysFromToday(-1)).toBe('ayer');
     expect(formatDaysFromToday(4)).toBe('en 4 días');
     expect(formatDaysFromToday(-3)).toBe('hace 3 días');
+  });
+});
+
+describe('movimientos del almacén', () => {
+  it('describe cada motivo en palabras del taller', () => {
+    expect(describeStockMovement({ reason: 'compra', refLabel: 'C-00000003' })).toBe('Compra C-00000003');
+    expect(describeStockMovement({ reason: 'compra-borrada', refLabel: 'C-00000003' })).toBe('Compra C-00000003 borrada');
+    expect(describeStockMovement({ reason: 'produccion', refLabel: 'Pendientes · Gota azul ×2' })).toBe('Producción: Pendientes · Gota azul ×2');
+    expect(describeStockMovement({ reason: 'encargo', refLabel: 'E-00000001' })).toBe('Encargo E-00000001 entregado');
+    expect(describeStockMovement({ reason: 'ajuste', refLabel: null })).toBe('Cambiado a mano');
+    expect(describeStockMovement({ reason: 'desconocido', refLabel: null })).toBe('Otro cambio');
+  });
+
+  it('enseña el cambio con su signo y su unidad', () => {
+    expect(formatStockDelta(500, 'g')).toBe('+500 gramos');
+    expect(formatStockDelta(-2, 'u')).toBe('−2 unidades');
+    expect(formatStockDelta(-1.5, 'm2')).toBe('−1,5 metros cuadrados');
   });
 });

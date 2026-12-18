@@ -3,7 +3,7 @@ import { roundMoney } from 'src/libs/domain/numbers';
 import { estimatedCostOf, suggestedPriceOf, variantPricing, VariantPricing } from 'src/libs/domain/pricing';
 import { IProduct, IProductVariant } from 'src/libs/types/product.interface';
 import { BaseDataService } from './base-data.service';
-import { IpcService } from './ipc.service';
+import { DataStoreService } from './data-store.service';
 import { MaterialService } from './material.service';
 import { NotificationService } from './notification.service';
 import { SettingsService } from './settings.service';
@@ -15,29 +15,29 @@ import { ToolService } from './tool.service';
 export class ProductService extends BaseDataService<IProduct> {
 
   constructor(
-    ipcService: IpcService,
+    store: DataStoreService,
     notificationService: NotificationService,
     private readonly materialService: MaterialService,
     private readonly toolService: ToolService,
     private readonly settingsService: SettingsService) {
-    super(ipcService, notificationService, { channel: 'Products', label: 'productos' });
+    super(store, notificationService, { collection: 'products', label: 'productos' });
   }
 
-  updateVariant(productId: string, productVariant: IProductVariant){
-    const index = this.data.findIndex((product: IProduct) => product.id === productId);
-    if (index < 0) {
+  updateVariant(productId: string, productVariant: IProductVariant) {
+    const product = this.findById(productId);
+    if (!product) {
       return;
     }
-    if(!this.data[index].variants){
-      this.data[index].variants = [];
+    if (!product.variants) {
+      product.variants = [];
     }
-    const variantIndex = this.data[index].variants.findIndex((variant: IProductVariant) => variant.id === productVariant.id);
-    if(variantIndex >= 0){
-      this.data[index].variants[variantIndex] = productVariant;
+    const variantIndex = product.variants.findIndex((variant: IProductVariant) => variant.id === productVariant.id);
+    if (variantIndex >= 0) {
+      product.variants[variantIndex] = productVariant;
     } else {
-      this.data[index].variants.push(productVariant);
+      product.variants.push(productVariant);
     }
-    this.save();
+    this.saveItems([product]);
   }
 
   /** Coste, coste con imprevistos, PVP sugerido y los materiales o herramientas que faltan. */

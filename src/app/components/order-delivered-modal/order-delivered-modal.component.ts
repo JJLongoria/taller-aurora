@@ -75,11 +75,14 @@ export class OrderDeliveredModalComponent {
         }
       }
     }
-    this.operationsService.deliverOrder(this.order.id, {
+    const delivered = await this.operationsService.deliverOrder(this.order.id, {
       paidment: this.form.value.paidment || 0,
       deliveryDate: this.form.value.deliveryDate ? new Date(this.form.value.deliveryDate) : new Date(),
       registerProduction,
     });
+    if (!delivered) {
+      return; // no se ha guardado: ya se ha avisado y el formulario sigue abierto
+    }
     this.notificationService.success({
       header: 'Encargo entregado',
       message: registerProduction

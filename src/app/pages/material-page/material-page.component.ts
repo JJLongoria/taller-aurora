@@ -10,9 +10,13 @@ import { CategoryService } from 'src/app/services/category.service';
 import { IpcService } from 'src/app/services/ipc.service';
 import { MaterialService } from 'src/app/services/material.service';
 import { PurchaseService } from 'src/app/services/purchase.service';
+import { StockMovementService } from 'src/app/services/stock-movement.service';
+import { describeStockMovement, formatStockDelta, StockMovement } from 'src/libs/domain/stock-movements';
+import { formatQuantity } from 'src/libs/domain/units';
 import { IMaterial, IMaterialInput } from 'src/libs/types/material.interface';
 import { MATERIAL_PRICE_CALCULATION } from 'src/libs/utils/constants.utils';
 import { CoreUtils } from 'src/libs/utils/core.utils';
+import { imageSrc } from 'src/libs/utils/image.utils';
 
 @Component({
   selector: 'app-material-page',
@@ -132,6 +136,9 @@ export class MaterialPageComponent implements OnInit {
   imgPath = '';
   previewSrc = '';
   oldImgPath = '';
+  /** Los últimos movimientos del almacén de este material, del más reciente al más antiguo. */
+  movements: StockMovement[] = [];
+  readonly describeMovement = describeStockMovement;
 
   constructor(
     public readonly categoryService: CategoryService,
@@ -139,7 +146,8 @@ export class MaterialPageComponent implements OnInit {
     private readonly materialService: MaterialService,
     private readonly activatedRoute: ActivatedRoute,
     private readonly router: Router,
-    private readonly ipcService: IpcService
+    private readonly ipcService: IpcService,
+    private readonly stockMovementService: StockMovementService,
   ) {
     this.form.controls.lowPrice.valueChanges.subscribe(() => {
       this.form.controls.avgPrice.setValue(this.avgPrice);
@@ -160,7 +168,29 @@ export class MaterialPageComponent implements OnInit {
       const found = this.materialService.findById(id);
       this.material = found ? CoreUtils.clone(found) : {} as IMaterialInput;
       this.mapMaterialToForm();
+      this.loadMovements(id);
     }
+  }
+
+  private async loadMovements(materialId: string) {
+    try {
+      this.movements = (await this.stockMovementService.forMaterial(materialId)).slice(0, 30);
+    } catch (error) {
+      console.error(error);
+      this.movements = [];
+    }
+  }
+
+  movementDate(movement: StockMovement): string {
+    return new Date(movement.date).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' });
+  }
+
+  movementDelta(movement: StockMovement): string {
+    return formatStockDelta(movement.delta, this.material.priceCalculation);
+  }
+
+  movementQuantity(movement: StockMovement): string {
+    return formatQuantity(movement.quantity, this.material.priceCalculation);
   }
 
   save(createNew: boolean) {
@@ -187,7 +217,7 @@ export class MaterialPageComponent implements OnInit {
   private mapMaterialToForm() {
     this.imgPath = this.material.image || '';
     this.oldImgPath = this.imgPath;
-    this.previewSrc = 'file:///' + this.imgPath;
+    this.previewSrc = imageSrc(this.imgPath);
     this.form.patchValue({
       id: this.material.id,
       code: this.material.code,
@@ -224,7 +254,7 @@ export class MaterialPageComponent implements OnInit {
   }
 
   cancel() {
-    this.ipcService.invoke('deleteFile', this.tmpImg).then(() => {
+    this.ipcService.invoke('deleteImage', this.tmpImg).then(() => {
 
     });
     this.form.reset();
@@ -257,12 +287,12 @@ export class MaterialPageComponent implements OnInit {
 
   clickOnImage() {
     if (this.isEditAction || this.isNewAction) {
-      this.ipcService.invoke('selectImage', CoreUtils.createUUID()).then((filePath) => {
+      this.ipcService.invoke<string | undefined>('selectImage').then((filePath) => {
         if (filePath) {
-          this.ipcService.invoke('deleteFile', this.tmpImg).then(() => {
+          this.ipcService.invoke('deleteImage', this.tmpImg).then(() => {
             this.tmpImg = filePath;
             this.imgPath = filePath;
-            this.previewSrc = 'file:///' + this.imgPath;
+            this.previewSrc = imageSrc(this.imgPath);
           }).catch((error) => {
             console.log(error);
           });

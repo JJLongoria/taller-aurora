@@ -168,7 +168,7 @@ export class PurchasePageComponent implements OnInit {
     this.form.controls.materialIds.at(0)?.controls.materialId.setValue(material.id);
   }
 
-  save(createNew: boolean) {
+  async save(createNew: boolean) {
     this.mapFormToPurchase();
     const problems = validatePurchase(this.purchase, this.materialService.getAll());
     if (problems.length > 0) {
@@ -178,7 +178,9 @@ export class PurchasePageComponent implements OnInit {
       });
       return;
     }
-    this.operationsService.savePurchase(this.purchase as IPurchase, this.isEditAction ? this.oldPurchase as IPurchase : undefined);
+    if (!await this.operationsService.savePurchase(this.purchase as IPurchase, this.isEditAction ? this.oldPurchase as IPurchase : undefined)) {
+      return; // no se ha guardado: ya se ha avisado y el formulario sigue como estaba
+    }
     if (createNew) {
       this.form.reset({ priceCalculation: 'g', date: new Date() } as any);
       this.purchase = {} as IPurchaseInput;

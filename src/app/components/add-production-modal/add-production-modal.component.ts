@@ -68,7 +68,9 @@ export class AddProductionModalComponent {
         return;
       }
     }
-    this.operationsService.registerProduction(request);
+    if (!await this.operationsService.registerProduction(request)) {
+      return; // no se ha guardado: ya se ha avisado y el formulario sigue abierto
+    }
     this.notificationService.success({
       header: 'Producción registrada',
       message: `${units} ${units === 1 ? 'pieza' : 'piezas'} de «${this.productVariant.name}». Ya he descontado el material del almacén.`,

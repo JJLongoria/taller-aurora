@@ -88,10 +88,12 @@ export class OrderPageComponent implements OnInit {
     }
   }
 
-  save(createNew: boolean) {
+  async save(createNew: boolean) {
     this.mapFormToOrder();
     // Si está pagado cuenta como vendido, también si se marca desde aquí (L11).
-    this.operationsService.saveOrder(this.order as IOrder, this.isNewAction);
+    if (!await this.operationsService.saveOrder(this.order as IOrder, this.isNewAction)) {
+      return; // no se ha guardado: ya se ha avisado y el formulario sigue como estaba
+    }
     if (createNew) {
       this.order = {} as IOrderInput;
       this.action = 'new';

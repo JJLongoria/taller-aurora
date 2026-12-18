@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { answerNextFolderDialog, createSandbox, goTo, launchApp, LEGACY_FIXTURES, readData, removeSandbox, rowAction, Sandbox, seedData, seedLegacyData } from './app';
+import { answerNextFolderDialog, createSandbox, goTo, launchApp, LEGACY_FIXTURES, readList, readPreviousVersionFile, removeSandbox, rowAction, Sandbox, seedData, seedLegacyData } from './app';
 
 const MATERIALS = [
   { id: 'm1', code: 'R1', name: 'Resina epoxi', description: '', lowPrice: 0.02, highPrice: 0.025, priceCalculation: 'g', categoryIds: [], quantity: 1500, obsolete: false },
@@ -25,7 +25,7 @@ test('trae los datos de la versión anterior a la carpeta nueva, sin borrar los 
     await expect(page.getByText('¡Tus datos ahora están en un sitio fijo!')).toBeVisible();
     await page.getByRole('button', { name: 'Entendido' }).click();
 
-    expect(JSON.parse(readData(sandbox, 'materials.json'))).toHaveLength(4);
+    expect(readList(sandbox, 'materials')).toHaveLength(4);
     expect(fs.readdirSync(path.join(sandbox.data, 'imagenes'))).toHaveLength(5);
     const legacy = path.join(sandbox.cwd, 'data');
     expect(fs.existsSync(path.join(legacy, 'materials.json'))).toBe(true);
@@ -34,6 +34,44 @@ test('trae los datos de la versión anterior a la carpeta nueva, sin borrar los 
 
     await goTo(page, 'Materiales');
     await expect(page.locator('app-datatable tbody tr', { hasText: 'yresdfsdf' })).toBeVisible();
+  } finally {
+    await app.close();
+  }
+});
+
+test('pasa a la base de datos los ficheros de la versión anterior, sin avisar, y los guarda en version-anterior', async () => {
+  seedData(sandbox, { 'materials.json': MATERIALS, 'settings.json': [{ id: 'ajustes', pricing: { contingencyPercent: 20, markup: 2 } }] });
+  const { app, page } = await launchApp(sandbox);
+  try {
+    await goTo(page, 'Materiales');
+    await expect(page.locator('app-datatable tbody tr', { hasText: 'Mica dorada' })).toBeVisible();
+    await expect(page.locator('.modal-dialog')).toHaveCount(0);
+
+    expect(readList(sandbox, 'materials')).toEqual(MATERIALS);
+    expect(readList(sandbox, 'settings')[0].pricing).toEqual({ contingencyPercent: 20, markup: 2 });
+    expect(fs.existsSync(path.join(sandbox.data, 'materials.json'))).toBe(false);
+    expect(readPreviousVersionFile(sandbox, 'materials.json')).toContain('Mica dorada');
+    expect(fs.existsSync(path.join(sandbox.data, 'version-anterior', 'LEEME.txt'))).toBe(true);
+    const [backup] = fs.readdirSync(sandbox.backups).filter((d) => d.endsWith('_auto'));
+    expect(fs.readdirSync(path.join(sandbox.backups, backup))).toEqual(['taller.db']);
+  } finally {
+    await app.close();
+  }
+});
+
+test('las fotos se guardan por su nombre y se ven aunque los datos vengan de otro ordenador (D7)', async () => {
+  seedLegacyData(sandbox);
+  const { app, page } = await launchApp(sandbox);
+  try {
+    await page.getByRole('button', { name: 'Entendido' }).click();
+    const material = readList(sandbox, 'materials').find((m) => m.name === 'test');
+    expect(material.image).toBe('ac4ac05d-075c-47db-8c51-314d73de260b.jpg');
+
+    await goTo(page, 'Materiales');
+    await page.locator('app-datatable tbody tr', { hasText: 'test' }).first().locator('a', { hasText: 'test' }).click();
+    const image = page.locator('app-page img.clickable').first();
+    await expect(image).toHaveAttribute('src', 'taller-imagen://imagenes/ac4ac05d-075c-47db-8c51-314d73de260b.jpg');
+    await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBeGreaterThan(0);
   } finally {
     await app.close();
   }
@@ -52,13 +90,13 @@ test('al eliminar se puede cancelar, y entonces no se borra nada', async () => {
     await expect(dialog).toBeHidden();
 
     await expect(page.locator('app-datatable tbody tr', { hasText: 'Mica dorada' })).toBeVisible();
-    expect(JSON.parse(readData(sandbox, 'materials.json'))).toHaveLength(2);
+    expect(readList(sandbox, 'materials')).toHaveLength(2);
   } finally {
     await app.close();
   }
 });
 
-test('si un fichero está dañado, avisa y no lo sobrescribe al guardar', async () => {
+test('si un fichero de la versión anterior está dañado, avisa, no deja guardar en esa lista y conserva el fichero', async () => {
   const corrupted = '[{"id": "m1", "name": "Resina epo';
   seedData(sandbox, { 'materials.json': corrupted });
   const { app, page } = await launchApp(sandbox);
@@ -72,7 +110,9 @@ test('si un fichero está dañado, avisa y no lo sobrescribe al guardar', async 
     await page.getByRole('button', { name: 'Guardar', exact: true }).click();
 
     await expect(page.getByText('No se ha guardado ningún cambio en materiales')).toBeVisible();
-    expect(readData(sandbox, 'materials.json')).toBe(corrupted);
+    expect(readPreviousVersionFile(sandbox, 'materials.json')).toBe(corrupted);
+    expect(() => readList(sandbox, 'materials')).not.toThrow();
+    expect(readList(sandbox, 'materials')).toEqual([]);
   } finally {
     await app.close();
   }
@@ -85,7 +125,7 @@ test('restaurar una copia devuelve los datos a como estaban', async () => {
     await goTo(page, 'Materiales');
     await rowAction(page, 'Mica dorada', 'Eliminar');
     await page.locator('.modal-dialog').getByRole('button', { name: 'Sí, eliminar' }).click();
-    await expect.poll(() => JSON.parse(readData(sandbox, 'materials.json')).length).toBe(1);
+    await expect.poll(() => readList(sandbox, 'materials').length).toBe(1);
 
     await goTo(page, 'Copias');
     await expect(page.getByTestId('data-path')).toHaveText(sandbox.root);
@@ -96,7 +136,7 @@ test('restaurar una copia devuelve los datos a como estaban', async () => {
 
     // La app se vuelve a cargar con los datos restaurados.
     await page.waitForURL(/index\.html#\/backups$/);
-    expect(JSON.parse(readData(sandbox, 'materials.json'))).toHaveLength(2);
+    expect(readList(sandbox, 'materials')).toHaveLength(2);
     await page.locator('app-header').waitFor();
     await goTo(page, 'Materiales');
     await expect(page.locator('app-datatable tbody tr', { hasText: 'Mica dorada' })).toBeVisible();
@@ -119,7 +159,7 @@ test('se pueden traer a mano los datos de la versión antigua eligiendo la carpe
     await page.getByRole('button', { name: 'Traer los datos de la versión antigua...' }).click();
     await page.locator('.modal-dialog').getByRole('button', { name: 'Sí, elegir la carpeta' }).click();
 
-    await expect.poll(() => JSON.parse(readData(sandbox, 'materials.json')).length).toBe(4);
+    await expect.poll(() => readList(sandbox, 'materials').length).toBe(4);
     await page.waitForURL(/index\.html#\/backups$/);
     await page.locator('app-header').waitFor();
     await goTo(page, 'Materiales');
@@ -152,6 +192,38 @@ test('la ventana cabe en un portátil de 1366×768', async () => {
     const [minWidth, minHeight] = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getMinimumSize());
     expect(minWidth).toBeLessThanOrEqual(1366);
     expect(minHeight).toBeLessThanOrEqual(728); // 768 menos la barra de tareas
+  } finally {
+    await app.close();
+  }
+});
+
+test('todas las pantallas cargan sus estilos y no piden nada fuera de la app (ventana aislada)', async () => {
+  seedLegacyData(sandbox);
+  const { app, page } = await launchApp(sandbox);
+  const problems: string[] = [];
+  page.on('console', (message) => {
+    if (message.type() === 'error' && /Content Security Policy|Refused to|Not allowed to load/i.test(message.text())) {
+      problems.push(message.text());
+    }
+  });
+  page.on('requestfailed', (request) => problems.push(`${request.url()}: ${request.failure()?.errorText}`));
+  try {
+    await page.getByRole('button', { name: 'Entendido' }).click();
+    const menu = page.locator('app-header a.nav-link');
+    const count = await menu.count();
+    expect(count).toBeGreaterThan(8);
+    for (let i = 0; i < count; i++) {
+      await menu.nth(i).click();
+      await page.locator('app-page, app-home-page').first().waitFor();
+    }
+    // La hoja de estilos de la app está aplicada (si la CSP la bloquea, la app sale sin estilos y casi todo sigue «funcionando»).
+    const applied = await page.evaluate(() => [...document.styleSheets].some((sheet) =>
+      !!sheet.href && /styles\.[^/]*\.css$/.test(sheet.href) && sheet.media.mediaText !== 'print' && sheet.cssRules.length > 100));
+    expect(applied).toBe(true);
+    // La ventana no tiene Node: solo el puente de preload.js.
+    expect(await page.evaluate(() => typeof (window as any).require)).toBe('undefined');
+    expect(await page.evaluate(() => typeof (window as any).taller?.invoke)).toBe('function');
+    expect(problems).toEqual([]);
   } finally {
     await app.close();
   }

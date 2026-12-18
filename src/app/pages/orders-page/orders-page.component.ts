@@ -198,15 +198,16 @@ export class OrdersPageComponent implements OnInit {
         acceptLabel: 'Sí, eliminar',
         cancelLabel: 'Cancelar',
       });
-      this.operationsService.deleteOrder(id);
+    } catch {
+      return; // ha pulsado «Cancelar»
+    }
+    if (await this.operationsService.deleteOrder(id)) {
       this.notificationService.success({
         header: 'Encargo eliminado',
         message: `Se ha eliminado el encargo ${order?.name}.`,
       });
-      this.loadOrders();
-    } catch (error) {
-
     }
+    this.loadOrders();
   }
 
 }

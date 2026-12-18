@@ -31,7 +31,7 @@
                 <div class="col-4 p-2 text-center"
                      style="max-height: 250px;">
                     <img *ngIf="imgPath"
-                         [src]="previewSrc"
+                         [src]="previewSrc | imageUrl"
                          class="clickable"
                          (click)="clickOnImage()"
                          style="height: 100%; width: 100%; margin: 0 auto;" />
@@ -125,6 +125,38 @@
                     <div class="col-12 text-align-center"
                          *ngIf="purchases.length == 0">
                         No hay compras registradas para este material
+                    </div>
+                    <div class="col-12 mt-4">
+                        <h2>Movimientos del almacén</h2>
+                        <p class="text-muted mb-2">Cada vez que ha cambiado la cantidad de este material: compras, producción, encargos entregados o cambios a mano.</p>
+                    </div>
+                    <div class="col-12"
+                         *ngIf="movements.length > 0">
+                        <table class="table table-dark table-hover align-middle"
+                               data-testid="stock-movements">
+                            <thead>
+                                <tr>
+                                    <th>Fecha</th>
+                                    <th>Qué pasó</th>
+                                    <th class="text-end">Cambio</th>
+                                    <th class="text-end">Quedaron</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr *ngFor="let movement of movements">
+                                    <td>{{ movementDate(movement) }}</td>
+                                    <td>{{ describeMovement(movement) }}</td>
+                                    <td class="text-end"
+                                        [class.text-success]="movement.delta > 0"
+                                        [class.text-warning]="movement.delta < 0">{{ movementDelta(movement) }}</td>
+                                    <td class="text-end">{{ movementQuantity(movement) }}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="col-12 text-align-center"
+                         *ngIf="movements.length === 0">
+                        Todavía no hay movimientos de este material
                     </div>
                 </div>
             </div>

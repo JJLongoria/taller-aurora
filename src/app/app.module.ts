@@ -76,10 +76,12 @@ import { PurchasesHelpPageComponent } from './pages/help/pages/purchases-help-pa
 import { ClientsHelpPageComponent } from './pages/help/pages/clients-help-page/clients-help-page.component';
 import { OrdersHelpPageComponent } from './pages/help/pages/orders-help-page/orders-help-page.component';
 import { SalesHelpPageComponent } from './pages/help/pages/sales-help-page/sales-help-page.component';
+import { ImageUrlPipe } from './pipes/image-url.pipe';
 
 
 @NgModule({
   declarations: [
+    ImageUrlPipe,
     AppComponent,
     TitleBarComponent,
     FooterComponent,
