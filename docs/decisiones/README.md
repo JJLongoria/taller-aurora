@@ -1,0 +1,31 @@
+# Registro de decisiones
+
+Cada fichero recoge una decisión con este formato:
+
+```markdown
+# NNNN. Título
+
+- **Fecha:** AAAA-MM-DD
+- **Estado:** propuesta | aceptada | sustituida por NNNN
+
+## Contexto
+Qué problema había y qué restricciones importaban.
+
+## Decisión
+Qué se decidió.
+
+## Alternativas descartadas
+Qué más se consideró y por qué no.
+
+## Consecuencias
+Qué cambia, qué se gana y qué se pierde.
+```
+
+| Nº | Decisión | Estado |
+|---|---|---|
+| [0001](0001-sqlite.md) | Guardar los datos en SQLite embebido | aceptada (Fase 2) |
+| [0002](0002-actualizar-angular-electron.md) | Actualizar Electron (Fase 2) y Angular (Fase 4) | aceptada |
+| [0003](0003-tono-cercano.md) | Tono cercano en los textos, pero diciendo siempre qué falla | aceptada |
+| [0004](0004-tests.md) | Tests con Vitest y Playwright, independientes de Angular | aceptada |
+| [0005](0005-carpeta-de-datos.md) | Datos en `Documentos\El Taller de Aurora` con copias automáticas | aceptada |
+| [0006](0006-reglas-de-stock-precios-y-ventas.md) | Cómo se calculan el stock, los precios de los materiales y las unidades vendidas | aceptada |

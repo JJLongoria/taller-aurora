@@ -2,7 +2,7 @@ import { Component, EventEmitter, Input, OnInit, Output, ViewChild } from '@angu
 import { FormControl, FormGroup, Validators } from '@angular/forms';
 import { ProductService } from 'src/app/services/product.service';
 import { IProduct, IProductVariant } from 'src/libs/types/product.interface';
-import { MathUtils } from 'src/libs/utils/math.utils';
+import { saleLineProfit, saleUnitPrice } from 'src/libs/domain/sales';
 import { ProductVariantViewerModalComponent } from '../product-variant-viewer-modal/product-variant-viewer-modal.component';
 import { ProductViewerModalComponent } from '../product-viewer-modal/product-viewer-modal.component';
 
@@ -54,6 +54,8 @@ export class ProductSaleSelectorComponent implements OnInit {
       } else {
         this.variant = undefined;
       }
+      // Al cambiar de variante cambia su coste: recalcular el beneficio.
+      this.calculatePriceAndProfit();
     });
     this.formGroup.controls.units.valueChanges.subscribe((value) => {
       this.calculatePriceAndProfit(value || 0, this.formGroup.controls.price.value || 0);
@@ -94,9 +96,9 @@ export class ProductSaleSelectorComponent implements OnInit {
     }
     const unitsTmp = units ?? this.formGroup.controls.units.value ?? 0;
     const priceTmp = price ?? this.formGroup.controls.price.value ?? 0;
-    this.formGroup.controls.unitPrice.setValue(MathUtils.round(priceTmp / unitsTmp, 3));
+    this.formGroup.controls.unitPrice.setValue(saleUnitPrice(priceTmp, unitsTmp));
     const estimatedCost = this.productService.calculateVariantEstimatedCost(this.variant);
-    this.formGroup.controls.profit.setValue(MathUtils.round(priceTmp - (estimatedCost * unitsTmp), 3));
+    this.formGroup.controls.profit.setValue(saleLineProfit(priceTmp, unitsTmp, estimatedCost));
     this.onChange.emit();
   }
 

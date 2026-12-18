@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, NgZone, OnDestroy, OnInit } from '@angular/core';
 import { IpcService } from 'src/app/services/ipc.service';
 
 @Component({
@@ -6,14 +6,27 @@ import { IpcService } from 'src/app/services/ipc.service';
   templateUrl: './title-bar.component.html',
   styleUrls: ['./title-bar.component.css']
 })
-export class TitleBarComponent implements OnInit {
+export class TitleBarComponent implements OnInit, OnDestroy {
 
   maximized = false;
   title = 'El Taller de Aurora - Gestión e Inventario';
 
-  constructor(private ipcService: IpcService) { }
+  private readonly onMaximizedChange = (_event: unknown, maximized: boolean) => {
+    this.zone.run(() => this.maximized = maximized);
+  };
+
+  constructor(private ipcService: IpcService, private zone: NgZone) { }
 
   ngOnInit(): void {
+    // La ventana avisa cuando se maximiza o se restaura (botones, doble clic en la barra o atajos de Windows).
+    this.ipcService.on('window-maximized', this.onMaximizedChange);
+    Promise.resolve(this.ipcService.invoke('isMaximized')).then((maximized) => {
+      this.maximized = !!maximized;
+    });
+  }
+
+  ngOnDestroy(): void {
+    this.ipcService.removeListener('window-maximized', this.onMaximizedChange);
   }
 
   minimize(event: Event): void {
@@ -21,15 +34,11 @@ export class TitleBarComponent implements OnInit {
   }
 
   maximize(event: Event): void {
-    this.ipcService.invoke('maximize').then(() => {
-      this.maximized = true;
-    });
+    this.ipcService.invoke('maximize');
   }
 
   restore(event: Event): void {
-    this.ipcService.invoke('restore').then(() => {
-      this.maximized = false;
-    });;
+    this.ipcService.invoke('restore');
   }
 
   close(event: Event) {

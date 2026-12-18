@@ -1,103 +1,96 @@
 import { formatDate } from '@angular/common';
-import { Component, OnInit, ViewChild } from '@angular/core';
+import { Component, ViewChild } from '@angular/core';
 import { FormControl, FormGroup, Validators } from '@angular/forms';
 import { DialogMode, DialogSize, ModalComponent } from 'src/app/base/modal/modal.component';
+import { MaterialService } from 'src/app/services/material.service';
+import { NotificationService } from 'src/app/services/notification.service';
+import { OperationsService } from 'src/app/services/operations.service';
 import { OrderService } from 'src/app/services/order.service';
-import { ProductService } from 'src/app/services/product.service';
-import { IOrder, IOrderProduct } from 'src/libs/types/order.interface';
-import { CoreUtils } from 'src/libs/utils/core.utils';
+import { describeProductionProblems } from 'src/libs/domain/production';
+import { IOrder } from 'src/libs/types/order.interface';
 
 @Component({
   selector: 'app-order-delivered-modal',
   templateUrl: './order-delivered-modal.component.html',
   styleUrls: ['./order-delivered-modal.component.css']
 })
-export class OrderDeliveredModalComponent implements OnInit {
+export class OrderDeliveredModalComponent {
 
   @ViewChild('modal') private modal!: ModalComponent;
+
   order: IOrder = {} as IOrder;
-  oldOrder: IOrder = {} as IOrder;
   mode: DialogMode = DialogMode.View;
+
   get title(): string {
-    return 'Entregar Encargo: ' + this.order.name;
+    return 'Entregar encargo: ' + this.order.name;
   }
 
   get isViewAction() {
     return this.mode === DialogMode.View;
   }
 
-  get isEditAction() {
-    return this.mode === DialogMode.Edit;
-  }
-
-  get isNewAction() {
-    return this.mode === DialogMode.New;
-  }
-
   form = new FormGroup({
     paidment: new FormControl<number | null>(null, [Validators.required, Validators.min(0)]),
     deliveryDate: new FormControl<Date | string | null>(null, [Validators.required]),
+    registerProduction: new FormControl<boolean | null>(true),
   });
 
   constructor(
     private readonly orderService: OrderService,
-    private readonly productService: ProductService
+    private readonly materialService: MaterialService,
+    private readonly operationsService: OperationsService,
+    private readonly notificationService: NotificationService,
   ) { }
-
-  ngOnInit(): void {
-
-  }
 
   async open(orderId: string) {
     this.mode = DialogMode.Edit;
     this.form.reset();
     this.order = this.orderService.findById(orderId);
-    this.mapOrderToForm();
+    this.form.setValue({
+      paidment: this.order.paidment || this.order.price || null,
+      deliveryDate: formatDate(this.order.deliveryDate || new Date(), 'yyyy-MM-dd', 'en'),
+      registerProduction: !this.order.productionRegistered,
+    });
     return this.modal?.open(this.mode, {
       centered: true,
       size: DialogSize.lg,
     });
   }
 
-  mapOrderToForm() {
-    this.oldOrder = CoreUtils.clone(this.order);
-    this.form.setValue({
-      paidment: this.order.paidment,
-      deliveryDate: formatDate(this.order.deliveryDate || new Date(), 'yyyy-MM-dd', 'en'),
-    });
-  }
-
-  mapFormToOrder() {
-    this.order.paidment = this.form.value.paidment || 0;
-    this.order.paid = true;
-    this.order.deliveryDate = this.form.value.deliveryDate ? new Date(this.form.value.deliveryDate) : undefined;
-    this.order.profit = this.order.paidment - this.order.estimatedCostPrice;
-  }
-
   async save() {
-    this.mapFormToOrder();
-    this.orderService.updateById(this.order.id, this.order);
-    this.processRelatedData();
-    this.modal.close();
+    const registerProduction = !!this.form.value.registerProduction && !this.order.productionRegistered;
+    if (registerProduction) {
+      const problems = describeProductionProblems(this.operationsService.planOrderProduction(this.order), this.materialService.getAll());
+      if (problems.length > 0) {
+        try {
+          await this.notificationService.confirm({
+            title: 'Antes de descontar los materiales',
+            danger: false,
+            message: problems.join(' '),
+            acceptLabel: 'Entregar igualmente',
+            cancelLabel: 'Cancelar',
+          });
+        } catch {
+          return;
+        }
+      }
+    }
+    this.operationsService.deliverOrder(this.order.id, {
+      paidment: this.form.value.paidment || 0,
+      deliveryDate: this.form.value.deliveryDate ? new Date(this.form.value.deliveryDate) : new Date(),
+      registerProduction,
+    });
+    this.notificationService.success({
+      header: 'Encargo entregado',
+      message: registerProduction
+        ? `«${this.order.name}» está entregado y cobrado. He descontado del almacén los materiales de sus piezas.`
+        : `«${this.order.name}» está entregado y cobrado.`,
+    });
+    this.modal.close(this.order);
   }
 
   cancel() {
     this.form.reset();
     this.modal.dismiss();
   }
-
-  processRelatedData() {
-    if (!this.oldOrder.paid && this.order.paid) {
-      this.order.products.forEach((orderProduct: IOrderProduct) => {
-        const quantity = orderProduct.quantity;
-        const product = this.productService.findById(orderProduct.productId);
-        const variant = product.variants.find((variant) => variant.id === orderProduct.productVariantId);
-        if (variant) {
-          variant.unitsSold = variant.unitsSold ? variant.unitsSold + quantity : quantity;
-          this.productService.updateById(product.id, product);
-        }
-      });
-    }
-  }
-
 }

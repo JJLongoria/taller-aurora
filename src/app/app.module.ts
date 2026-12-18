@@ -33,7 +33,6 @@ import { FreeSelectInputComponent } from './inputs/free-select-input/free-select
 import { CategoryModalComponent } from './components/category-modal/category-modal.component';
 import { SpinnerComponent } from './components/spinner/spinner.component';
 import { PaginationComponent } from './components/pagination/pagination.component';
-import { PurchaseModalComponent } from './components/purchase-modal/purchase-modal.component';
 import { PurchasePageComponent } from './pages/purchase-page/purchase-page.component';
 import { PurchasesPageComponent } from './pages/purchases-page/purchases-page.component';
 import { OrdersPageComponent } from './pages/orders-page/orders-page.component';
@@ -67,6 +66,8 @@ import { ProductViewerModalComponent } from './components/product-viewer-modal/p
 import { ProductVariantViewerModalComponent } from './components/product-variant-viewer-modal/product-variant-viewer-modal.component';
 import { MaterialViewerModalComponent } from './components/material-viewer-modal/material-viewer-modal.component';
 import { HelpComponent } from './pages/help/help.component';
+import { BackupsPageComponent } from './pages/backups-page/backups-page.component';
+import { SettingsPageComponent } from './pages/settings-page/settings-page.component';
 import { IntroductionPageComponent } from './pages/help/pages/introduction-page/introduction-page.component';
 import { MaterialsHelpPageComponent } from './pages/help/pages/materials-help-page/materials-help-page.component';
 import { ProductsHelpPageComponent } from './pages/help/pages/products-help-page/products-help-page.component';
@@ -108,7 +109,6 @@ import { SalesHelpPageComponent } from './pages/help/pages/sales-help-page/sales
     CategoryModalComponent,
     SpinnerComponent,
     PaginationComponent,
-    PurchaseModalComponent,
     PurchasePageComponent,
     PurchasesPageComponent,
     OrdersPageComponent,
@@ -142,6 +142,8 @@ import { SalesHelpPageComponent } from './pages/help/pages/sales-help-page/sales
     ProductVariantViewerModalComponent,
     MaterialViewerModalComponent,
     HelpComponent,
+    BackupsPageComponent,
+    SettingsPageComponent,
     IntroductionPageComponent,
     MaterialsHelpPageComponent,
     ProductsHelpPageComponent,

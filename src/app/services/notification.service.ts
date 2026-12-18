@@ -6,6 +6,8 @@ export interface Toast {
   header: string;
   message?: string;
   delay?: number;
+  /** Si es true, el aviso no desaparece solo: hay que cerrarlo. Para errores importantes. */
+  persistent?: boolean;
   link?: {
     text: string;
     url?: string;
@@ -22,6 +24,8 @@ interface ToastInfo {
   classname?: string;
   type: 'info' | 'success' | 'warning' | 'validation' | 'error';
   delay?: number;
+  /** Si es true, el aviso no desaparece solo: hay que cerrarlo. Para errores importantes. */
+  persistent?: boolean;
   link?: {
     text: string;
     url?: string;
@@ -59,6 +63,7 @@ export class NotificationService {
       type: 'info',
       classname: 'bg-info text-light',
       delay: toast.delay || NotificationService.DEFAULT_DELAY,
+      persistent: toast.persistent,
       link: toast.link
     });
   }
@@ -70,6 +75,7 @@ export class NotificationService {
       type: 'success',
       classname: 'bg-success text-light',
       delay: toast.delay || NotificationService.DEFAULT_DELAY,
+      persistent: toast.persistent,
       link: toast.link
     });
   }
@@ -81,6 +87,7 @@ export class NotificationService {
       type: 'validation',
       classname: 'bg-light text-dark',
       delay: toast.delay || NotificationService.DEFAULT_DELAY,
+      persistent: toast.persistent,
       link: toast.link
     });
   }
@@ -92,6 +99,7 @@ export class NotificationService {
       type: 'warning',
       classname: 'bg-warning text-dark',
       delay: toast.delay || NotificationService.DEFAULT_DELAY,
+      persistent: toast.persistent,
       link: toast.link
     });
   }
@@ -103,6 +111,7 @@ export class NotificationService {
       type: 'error',
       classname: 'bg-danger text-white',
       delay: toast.delay || NotificationService.DEFAULT_DELAY,
+      persistent: toast.persistent,
       link: toast.link
     });
   }
@@ -124,10 +133,10 @@ export class NotificationService {
   }
 
   public remove(toast: ToastInfo) {
-    this.toasts = this.toasts.filter(t => { t !== toast });
+    this.toasts = this.toasts.filter(t => t !== toast);
   }
 
-  public clear(toast: ToastInfo) {
+  public clear() {
     this.toasts = [];
   }
 }

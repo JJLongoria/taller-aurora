@@ -1,5 +1,5 @@
 import { Component } from '@angular/core';
-import { IpcService } from "./services/ipc.service";
+import { OperationsService } from './services/operations.service';
 
 @Component({
   selector: 'app-root',
@@ -10,11 +10,10 @@ export class AppComponent {
 
   title = 'Epoxy';
   menuElement = 'home';
-  constructor(
-    private ipcService: IpcService,
 
-  ) {
-
+  constructor(operationsService: OperationsService) {
+    // Cuadra las unidades vendidas con las ventas y encargos guardados (corrige datos de la versión antigua).
+    operationsService.start();
   }
 
 }

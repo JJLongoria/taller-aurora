@@ -122,16 +122,17 @@ export class ClientsPageComponent implements OnInit {
   async deleteTool(id: string) {
     const client = this.clientService.findById(id);
     try {
-      await this.notificationService.alert({
-        title: 'Eliminar Cliente',
-        message: `¿Estás seguro de que quieres eliminar el cliente ${client?.name}?`,
+      await this.notificationService.confirm({
+        title: 'Eliminar cliente',
+        message: `¿Seguro que quieres eliminar a «${client?.name}»? Sus encargos no se borran.`,
         danger: true,
-        acceptLabel: 'Eliminar',
+        acceptLabel: 'Sí, eliminar',
+        cancelLabel: 'Cancelar',
       });
       this.clientService.deleteById(id);
       this.notificationService.success({
         header: 'Cliente eliminado',
-        message: `El cliente ${client?.name} ha sido eliminado correctamente`,
+        message: `Se ha eliminado a «${client?.name}».`,
       });
       this.loadClients();
     } catch (error) {

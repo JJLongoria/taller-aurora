@@ -183,126 +183,46 @@ export class CoreUtils {
      * @returns {Array<any>} Returns the array sorted
      */
     static sort<T>(elements: any[], fields?: string[], caseSensitive?: boolean): T[] {
-        if (Array.isArray(elements) && elements.length > 0) {
-            [...elements].sort(function (a, b) {
-                if (fields && fields.length > 0) {
-                    let nameA = '';
-                    let nameB = '';
-                    let counter = 0;
-                    for (const field of fields) {
-                        let valA = (a[field] !== undefined) ? a[field] : "";
-                        let valB = (b[field] !== undefined) ? b[field] : "";
-                        if (counter === 0) {
-                            nameA = valA;
-                            nameB = valB;
-                        } else {
-                            nameA += '_' + valA;
-                            nameB += '_' + valB;
-                        }
-                        counter++;
-                    }
-                    if (CoreUtils.isNumber(nameA) && CoreUtils.isNumber(nameB)) {
-                        if (nameA > nameB) {
-                            return 1;
-                        } else if (nameA < nameB) {
-                            return -1;
-                        } else {
-                            return 0;
-                        }
-                    } else {
-                        nameA = '' + nameA;
-                        nameB = '' + nameB;
-                        if (caseSensitive) {
-                            return nameA.localeCompare(nameB);
-                        } else {
-                            return nameA.toLowerCase().localeCompare(nameB.toLowerCase());
-                        }
-                    }
-                } else {
-                    if (CoreUtils.isNumber(a) && CoreUtils.isNumber(b)) {
-                        if (a > b) {
-                            return 1;
-                        } else if (b < a) {
-                            return -1;
-                        } else {
-                            return 0;
-                        }
-                    } else {
-                        if (caseSensitive) {
-                            return a.localeCompare(b);
-                        } else {
-                            return a.toLowerCase().localeCompare(b.toLowerCase());
-                        }
-                    }
-                }
-            });
+        if (!Array.isArray(elements)) {
+            return elements;
         }
-        return elements;
+        return [...elements].sort((a, b) => CoreUtils.compareForSort(a, b, fields, caseSensitive));
     }
 
     /**
-     * Method to sort an Array. You can use fields from elements to sort and sort with case sensitive or insensitive
+     * Method to sort an Array in descending order. You can use fields from elements to sort and sort with case sensitive or insensitive
      * @param {Array<any>} elements Array with the elements to sort
      * @param {Array<string>} [fields] fields from child to sort
      * @param {boolean} [caseSensitive] true if want sort data with case sensitive
      * 
-     * @returns {Array<any>} Returns the array sorted
+     * @returns {Array<any>} Returns a new array, sorted
      */
     static sortReverse<T>(elements: any[], fields?: string[], caseSensitive?: boolean): T[] {
-        if (Array.isArray(elements) && elements.length > 0) {
-            [...elements].sort(function (a, b) {
-                if (fields && fields.length > 0) {
-                    let nameA = '';
-                    let nameB = '';
-                    let counter = 0;
-                    for (const field of fields) {
-                        let valA = (a[field] !== undefined) ? a[field] : "";
-                        let valB = (b[field] !== undefined) ? b[field] : "";
-                        if (counter === 0) {
-                            nameA = valA;
-                            nameB = valB;
-                        } else {
-                            nameA += '_' + valA;
-                            nameB += '_' + valB;
-                        }
-                        counter++;
-                    }
-                    if (CoreUtils.isNumber(nameA) && CoreUtils.isNumber(nameB)) {
-                        if (nameA < nameB) {
-                            return 1;
-                        } else if (nameA > nameB) {
-                            return -1;
-                        } else {
-                            return 0;
-                        }
-                    } else {
-                        nameA = '' + nameA;
-                        nameB = '' + nameB;
-                        if (caseSensitive) {
-                            return nameB.localeCompare(nameA);
-                        } else {
-                            return nameB.toLowerCase().localeCompare(nameA.toLowerCase());
-                        }
-                    }
-                } else {
-                    if (CoreUtils.isNumber(a) && CoreUtils.isNumber(b)) {
-                        if (a > b) {
-                            return -1;
-                        } else if (a < b) {
-                            return 1;
-                        }
-                        return 0;
-                    } else {
-                        if (caseSensitive) {
-                            return b.localeCompare(a);
-                        } else {
-                            return b.toLowerCase().localeCompare(a.toLowerCase());
-                        }
-                    }
-                }
-            });
+        if (!Array.isArray(elements)) {
+            return elements;
         }
-        return elements;
+        return [...elements].sort((a, b) => CoreUtils.compareForSort(b, a, fields, caseSensitive));
+    }
+
+    private static compareForSort(a: any, b: any, fields?: string[], caseSensitive?: boolean): number {
+        let valueA: any = a;
+        let valueB: any = b;
+        if (fields && fields.length > 0) {
+            const pick = (element: any, field: string) => element?.[field] !== undefined && element?.[field] !== null ? element[field] : '';
+            if (fields.length === 1) {
+                valueA = pick(a, fields[0]);
+                valueB = pick(b, fields[0]);
+            } else {
+                valueA = fields.map((field) => pick(a, field)).join('_');
+                valueB = fields.map((field) => pick(b, field)).join('_');
+            }
+        }
+        if (CoreUtils.isNumber(valueA) && CoreUtils.isNumber(valueB)) {
+            return valueA - valueB;
+        }
+        const textA = '' + (valueA ?? '');
+        const textB = '' + (valueB ?? '');
+        return caseSensitive ? textA.localeCompare(textB) : textA.toLowerCase().localeCompare(textB.toLowerCase());
     }
 
     /**

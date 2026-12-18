@@ -1,0 +1,114 @@
+import { _electron as electron, ElectronApplication, Locator, Page } from '@playwright/test';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+export const REPO_ROOT = path.resolve(__dirname, '../..');
+export const LEGACY_FIXTURES = path.join(REPO_ROOT, 'tests/fixtures/legacy-data');
+
+// El paquete «electron» exporta la ruta del ejecutable.
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const electronPath: string = require('electron');
+
+export interface Sandbox {
+  /** Carpeta temporal de la prueba. */
+  dir: string;
+  /** Raíz de datos de la app (TALLER_DATA_DIR). */
+  root: string;
+  /** Carpeta `datos` dentro de la raíz. */
+  data: string;
+  /** Carpeta `copias` dentro de la raíz. */
+  backups: string;
+  /** Carpeta de trabajo desde la que se lanza la app. */
+  cwd: string;
+}
+
+export function createSandbox(): Sandbox {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'taller-e2e-'));
+  const root = path.join(dir, 'El Taller de Aurora');
+  const cwd = path.join(dir, 'cwd');
+  fs.mkdirSync(cwd);
+  return { dir, root, data: path.join(root, 'datos'), backups: path.join(root, 'copias'), cwd };
+}
+
+export function removeSandbox(sandbox: Sandbox) {
+  fs.rmSync(sandbox.dir, { recursive: true, force: true });
+}
+
+/** Pone datos antiguos en `<cwd>/data`, como los dejaba la versión anterior de la app. */
+export function seedLegacyData(sandbox: Sandbox) {
+  fs.cpSync(LEGACY_FIXTURES, path.join(sandbox.cwd, 'data'), { recursive: true });
+}
+
+/** Pone datos directamente en la carpeta nueva. */
+export function seedData(sandbox: Sandbox, files: Record<string, unknown | string>) {
+  fs.mkdirSync(sandbox.data, { recursive: true });
+  for (const [file, content] of Object.entries(files)) {
+    fs.writeFileSync(path.join(sandbox.data, file), typeof content === 'string' ? content : JSON.stringify(content, null, 2));
+  }
+}
+
+export function readData(sandbox: Sandbox, file: string): string {
+  return fs.readFileSync(path.join(sandbox.data, file), 'utf8');
+}
+
+export async function launchApp(sandbox: Sandbox): Promise<{ app: ElectronApplication; page: Page }> {
+  const app = await electron.launch({
+    executablePath: electronPath,
+    args: [REPO_ROOT],
+    cwd: sandbox.cwd,
+    env: {
+      ...process.env,
+      TALLER_DATA_DIR: sandbox.root,
+      TALLER_NO_MAXIMIZE: '1',
+    },
+  });
+  const page = await app.firstWindow();
+  await page.waitForLoadState('domcontentloaded');
+  await page.locator('app-header').waitFor();
+  return { app, page };
+}
+
+/** Navega con el menú principal. */
+export async function goTo(page: Page, menuText: string) {
+  await page.locator('app-header a.nav-link', { hasText: menuText }).click();
+}
+
+/** Abre el menú de acciones de la fila que contiene `rowText` y pulsa `action`. */
+export async function rowAction(page: Page, rowText: string, action: string) {
+  const row = page.locator('app-datatable tbody tr', { hasText: rowText }).first();
+  await row.locator('.dropdown-toggle-link').click();
+  await page.locator('.dropdown-menu.show .dropdown-item', { hasText: action }).click();
+}
+
+/** Hace que el próximo diálogo «elegir carpeta» del proceso principal devuelva `folder` sin mostrarse. */
+export async function answerNextFolderDialog(app: ElectronApplication, folder: string) {
+  await app.evaluate(({ dialog }, chosen) => {
+    const original = dialog.showOpenDialog;
+    (dialog as any).showOpenDialog = async () => {
+      (dialog as any).showOpenDialog = original;
+      return { canceled: false, filePaths: [chosen] };
+    };
+  }, folder);
+}
+
+/** Elige un registro en un buscador (`app-search-input`): escribe `search` y pulsa la opción `option`. */
+export async function pickFromSearch(scope: Page | Locator, label: string, search: string, option = search) {
+  const input = scope.locator(`app-search-input[label="${label}"] input`).first();
+  await input.click();
+  await input.fill(search);
+  const page = 'page' in scope ? scope.page() : scope;
+  await page.locator('.dropdown-menu.show .dropdown-item', { hasText: option }).first().click();
+}
+
+/** Campo numérico por el texto de su etiqueta (vale también para etiquetas calculadas, como «Cantidad (Gramos)»). */
+export function numberInput(scope: Page | Locator, labelText: string): Locator {
+  // El localizador interior de «has» se busca dentro de cada campo: tiene que salir de la página, no del ámbito.
+  const page = 'page' in scope ? scope.page() : scope;
+  return scope.locator('app-number-input', { has: page.locator('label', { hasText: labelText }) }).locator('input').first();
+}
+
+/** Lee una lista de la carpeta de datos ya convertida. */
+export function readList<T = any>(sandbox: Sandbox, file: string): T[] {
+  return JSON.parse(readData(sandbox, file));
+}

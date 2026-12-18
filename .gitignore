@@ -2,3 +2,14 @@ node_modules
 dist
 .angular
 .vscode
+# Datos locales de la app en desarrollo (ver docs/decisiones/0005-carpeta-de-datos.md)
+.dev-data/
+/data/
+
+# Tests
+/test-results/
+/playwright-report/
+/out-tsc/
+
+# Empaquetado
+/release/

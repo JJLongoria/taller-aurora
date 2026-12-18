@@ -1,110 +1,33 @@
-import { EventEmitter, Injectable } from '@angular/core';
-import { Service } from 'src/libs/core/service';
+import { Injectable } from '@angular/core';
+import { roundMoney } from 'src/libs/domain/numbers';
+import { estimatedCostOf, suggestedPriceOf, variantPricing, VariantPricing } from 'src/libs/domain/pricing';
 import { IProduct, IProductVariant } from 'src/libs/types/product.interface';
-import { CoreUtils } from 'src/libs/utils/core.utils';
-import { MathUtils } from 'src/libs/utils/math.utils';
-import { StrUtils } from 'src/libs/utils/str.utils';
+import { BaseDataService } from './base-data.service';
 import { IpcService } from './ipc.service';
 import { MaterialService } from './material.service';
+import { NotificationService } from './notification.service';
+import { SettingsService } from './settings.service';
 import { ToolService } from './tool.service';
 
 @Injectable({
   providedIn: 'root'
 })
-export class ProductService implements Service<IProduct> {
-
-  onLoad: EventEmitter<any> = new EventEmitter();
-  data: IProduct[] = [];
-  dataLoaded = false;
-  get isDataLoaded(): boolean {
-    return this.dataLoaded;
-  }
+export class ProductService extends BaseDataService<IProduct> {
 
   constructor(
-    private readonly ipcService: IpcService,
+    ipcService: IpcService,
+    notificationService: NotificationService,
     private readonly materialService: MaterialService,
-    private readonly toolService: ToolService) {
-    this.load();
-  }
-
-  load(): void {
-    this.ipcService.invoke('loadProducts').then((result) => {
-      if (result) {
-        this.data = result as IProduct[];
-      }
-      this.dataLoaded = true;
-      this.onLoad.emit();
-    }).catch((err) => {
-
-    });
-  }
-
-  save(): void {
-    this.ipcService.invoke('saveProducts', this.data).then((result) => {
-    }).catch((err) => {
-    });
-  }
-
-  getAll(): IProduct[] {
-    return this.data;
-  }
-
-  find(query: { [key: string]: any}): IProduct[] {
-    return this.data.filter((element: IProduct) => {
-      let evalString = '';
-      Object.keys(query).forEach((key) => {
-        const value = element[key as keyof IProduct];
-        const queryVal = query[key];
-        if (evalString)
-          evalString += ' && ';
-        if (typeof value === 'string' && typeof queryVal === 'string') {
-          evalString += StrUtils.containsIgnoreCase(value, queryVal);
-        } else {
-          evalString += value == queryVal;
-        }
-      });
-      return eval(evalString);
-    });
-  }
-
-  findById(id: string): IProduct {
-    return this.data.find((product: IProduct) => product.id === id) as IProduct;
-  }
-
-  create(data: IProduct[]): IProduct[] {
-    data.forEach((product: IProduct) => {
-      product.id = CoreUtils.createUUID();
-      this.data.push(product);
-    });
-    this.save();
-    return data;
-  }
-
-  createOne(data: IProduct): IProduct {
-    data.id = CoreUtils.createUUID();
-    this.data.push(data);
-    this.save();
-    return data;
-  }
-
-  update(data: IProduct[]): IProduct[] {
-    data.forEach((product: IProduct) => {
-      const index = this.data.findIndex((c: IProduct) => c.id === product.id);
-      this.data[index] = product;
-    });
-    this.save();
-    return data;
-  }
-
-  updateById(id: string, data: IProduct): IProduct {
-    const index = this.data.findIndex((product: IProduct) => product.id === id);
-    this.data[index] = data;
-    this.save();
-    return data;
+    private readonly toolService: ToolService,
+    private readonly settingsService: SettingsService) {
+    super(ipcService, notificationService, { channel: 'Products', label: 'productos' });
   }
 
   updateVariant(productId: string, productVariant: IProductVariant){
     const index = this.data.findIndex((product: IProduct) => product.id === productId);
+    if (index < 0) {
+      return;
+    }
     if(!this.data[index].variants){
       this.data[index].variants = [];
     }
@@ -117,81 +40,48 @@ export class ProductService implements Service<IProduct> {
     this.save();
   }
 
-  delete(data: IProduct[]): IProduct[] {
-    data.forEach((product: IProduct) => {
-      const index = this.data.findIndex((c: IProduct) => c.id === product.id);
-      this.data.splice(index, 1);
-    });
-    this.save();
-    return data;
-  }
-
-  deleteById(id: string): IProduct {
-    const index = this.data.findIndex((product: IProduct) => product.id === id);
-    const product = this.data[index];
-    this.data.splice(index, 1);
-    this.save();
-    return product;
+  /** Coste, coste con imprevistos, PVP sugerido y los materiales o herramientas que faltan. */
+  variantPricing(variant: Pick<IProductVariant, 'materials' | 'tools'>): VariantPricing {
+    return variantPricing(variant, this.materialService.getAll(), this.toolService.getAll(), this.settingsService.pricing);
   }
 
   calculateVariantCost(variant: IProductVariant) {
-    let price = 0;
-    for (const materialData of variant.materials) {
-      const material = this.materialService.findById(materialData.materialId);
-      if (material) {
-        price += (material.highPrice || 0) * (materialData.normalizedQuantity || 0);
-      }
-    }
-    for (const toolId of variant.tools) {
-      const tool = this.toolService.findById(toolId);
-      if (tool) {
-        price += tool.usePrice || 0;
-      }
-    }
-    return MathUtils.round(price, 3);
+    return this.variantPricing(variant).cost;
   }
 
   calculateVariantEstimatedCost(variant: IProductVariant){
-    return MathUtils.round(this.calculateVariantCost(variant) * 1.1, 3);
+    return this.variantPricing(variant).estimatedCost;
   }
 
   calculateVariantPrice(variant: IProductVariant) {
-    return MathUtils.round(this.calculateVariantEstimatedCost(variant) * 3, 3);
+    return this.variantPricing(variant).suggestedPrice;
   }
 
-  calculateProductCost(product: IProduct) {
-    let cost = 0;
-    for (const variant of product.variants) {
-      cost += this.calculateVariantCost(variant);
-    }
-    return cost;
+  /** Coste con imprevistos de un coste cualquiera, con los ajustes actuales. */
+  estimatedCostOf(cost: number) {
+    return estimatedCostOf(cost, this.settingsService.pricing);
   }
-  
+
+  /** PVP sugerido de un coste cualquiera, con los ajustes actuales. */
+  suggestedPriceOf(cost: number) {
+    return suggestedPriceOf(cost, this.settingsService.pricing);
+  }
+
+  private variantCosts(product: IProduct): number[] {
+    return (product.variants ?? []).map((variant) => this.calculateVariantCost(variant));
+  }
+
   getProductMaxCost(product: IProduct){
-    let cost;
-    for (const variant of product.variants) {
-      const varianPrice = this.calculateVariantCost(variant);
-      if(!cost || varianPrice > cost){
-        cost = varianPrice;
-      }
-    }
-    return cost || 0;
+    const costs = this.variantCosts(product);
+    return costs.length ? Math.max(...costs) : 0;
   }
 
   geProductMinCost(product: IProduct){
-    let cost;
-    for (const variant of product.variants) {
-      const varianPrice = this.calculateVariantCost(variant);
-      if(!cost || varianPrice < cost){
-        cost = varianPrice;
-      }
-    }
-    return cost || 0;
+    const costs = this.variantCosts(product);
+    return costs.length ? Math.min(...costs) : 0;
   }
 
   getProductAvgCost(product: IProduct){
-    const maxCost = this.getProductMaxCost(product);
-    const minCost = this.geProductMinCost(product);
-    return (maxCost + minCost) / 2;
+    return roundMoney((this.getProductMaxCost(product) + this.geProductMinCost(product)) / 2);
   }
 }

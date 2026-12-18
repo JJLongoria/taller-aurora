@@ -4,10 +4,12 @@ import { FormArray, FormControl, FormGroup, Validators } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { OrderDeliveredModalComponent } from 'src/app/components/order-delivered-modal/order-delivered-modal.component';
 import { ClientService } from 'src/app/services/client.service';
+import { OperationsService } from 'src/app/services/operations.service';
 import { OrderService } from 'src/app/services/order.service';
+import { ProductService } from 'src/app/services/product.service';
+import { roundMoney } from 'src/libs/domain/numbers';
 import { IOrder, IOrderInput, IOrderProduct } from 'src/libs/types/order.interface';
 import { CoreUtils } from 'src/libs/utils/core.utils';
-import { MathUtils } from 'src/libs/utils/math.utils';
 
 @Component({
   selector: 'app-order-page',
@@ -67,6 +69,8 @@ export class OrderPageComponent implements OnInit {
   constructor(
     public readonly clientService: ClientService,
     private readonly orderService: OrderService,
+    private readonly productService: ProductService,
+    private readonly operationsService: OperationsService,
     private readonly activatedRoute: ActivatedRoute
   ) {
 
@@ -76,7 +80,8 @@ export class OrderPageComponent implements OnInit {
     this.action = this.activatedRoute.snapshot.paramMap.get('action') || 'new';
     const id = this.activatedRoute.snapshot.paramMap.get('id');
     if (id) {
-      this.order = this.orderService.findById(id) || {} as IOrderInput;
+      const found = this.orderService.findById(id);
+      this.order = found ? CoreUtils.clone(found) : {} as IOrderInput;
       setTimeout(() => {
         this.mapOrderToForm();
       }, 20);
@@ -85,13 +90,11 @@ export class OrderPageComponent implements OnInit {
 
   save(createNew: boolean) {
     this.mapFormToOrder();
-    if (this.isNewAction) {
-      this.orderService.createOne(this.order as IOrder);
-    }
-    if (this.isEditAction && this.order.id) {
-      this.orderService.updateById(this.order.id, this.order as IOrder);
-    }
+    // Si está pagado cuenta como vendido, también si se marca desde aquí (L11).
+    this.operationsService.saveOrder(this.order as IOrder, this.isNewAction);
     if (createNew) {
+      this.order = {} as IOrderInput;
+      this.action = 'new';
       this.form.reset();
     } else {
       window.history.back();
@@ -153,7 +156,8 @@ export class OrderPageComponent implements OnInit {
       estimatedProfit: this.form.controls.estimatedProfit.value || 0,
       profit: this.form.controls.profit.value || 0,
       deliveryDate: this.form.controls.deliveryDate.value ? new Date(this.form.controls.deliveryDate.value) : undefined,
-      estimatedDeliveryDate: this.form.controls.estimatedDeliveryDate.value ? new Date(this.form.controls.estimatedDeliveryDate.value) : new Date()
+      estimatedDeliveryDate: this.form.controls.estimatedDeliveryDate.value ? new Date(this.form.controls.estimatedDeliveryDate.value) : new Date(),
+      productionRegistered: this.order.productionRegistered,
     };
   }
 
@@ -192,12 +196,13 @@ export class OrderPageComponent implements OnInit {
     for (const productData of this.form.controls.products.controls) {
       cost += productData.controls.cost.value || 0;
     }
-    const estimatedCostPrice = cost * 1.1;
-    const price = estimatedCostPrice * 3;
-    this.form.controls.costPrice.setValue(MathUtils.round(cost, 3));
-    this.form.controls.estimatedCostPrice.setValue(MathUtils.round(estimatedCostPrice, 3));
-    this.form.controls.price.setValue(MathUtils.round(price, 3));
-    this.form.controls.estimatedProfit.setValue(MathUtils.round(price - estimatedCostPrice, 3));
+    // Mismos % de imprevistos y multiplicador que los productos (se cambian en «Ajustes», L19).
+    const estimatedCostPrice = this.productService.estimatedCostOf(cost);
+    const price = this.productService.suggestedPriceOf(cost);
+    this.form.controls.costPrice.setValue(roundMoney(cost));
+    this.form.controls.estimatedCostPrice.setValue(estimatedCostPrice);
+    this.form.controls.price.setValue(price);
+    this.form.controls.estimatedProfit.setValue(roundMoney(price - estimatedCostPrice));
   }
 
   edit() {
@@ -210,7 +215,8 @@ export class OrderPageComponent implements OnInit {
   async deliveredOrder(){
     try {
       await this.orderDeliveredModal.open(this.order.id || '');
-      this.order = this.orderService.findById(this.order.id || '') || {} as IOrderInput;
+      const delivered = this.orderService.findById(this.order.id || '');
+      this.order = delivered ? CoreUtils.clone(delivered) : {} as IOrderInput;
       setTimeout(() => {
         this.mapOrderToForm();
       }, 20);

@@ -8,6 +8,8 @@ import { ProductService } from 'src/app/services/product.service';
 import { ToolService } from 'src/app/services/tool.service';
 import { IMaterial } from 'src/libs/types/material.interface';
 import { IProductMaterial, IProductVariant } from 'src/libs/types/product.interface';
+import { firstValue } from 'src/libs/domain/numbers';
+import { VariantPricing } from 'src/libs/domain/pricing';
 import { CoreUtils } from 'src/libs/utils/core.utils';
 import { AddProductionModalComponent } from '../add-production-modal/add-production-modal.component';
 import { AddSalesModalComponent } from '../add-sales-modal/add-sales-modal.component';
@@ -54,6 +56,8 @@ export class ProductVariantModalComponent implements OnInit {
     name: new FormControl<string | null>(null),
     description: new FormControl<string | null>(null),
     price: new FormControl<number | null>(null),
+    estimatedCost: new FormControl<number | null>(null),
+    suggestedPrice: new FormControl<number | null>(null),
     tools: new FormControl<string | string[] | null>(null),
     unitsSold: new FormControl<number | null>(null),
     unitsProduced: new FormControl<number | null>(null),
@@ -211,22 +215,29 @@ export class ProductVariantModalComponent implements OnInit {
     this.calculateCost();
   }
 
+  /** Coste, coste con imprevistos y PVP sugerido de lo que hay en el formulario. */
+  pricing?: VariantPricing;
+
+  get hasMissingItems(): boolean {
+    return !!this.pricing && (this.pricing.missingMaterialIds.length > 0 || this.pricing.missingToolIds.length > 0);
+  }
+
   private calculateCost(tools?: string | string[] | null) {
-    let price = 0;
-    for (const material of this.form.controls.materials.controls) {
-      price += material.value.cost || 0;
-    }
     const tmpTools = tools ?? this.form.controls.tools.value;
-    if (Array.isArray(tmpTools)) {
-      for (const toolId of tmpTools) {
-        const tool = this.toolService.findById(toolId);
-        price += tool.usePrice || 0;
-      }
-    } else if (tmpTools) {
-      const tool = this.toolService.findById(tmpTools);
-      price += tool.usePrice || 0;
-    }
-    this.form.controls.price.setValue(price);
+    this.pricing = this.productService.variantPricing({
+      materials: this.form.controls.materials.controls
+        .map((control) => ({
+          materialId: firstValue(control.controls.materialId.value) ?? '',
+          scale: firstValue(control.controls.scale.value) ?? '',
+          quantity: control.controls.quantity.value ?? 0,
+          normalizedQuantity: control.controls.normalizedQuantity.value ?? undefined,
+        }))
+        .filter((line) => line.materialId),
+      tools: CoreUtils.forceArray<string>(tmpTools || []).filter(Boolean),
+    });
+    this.form.controls.price.setValue(this.pricing.cost);
+    this.form.controls.estimatedCost.setValue(this.pricing.estimatedCost);
+    this.form.controls.suggestedPrice.setValue(this.pricing.suggestedPrice);
   }
 
   edit() {
@@ -236,30 +247,31 @@ export class ProductVariantModalComponent implements OnInit {
     }, 20);
   }
 
-  async addProduction(){
+  async addProduction() {
     try {
-      this.addProductionModal.open(this.productId, this.productVariant.id);
-      const product = this.productService.findById(this.productId);
-      this.productVariant = product.variants.find((variant) => variant.id === this.productVariant.id) || this.productVariant;
-      setTimeout(() => {
-        this.mapProductVariantToForm();
-      }, 20);
-    } catch (error) {
-      console.log(error);
+      // Esperar a que se cierre el diálogo antes de refrescar (L12).
+      await this.addProductionModal.open(this.productId, this.productVariant.id);
+      this.refreshVariant();
+    } catch {
+      // Cancelado: no hay nada que refrescar.
     }
   }
 
-  async addSale(){
+  async addSale() {
     try {
-      this.addSalesModal.open(this.productId, this.productVariant.id);
-      const product = this.productService.findById(this.productId);
-      this.productVariant = product.variants.find((variant) => variant.id === this.productVariant.id) || this.productVariant;
-      setTimeout(() => {
-        this.mapProductVariantToForm();
-      }, 20);
-    } catch (error) {
-      console.log(error);
+      await this.addSalesModal.open(this.productId, this.productVariant.id);
+      this.refreshVariant();
+    } catch {
+      // Cancelado: no hay nada que refrescar.
     }
+  }
+
+  /** Vuelve a leer la variante (unidades producidas y vendidas) tras producir o vender. */
+  private refreshVariant() {
+    const product = this.productService.findById(this.productId);
+    this.productVariant = product?.variants?.find((variant) => variant.id === this.productVariant.id) || this.productVariant;
+    this.form.controls.unitsProduced.setValue(this.productVariant.unitsProduced || null);
+    this.form.controls.unitsSold.setValue(this.productVariant.unitsSold || null);
   }
 
   clickOnImage() {

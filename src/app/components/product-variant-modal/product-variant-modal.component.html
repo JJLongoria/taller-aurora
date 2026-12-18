@@ -23,11 +23,35 @@
                                     [disabled]="isViewAction"
                                     messageWhenValueIsMissing="El nombre de la variante del producto es obligatorio"></app-text-input>
                 </div>
-                <div class="col-6 p-2">
-                    <app-number-input label="Precio (€)"
-                                      [control]="form.controls.price"
-                                      [disabled]="true">
-                    </app-number-input>
+                <div class="row">
+                    <div class="col-4 p-2">
+                        <app-number-input label="Coste (€)"
+                                          [control]="form.controls.price"
+                                          help="Materiales (al precio más alto que has pagado) más el uso de las herramientas"
+                                          [disabled]="true">
+                        </app-number-input>
+                    </div>
+                    <div class="col-4 p-2">
+                        <app-number-input label="Con imprevistos (€)"
+                                          [control]="form.controls.estimatedCost"
+                                          help="El coste más el % de imprevistos de «Ajustes»"
+                                          [disabled]="true">
+                        </app-number-input>
+                    </div>
+                    <div class="col-4 p-2">
+                        <app-number-input label="PVP sugerido (€)"
+                                          [control]="form.controls.suggestedPrice"
+                                          help="El coste con imprevistos por el multiplicador de «Ajustes». Es una referencia: el precio lo decides tú"
+                                          [disabled]="true">
+                        </app-number-input>
+                    </div>
+                </div>
+                <div class="p-2"
+                     *ngIf="hasMissingItems">
+                    <div class="alert alert-warning mb-0">
+                        Ojo: esta variante lleva materiales o herramientas que ya no existen, así que su coste sale
+                        <strong>más barato de lo real</strong>. Edítala y cámbialos por otros.
+                    </div>
                 </div>
                 <div class="col-12 p-2">
                     <app-textarea-input label="Descripción"

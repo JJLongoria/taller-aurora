@@ -2,10 +2,11 @@ import { Component, OnInit, ViewChild } from '@angular/core';
 import { FormControl, FormGroup, Validators } from '@angular/forms';
 import { DialogMode, DialogSize, ModalComponent } from 'src/app/base/modal/modal.component';
 import { ProductService } from 'src/app/services/product.service';
-import { SaleService } from 'src/app/services/sale.service';
+import { NotificationService } from 'src/app/services/notification.service';
+import { OperationsService } from 'src/app/services/operations.service';
 import { IProduct, IProductVariant } from 'src/libs/types/product.interface';
 import { ISale, ISaleInput } from 'src/libs/types/sale.interface';
-import { MathUtils } from 'src/libs/utils/math.utils';
+import { saleLineProfit, saleUnitPrice } from 'src/libs/domain/sales';
 
 @Component({
   selector: 'app-add-sales-modal',
@@ -56,7 +57,8 @@ export class AddSalesModalComponent implements OnInit {
 
   constructor(
     private readonly productService: ProductService,
-    private readonly saleService: SaleService,
+    private readonly operationsService: OperationsService,
+    private readonly notificationService: NotificationService,
   ) { }
 
   ngOnInit(): void {
@@ -93,31 +95,24 @@ export class AddSalesModalComponent implements OnInit {
     }
     const unitsTmp = units ?? this.form.value.units ?? 0;
     const priceTmp = price ?? this.form.value.price ?? 0;
-    this.form.controls.unitPrice.setValue(MathUtils.round(priceTmp / unitsTmp, 3));
+    this.form.controls.unitPrice.setValue(saleUnitPrice(priceTmp, unitsTmp));
     const estimatedCost = this.productService.calculateVariantEstimatedCost(this.productVariant);
-    this.form.controls.profit.setValue(MathUtils.round(priceTmp - (estimatedCost * unitsTmp), 3));
+    this.form.controls.profit.setValue(saleLineProfit(priceTmp, unitsTmp, estimatedCost));
   }
 
   async save() {
     this.mapFormToSale();
-    this.saleService.createOne(this.sale as ISale);
-    this.updateRelatedData();
-    this.modal.close();
+    this.operationsService.saveSale(this.sale as ISale, true);
+    this.notificationService.success({
+      header: 'Venta registrada',
+      message: `${this.sale.units} ${this.sale.units === 1 ? 'pieza' : 'piezas'} de «${this.productVariant.name}» por ${this.sale.price} €.`,
+    });
+    this.modal.close(this.sale);
   }
 
   cancel() {
     this.form.reset();
     this.modal.dismiss();
-  }
-
-  updateRelatedData() {
-    if (!this.productVariant) {
-      return;
-    }
-    this.productVariant.unitsSold = !this.productVariant.unitsSold ? (this.form.value.units || 0) : this.productVariant.unitsSold + (this.form.value.units || 0);
-    const index = this.product.variants.findIndex(v => v.id === this.productVariant.id);
-    this.product.variants[index] = this.productVariant;
-    this.productService.updateById(this.product.id, this.product);
   }
 
 }

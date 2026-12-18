@@ -1,11 +1,10 @@
 import { Component, OnInit, ViewChild } from '@angular/core';
 import { FormControl, FormGroup, Validators } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { DialogMode } from 'src/app/base/modal/modal.component';
 import { CategoryModalComponent } from 'src/app/components/category-modal/category-modal.component';
 import { ColumnDefinition } from 'src/app/components/datatable/datatable.component';
 import { ImageViewerModalComponent } from 'src/app/components/image-viewer-modal/image-viewer-modal.component';
-import { PurchaseModalComponent } from 'src/app/components/purchase-modal/purchase-modal.component';
 import { SelectItem } from 'src/app/inputs/select-input/select-input.component';
 import { CategoryService } from 'src/app/services/category.service';
 import { IpcService } from 'src/app/services/ipc.service';
@@ -23,7 +22,6 @@ import { CoreUtils } from 'src/libs/utils/core.utils';
 export class MaterialPageComponent implements OnInit {
 
   @ViewChild('categoryModal') private categoryModal!: CategoryModalComponent;
-  @ViewChild('purchaseModal') private purchaseModal!: PurchaseModalComponent;
   @ViewChild('imageViewerModal') private imageViewerModal!: ImageViewerModalComponent;
   action: string = 'new';
   form = new FormGroup({
@@ -140,9 +138,10 @@ export class MaterialPageComponent implements OnInit {
     public readonly purchaseService: PurchaseService,
     private readonly materialService: MaterialService,
     private readonly activatedRoute: ActivatedRoute,
+    private readonly router: Router,
     private readonly ipcService: IpcService
   ) {
-    this.form.controls.highPrice.valueChanges.subscribe(() => {
+    this.form.controls.lowPrice.valueChanges.subscribe(() => {
       this.form.controls.avgPrice.setValue(this.avgPrice);
     });
     this.form.controls.highPrice.valueChanges.subscribe(() => {
@@ -158,7 +157,8 @@ export class MaterialPageComponent implements OnInit {
     this.action = this.activatedRoute.snapshot.paramMap.get('action') || 'new';
     const id = this.activatedRoute.snapshot.paramMap.get('id');
     if (id) {
-      this.material = this.materialService.findById(id) || {} as IMaterialInput;
+      const found = this.materialService.findById(id);
+      this.material = found ? CoreUtils.clone(found) : {} as IMaterialInput;
       this.mapMaterialToForm();
     }
   }
@@ -172,7 +172,13 @@ export class MaterialPageComponent implements OnInit {
       this.materialService.updateById(this.material.id, this.material as IMaterial);
     }
     if (createNew) {
-      this.form.reset();
+      // Un objeto nuevo: si se reutilizara, el siguiente guardado pisaría el material recién creado (L7).
+      this.material = {} as IMaterialInput;
+      this.imgPath = '';
+      this.tmpImg = '';
+      this.previewSrc = '';
+      this.action = 'new';
+      this.form.reset({ priceCalculation: ['g'] } as any);
     } else {
       window.history.back();
     }
@@ -189,13 +195,14 @@ export class MaterialPageComponent implements OnInit {
       description: this.material.description,
       lowPrice: this.material.lowPrice,
       highPrice: this.material.highPrice,
-      avgPrice: this.material.lowPrice + this.material.highPrice / 2,
+      avgPrice: ((this.material.lowPrice || 0) + (this.material.highPrice || 0)) / 2,
       priceCalculation: [this.material.priceCalculation],
       image: this.material.image,
       qr: this.material.qr,
       category: this.material.categoryIds,
       quantity: this.material.quantity,
       location: this.material.location,
+      minThreshold: this.material.minThreshold ?? null,
       obsolete: this.material.obsolete,
     });
   }
@@ -212,6 +219,7 @@ export class MaterialPageComponent implements OnInit {
     this.material.categoryIds = this.form.get('category')?.value || [];
     this.material.quantity = this.form.get('quantity')?.value || 0;
     this.material.location = this.form.get('location')?.value || undefined;
+    this.material.minThreshold = this.form.get('minThreshold')?.value || 0;
     this.material.obsolete = this.form.get('obsolete')?.value || false;
   }
 
@@ -234,14 +242,8 @@ export class MaterialPageComponent implements OnInit {
     this.loadingCategories = false;
   }
 
-  async newPurchase() {
-    try {
-      this.loadingPurchases = true;
-      await this.purchaseModal.open(DialogMode.New, undefined, this.material.id);
-    } catch (error) {
-      console.log(error);
-    }
-    this.loadingPurchases = false;
+  newPurchase() {
+    this.router.navigate(['/purchase', 'new'], { queryParams: { material: this.material.id } });
   }
 
   getPriceType(value: string | string[]) {

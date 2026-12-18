@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 import { ColumnDefinition, RowActionEvent } from 'src/app/components/datatable/datatable.component';
 import { calculateMaxPages } from 'src/app/components/pagination/pagination.component';
 import { NotificationService } from 'src/app/services/notification.service';
+import { OperationsService } from 'src/app/services/operations.service';
 import { PurchaseService } from 'src/app/services/purchase.service';
 import { IPurchase } from 'src/libs/types/purchase.interface';
 
@@ -111,6 +112,7 @@ export class PurchasesPageComponent implements OnInit {
   constructor(
     public readonly purchaseService: PurchaseService,
     private readonly notificationService: NotificationService,
+    private readonly operationsService: OperationsService,
     private readonly router: Router
   ) {
     purchaseService.onLoad.subscribe(() => {
@@ -153,16 +155,17 @@ export class PurchasesPageComponent implements OnInit {
   async deletePurchase(id: string) {
     const purchase = this.purchaseService.findById(id);
     try {
-      await this.notificationService.alert({
+      await this.notificationService.confirm({
         title: 'Eliminar compra',
-        message: `¿Estás seguro de que quieres eliminar la compra ${purchase?.id}?`,
+        message: `¿Seguro que quieres eliminar la compra ${purchase?.name}? Lo que sumó al stock de sus materiales se descontará.`,
         danger: true,
-        acceptLabel: 'Eliminar',
+        acceptLabel: 'Sí, eliminar',
+        cancelLabel: 'Cancelar',
       });
-      this.purchaseService.deleteById(id);
+      this.operationsService.deletePurchase(id);
       this.notificationService.success({
         header: 'Compra eliminada',
-        message: `La compra ${purchase?.id} ha sido eliminada correctamente`,
+        message: `Se ha eliminado la compra ${purchase?.name}.`,
       });
       this.loadPurchases();
     } catch (error) {

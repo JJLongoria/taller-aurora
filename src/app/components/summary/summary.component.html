@@ -1,95 +1,102 @@
 <h2 class="uppercase mb-4">Resumen</h2>
 <div class="row justify-content-center"
-     *ngIf="!loading">
-    <div class="col-5 m-2 border border-danger  py-3">
-        <h3>Costes</h3>
+     *ngIf="summary as s"
+     data-testid="summary">
+    <div class="col-5 m-2 border border-danger py-3">
+        <h3>Gastos</h3>
         <table class="table table-dark table-striped">
             <tbody>
                 <tr>
-                    <th>Gastos en Compras (Materiales)</th>
-                    <td>{{materialExpends}} €</td>
+                    <th>Compras de material</th>
+                    <td data-testid="material-expenses">{{money(s.materialExpenses)}}</td>
                 </tr>
                 <tr>
-                    <th>Gastos en Herramientas</th>
-                    <td>{{toolExpends}} €</td>
+                    <th>Herramientas</th>
+                    <td data-testid="tool-expenses">{{money(s.toolExpenses)}}</td>
                 </tr>
                 <tr>
-                    <th>Gastos Totales</th>
-                    <th>{{totalExpends}} €</th>
+                    <th>Total gastado</th>
+                    <th data-testid="total-expenses">{{money(s.totalExpenses)}}</th>
                 </tr>
             </tbody>
         </table>
     </div>
-    <div class="col-5 m-2 border border-success  py-3">
+    <div class="col-5 m-2 border border-success py-3">
         <h3>Ingresos</h3>
         <table class="table table-dark table-striped">
             <tbody>
                 <tr>
-                    <th>Ingresos por Encargos</th>
-                    <td>{{ordersIncomes}} €</td>
+                    <th>Encargos cobrados</th>
+                    <td data-testid="orders-income">{{money(s.ordersIncome)}}</td>
                 </tr>
                 <tr>
-                    <th>Ingresos por Ventas de Producto</th>
-                    <td>{{salesIncomes}} €</td>
+                    <th>Ventas</th>
+                    <td data-testid="sales-income">{{money(s.salesIncome)}}</td>
                 </tr>
                 <tr>
-                    <th>Ingresos Totales</th>
-                    <td>{{totalIncomes}} €</td>
+                    <th>Total ingresado</th>
+                    <td data-testid="total-income">{{money(s.totalIncome)}}</td>
                 </tr>
                 <tr>
-                    <th>Beneficios</th>
-                    <th style="{{profitsStyle}}">{{profits}} €</th>
+                    <th>{{s.profit >= 0 ? 'Ganancia' : 'Pérdida'}}</th>
+                    <th data-testid="profit"
+                        [class.bg-success]="s.profit >= 0"
+                        [class.bg-danger]="s.profit < 0"
+                        class="text-white">{{money(s.profit)}}</th>
                 </tr>
             </tbody>
         </table>
     </div>
-    <div class="col-5 m-2 border border-primary  py-3">
-        <h3>Próximos Encargos</h3>
+    <div class="col-5 m-2 border border-primary py-3">
+        <h3>Próximos encargos</h3>
         <table class="table table-dark table-striped"
-               *ngIf="nextOrders.length > 0">
-            <tr *ngFor="let order of nextOrders">
+               *ngIf="s.upcomingOrders.length > 0">
+            <tr *ngFor="let due of s.upcomingOrders">
                 <th><a class="link-light link-offset-2 link-underline-opacity-25 link-underline-opacity-100-hover"
-                       [routerLink]="'order/view/' + order.id">{{order.name}}</a></th>
-                <td>{{order.estimatedDeliveryDate | date:'dd/MM/yyyy'}}</td>
+                       [routerLink]="'/order/view/' + due.order.id">{{due.order.name}}</a></th>
+                <td>{{due.order.estimatedDeliveryDate | date:'dd/MM/yyyy'}}</td>
+                <td>{{fromToday(due.days)}}</td>
             </tr>
         </table>
-        <p *ngIf="nextOrders.length == 0">No hay encargos para entregar en los próximos 7 días</p>
+        <p *ngIf="s.upcomingOrders.length === 0">No hay encargos para entregar en los próximos {{upcomingDays}} días.</p>
     </div>
-    <div class="col-5 m-2 border border-primary-subtle  py-3">
-        <h3>Encargos con Retraso</h3>
+    <div class="col-5 m-2 border border-primary-subtle py-3">
+        <h3>Encargos con retraso</h3>
         <table class="table table-dark table-striped"
-               *ngIf="dueDateOrders.length > 0">
-            <tr *ngFor="let order of dueDateOrders">
+               *ngIf="s.overdueOrders.length > 0">
+            <tr *ngFor="let due of s.overdueOrders">
                 <th><a class="link-light link-offset-2 link-underline-opacity-25 link-underline-opacity-100-hover"
-                       [routerLink]="'order/view/' + order.id">{{order.name}}</a></th>
-                <td>{{order.estimatedDeliveryDate | date:'dd/MM/yyyy'}}</td>
+                       [routerLink]="'/order/view/' + due.order.id">{{due.order.name}}</a></th>
+                <td>{{due.order.estimatedDeliveryDate | date:'dd/MM/yyyy'}}</td>
+                <td>{{fromToday(due.days)}}</td>
             </tr>
         </table>
-        <p *ngIf="dueDateOrders.length == 0">No hay encargos con retraso</p>
+        <p *ngIf="s.overdueOrders.length === 0">No hay encargos con retraso. 🎉</p>
     </div>
-    <div class="col-5 m-2 border border-warning  py-3">
-        <h3>Próximas Compras de Material</h3>
+    <div class="col-5 m-2 border border-warning py-3">
+        <h3>Materiales que hay que comprar</h3>
         <table class="table table-dark table-striped"
-               *ngIf="nextMaterialPurchases.length > 0">
-            <tr *ngFor="let material of nextMaterialPurchases">
+               *ngIf="s.materialsToBuy.length > 0"
+               data-testid="materials-to-buy">
+            <tr *ngFor="let material of s.materialsToBuy">
                 <th><a class="link-light link-offset-2 link-underline-opacity-25 link-underline-opacity-100-hover"
-                       [routerLink]="'material/view/' + material.id">{{material.name}}</a></th>
-                <td>{{material.quantity}} {{getMaterialPriceCalculation(material)}}</td>
+                       [routerLink]="'/material/view/' + material.id">{{material.name}}</a></th>
+                <td>Quedan {{stockOf(material)}}</td>
             </tr>
         </table>
-        <p *ngIf="nextMaterialPurchases.length == 0">No hay materiales agotados o próximos a agotarse</p>
+        <p *ngIf="s.materialsToBuy.length === 0">No hay materiales agotados ni por debajo de su stock mínimo.</p>
     </div>
-    <div class="col-5 m-2 border border-white  py-3">
-        <h3>Los 5 Productos más Vendidos</h3>
+    <div class="col-5 m-2 border border-white py-3">
+        <h3>Los 5 productos más vendidos</h3>
         <table class="table table-dark table-striped"
-               *ngIf="mostSoldProducts.length > 0">
-            <tr *ngFor="let productData of mostSoldProducts">
+               *ngIf="s.topProducts.length > 0"
+               data-testid="top-products">
+            <tr *ngFor="let top of s.topProducts">
                 <th><a class="link-light link-offset-2 link-underline-opacity-25 link-underline-opacity-100-hover"
-                       [routerLink]="'product/view/' + productData.product.id">{{productData.product.name}}</a></th>
-                <td>{{productData.unitsSold}}</td>
+                       [routerLink]="'/product/view/' + top.product.id">{{top.product.name}}</a></th>
+                <td>{{top.unitsSold}} {{top.unitsSold === 1 ? 'vendido' : 'vendidos'}}</td>
             </tr>
         </table>
-        <p *ngIf="mostSoldProducts.length == 0">No hay productos vendidos</p>
+        <p *ngIf="s.topProducts.length === 0">Todavía no hay productos vendidos.</p>
     </div>
 </div>
-<app-spinner *ngIf="loading"></app-spinner>

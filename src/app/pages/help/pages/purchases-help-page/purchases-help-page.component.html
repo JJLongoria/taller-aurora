@@ -73,5 +73,12 @@
     </table>
     <h3>Sección de Materiales</h3>
     <p style="font-size: 15px;">Tras los campos del formulario, nos encotramos una sección para seleccionar el o los materiales de la compra. En el caso de ser compras multimaterial, aparecerá un botón a la derecha con un símbolo + para aladir tantos materiales como sea necesario</p>
-    <p>Cuando el formulario sea válido (esten los campos obligatorios rellenos y con los valores correctos) se habilitarán los botones para guardar.</p>
+    <p>Cuando el formulario sea válido (estén los campos obligatorios rellenos y con los valores correctos) se habilitarán los botones para guardar.</p>
+    <h3>Qué hace la app al guardar</h3>
+    <ul>
+        <li>Suma la cantidad comprada al stock de cada material (salvo que marques «No actualizar la cantidad de material»).</li>
+        <li>El precio mínimo y máximo de cada material salen de todas sus compras: el más barato y el más caro que has pagado.</li>
+        <li>Si <strong>editas</strong> una compra, solo se aplica la diferencia. Si la <strong>borras</strong>, se descuenta del stock lo que había sumado y los precios se vuelven a calcular con las compras que quedan.</li>
+        <li>Desde la ficha de un material puedes pulsar «Registrar una compra de este material» y la compra ya vendrá con ese material elegido.</li>
+    </ul>
 </app-page>

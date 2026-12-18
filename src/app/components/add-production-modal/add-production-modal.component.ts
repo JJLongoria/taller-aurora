@@ -1,9 +1,11 @@
-import { Component, OnInit, ViewChild } from '@angular/core';
+import { Component, ViewChild } from '@angular/core';
 import { FormControl, FormGroup, Validators } from '@angular/forms';
 import { DialogMode, DialogSize, ModalComponent } from 'src/app/base/modal/modal.component';
 import { MaterialService } from 'src/app/services/material.service';
+import { NotificationService } from 'src/app/services/notification.service';
+import { OperationsService, ProductionRequest } from 'src/app/services/operations.service';
 import { ProductService } from 'src/app/services/product.service';
-import { ToolService } from 'src/app/services/tool.service';
+import { describeProductionProblems } from 'src/libs/domain/production';
 import { IProduct, IProductVariant } from 'src/libs/types/product.interface';
 
 @Component({
@@ -11,89 +13,71 @@ import { IProduct, IProductVariant } from 'src/libs/types/product.interface';
   templateUrl: './add-production-modal.component.html',
   styleUrls: ['./add-production-modal.component.css']
 })
-export class AddProductionModalComponent implements OnInit {
+export class AddProductionModalComponent {
 
   @ViewChild('modal') private modal!: ModalComponent;
+
   product: IProduct = {} as IProduct;
   productVariant: IProductVariant = {} as IProductVariant;
   mode: DialogMode = DialogMode.View;
+
   get title(): string {
-    return 'Añadir Producción: ' + this.productVariant.name;
+    return 'Añadir producción: ' + this.productVariant.name;
   }
 
   get isViewAction() {
     return this.mode === DialogMode.View;
   }
 
-  get isEditAction() {
-    return this.mode === DialogMode.Edit;
-  }
-
-  get isNewAction() {
-    return this.mode === DialogMode.New;
-  }
-
   form = new FormGroup({
     units: new FormControl<number | null>(null, [Validators.required, Validators.min(1)]),
   });
+
+  constructor(
+    private readonly productService: ProductService,
+    private readonly materialService: MaterialService,
+    private readonly operationsService: OperationsService,
+    private readonly notificationService: NotificationService,
+  ) { }
 
   async open(productId: string, variantId: string) {
     this.mode = DialogMode.Edit;
     this.form.reset();
     this.product = this.productService.findById(productId);
-    this.productVariant = this.product.variants.find(v => v.id === variantId) as IProductVariant;
+    this.productVariant = this.product?.variants?.find(v => v.id === variantId) ?? {} as IProductVariant;
     return this.modal?.open(this.mode, {
       centered: true,
       size: DialogSize.sm,
     });
   }
 
-  constructor(
-    private readonly productService: ProductService,
-    private readonly toolService: ToolService,
-    private readonly materialService: MaterialService
-  ) { }
-
-  ngOnInit(): void {
-  }
-
   async save() {
-    this.productVariant.unitsProduced = !this.productVariant.unitsProduced ? (this.form.value.units || 0) : this.productVariant.unitsProduced + (this.form.value.units || 0);
-    const index = this.product.variants.findIndex(v => v.id === this.productVariant.id);
-    this.product.variants[index] = this.productVariant;
-    this.productService.updateById(this.product.id, this.product);
-    this.updateRelatedData();
-    this.modal.close();
+    const units = this.form.value.units || 0;
+    const request: ProductionRequest[] = [{ productId: this.product.id, variantId: this.productVariant.id, units }];
+    const problems = describeProductionProblems(this.operationsService.planProduction(request), this.materialService.getAll());
+    if (problems.length > 0) {
+      try {
+        await this.notificationService.confirm({
+          title: 'Antes de registrar la producción',
+          danger: false,
+          message: problems.join(' '),
+          acceptLabel: 'Registrar igualmente',
+          cancelLabel: 'Cancelar',
+        });
+      } catch {
+        return;
+      }
+    }
+    this.operationsService.registerProduction(request);
+    this.notificationService.success({
+      header: 'Producción registrada',
+      message: `${units} ${units === 1 ? 'pieza' : 'piezas'} de «${this.productVariant.name}». Ya he descontado el material del almacén.`,
+    });
+    this.modal.close(units);
   }
 
   cancel() {
     this.form.reset();
     this.modal.dismiss();
   }
-
-  updateRelatedData() {
-    if (!this.productVariant) {
-      return;
-    }
-    const quantity = this.form.value.units || 0;
-    if (this.productVariant?.tools) {
-      for (const toolId of this.productVariant?.tools) {
-        const tool = this.toolService.findById(toolId);
-        tool.uses = tool.uses ? tool.uses + quantity : quantity;
-        tool.amortized = tool.uses >= tool.amortizationUses;
-        this.toolService.updateById(tool.id, tool);
-      }
-    }
-    if (this.productVariant?.materials) {
-      for (const materialData of this.productVariant?.materials) {
-        const material = this.materialService.findById(materialData.materialId);
-        material.quantity = material.quantity - ((materialData.normalizedQuantity || 0) * quantity);
-        if (material.quantity < 0) {
-          material.quantity = 0;
-        }
-        this.materialService.updateById(material.id, material);
-      }
-    }
-  }
-
 }

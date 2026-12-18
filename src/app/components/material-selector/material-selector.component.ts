@@ -46,10 +46,7 @@ export class MaterialSelectorComponent implements OnInit {
       if (!val) {
         return;
       }
-      this.material = this.materialService.findById(val);
-      this.scale = SCALES[this.material.priceCalculation as keyof typeof SCALES];
-      this.scaleOptions = Object.entries<any>(this.scale).map(([key, value]) => ({ value: key, label: value.label }));
-      this.quantityType = this.getQuantityType();
+      this.setMaterial(val);
       this.calculatePricesAndCosts();
     });
     this.formGroup.controls.scale.valueChanges.subscribe((value: string | string[] | null) => {
@@ -70,10 +67,7 @@ export class MaterialSelectorComponent implements OnInit {
     this.scaleOptions = Object.entries<any>(this.scale).map(([key, value]) => ({ value: key, label: value.label }));
     if (this.formGroup.controls.materialId.value) {
       const val = Array.isArray(this.formGroup.controls.materialId.value) ? this.formGroup.controls.materialId.value[0] : this.formGroup.controls.materialId.value;
-      this.material = this.materialService.findById(val);
-      this.scale = SCALES[this.material.priceCalculation as keyof typeof SCALES];
-      this.scaleOptions = Object.entries<any>(this.scale).map(([key, value]) => ({ value: key, label: value.label }));
-      this.quantityType = this.getQuantityType();
+      this.setMaterial(val);
       this.calculatePricesAndCosts();
     }
     if (this.formGroup.controls.scale.value) {
@@ -92,9 +86,21 @@ export class MaterialSelectorComponent implements OnInit {
     }
   }
 
+  /** true si la variante lleva un material que se ha borrado. */
+  missing = false;
+
+  private setMaterial(id: string | null | undefined) {
+    this.material = id ? this.materialService.findById(id) as IMaterial | undefined : undefined;
+    this.missing = !!id && !this.material;
+    // Los materiales por unidades no tienen escalas: se ofrece «Unidades» para que el formulario sea válido.
+    this.scale = SCALES[this.material?.priceCalculation ?? 'g'] ?? { u: { label: 'Unidades', multiplier: 1 } };
+    this.scaleOptions = Object.entries<any>(this.scale).map(([key, value]) => ({ value: key, label: value.label }));
+    this.quantityType = this.getQuantityType();
+  }
+
   getQuantityType(value?: string) {
     const selectedScale = value ? value : Array.isArray(this.formGroup.controls.scale.value) ? this.formGroup.controls.scale.value[0] : this.formGroup.controls.scale.value;
-    const scaleData = selectedScale ? this.scale[selectedScale] : null;
+    const scaleData = selectedScale ? this.scale?.[selectedScale] : null;
     return scaleData?.label || '';
   }
 

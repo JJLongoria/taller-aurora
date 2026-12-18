@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 import { ColumnDefinition, RowActionEvent } from 'src/app/components/datatable/datatable.component';
 import { calculateMaxPages } from 'src/app/components/pagination/pagination.component';
 import { NotificationService } from 'src/app/services/notification.service';
+import { OperationsService } from 'src/app/services/operations.service';
 import { ProductService } from 'src/app/services/product.service';
 import { SaleService } from 'src/app/services/sale.service';
 import { ISale } from 'src/libs/types/sale.interface';
@@ -106,6 +107,7 @@ export class SalesPageComponent implements OnInit {
     public readonly saleService: SaleService,
     private readonly productService: ProductService,
     private readonly notificationService: NotificationService,
+    private readonly operationsService: OperationsService,
     private readonly router: Router
   ) {
     saleService.onLoad.subscribe(() => {
@@ -146,18 +148,19 @@ export class SalesPageComponent implements OnInit {
   }
 
   async deleteSale(id: string) {
-    const tool = this.saleService.findById(id);
+    const sale = this.saleService.findById(id);
     try {
-      await this.notificationService.alert({
-        title: 'Eliminar herramienta',
-        message: `¿Estás seguro de que quieres eliminar la herramienta ${tool?.name}?`,
+      await this.notificationService.confirm({
+        title: 'Eliminar venta',
+        message: `¿Seguro que quieres eliminar la venta ${sale?.name}? Sus piezas dejarán de contar como vendidas.`,
         danger: true,
-        acceptLabel: 'Eliminar',
+        acceptLabel: 'Sí, eliminar',
+        cancelLabel: 'Cancelar',
       });
-      this.saleService.deleteById(id);
+      this.operationsService.deleteSale(id);
       this.notificationService.success({
-        header: 'Herramienta eliminada',
-        message: `La herramienta ${tool?.name} ha sido eliminada correctamente`,
+        header: 'Venta eliminada',
+        message: `Se ha eliminado la venta ${sale?.name}.`,
       });
       this.loadSales();
     } catch (error) {

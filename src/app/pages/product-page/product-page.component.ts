@@ -1,3 +1,4 @@
+import { roundMoney } from 'src/libs/domain/numbers';
 import { Component, OnInit, ViewChild } from '@angular/core';
 import { FormControl, FormGroup, Validators } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
@@ -70,7 +71,15 @@ export class ProductPageComponent implements OnInit {
       label: 'Coste (€)',
       type: 'number',
       transform: (row) => {
-        return  this.productService.calculateVariantCost(row);
+        return this.productService.calculateVariantCost(row);
+      }
+    },
+    {
+      name: 'suggestedPrice',
+      label: 'PVP sugerido (€)',
+      type: 'number',
+      transform: (row) => {
+        return this.productService.calculateVariantPrice(row);
       }
     },
     {
@@ -190,6 +199,13 @@ export class ProductPageComponent implements OnInit {
       this.productService.updateById(this.product.id, this.product as IProduct);
     }
     if (createNew) {
+      // Un objeto nuevo: si se reutilizara, el siguiente guardado pisaría el producto recién creado (L7).
+      this.product = {} as IProductInput;
+      this.productVariants = [];
+      this.imgPath = '';
+      this.tmpImg = '';
+      this.previewSrc = '';
+      this.action = 'new';
       this.form.reset();
     } else {
       window.history.back();
@@ -281,11 +297,12 @@ export class ProductPageComponent implements OnInit {
   async deleteVariant(index: number) {
     const variant = this.productVariants[index];
     try {
-      await this.notificationService.alert({
-        title: 'Eliminar Variante de Producto',
-        message: `¿Estás seguro de que quieres eliminar la variante de producto ${variant?.name}?`,
+      await this.notificationService.confirm({
+        title: 'Eliminar variante',
+        message: `¿Seguro que quieres eliminar la variante «${variant?.name}»?`,
         danger: true,
-        acceptLabel: 'Eliminar',
+        acceptLabel: 'Sí, eliminar',
+        cancelLabel: 'Cancelar',
       });
       this.productVariants = this.productVariants.filter((_, i) => i !== index);
       this.product.variants = this.productVariants;
@@ -293,8 +310,8 @@ export class ProductPageComponent implements OnInit {
         await this.productService.updateById(this.product.id, this.product as IProduct);
       }
       this.notificationService.success({
-        header: 'Variante de Producto eliminada',
-        message: `La Variante de Producto ${variant?.name} ha sido eliminada correctamente`,
+        header: 'Variante eliminada',
+        message: `Se ha eliminado la variante «${variant?.name}».`,
       });
     } catch (error) {
 
@@ -315,7 +332,7 @@ export class ProductPageComponent implements OnInit {
     }
     this.form.controls.highPrice.setValue(highPrice || null);
     this.form.controls.lowPrice.setValue(lowPrice || null);
-    this.form.controls.avgPrice.setValue(((highPrice || 0) + (lowPrice || 0)) / 2 || null);
+    this.form.controls.avgPrice.setValue(roundMoney(((highPrice || 0) + (lowPrice || 0)) / 2) || null);
   }
 
   edit() {

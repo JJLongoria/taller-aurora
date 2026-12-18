@@ -83,15 +83,33 @@
             </div>
             <div class="col-auto">
                 <ul class="nav my-md-0 text-small"
-                    style="float: right; padding-right: 15px;">
+                    style="padding-right: 15px;">
                     <li>
-                        <!-- <a routerLink="help"
+                        <a routerLink="backups"
+                           class="nav-link text-secondary">
+                            <app-icon src="backup.svg"
+                                      [height]="20"
+                                      className="bi d-block mx-auto mb-1"></app-icon>
+                            Copias
+                        </a>
+                    </li>
+                    <li>
+                        <a routerLink="settings"
+                           class="nav-link text-secondary">
+                            <app-icon src="settings.svg"
+                                      [height]="20"
+                                      className="bi d-block mx-auto mb-1"></app-icon>
+                            Ajustes
+                        </a>
+                    </li>
+                    <li>
+                        <a routerLink="help"
                            class="nav-link text-secondary">
                             <app-icon src="help.svg"
                                       [height]="20"
                                       className="bi d-block mx-auto mb-1"></app-icon>
                             Ayuda
-                        </a> -->
+                        </a>
                     </li>
                 </ul>
             </div>

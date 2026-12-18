@@ -1,5 +1,7 @@
 import { ModuleWithProviders } from '@angular/core';
 import { Routes, Route, RouterModule } from '@angular/router';
+import { BackupsPageComponent } from './pages/backups-page/backups-page.component';
+import { SettingsPageComponent } from './pages/settings-page/settings-page.component';
 import { ClientPageComponent } from './pages/client-page/client-page.component';
 import { ClientsPageComponent } from './pages/clients-page/clients-page.component';
 import { HelpComponent } from './pages/help/help.component';
@@ -58,6 +60,9 @@ const appRoutes: Routes = [
     { path: 'sale/:action', component: SalePageComponent },
     { path: 'sale/:action/:id', component: SalePageComponent },
 
+    { path: 'backups', component: BackupsPageComponent },
+    { path: 'settings', component: SettingsPageComponent },
+
     {
         path: 'help', component: HelpComponent, children: [
             { path: '', component: IntroductionPageComponent },
@@ -74,4 +79,4 @@ const appRoutes: Routes = [
 ];
 
 export const appRoutingProviders: any[] = [];
-export const routing: ModuleWithProviders<Route> = RouterModule.forRoot(appRoutes);
+export const routing: ModuleWithProviders<Route> = RouterModule.forRoot(appRoutes, { useHash: true });

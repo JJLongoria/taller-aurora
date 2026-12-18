@@ -3,22 +3,26 @@
         <div id="winTitle">{{title}}</div>
         <div id="buttons">
             <div (click)="minimize($event)"
-                 id="minimize">
-                <span><app-icon src="chrome-minimize.svg"  alt="Mimimize" [height]="20"></app-icon></span>
+                 id="minimize"
+                 title="Minimizar">
+                <span><app-icon src="chrome-minimize.svg"  alt="Minimizar" [height]="20"></app-icon></span>
             </div>
             <div *ngIf="!maximized"
                  (click)="maximize($event)"
-                 id="maximize">
-                <span><app-icon src="chrome-maximize.svg"  alt="Maximize" [height]="20"></app-icon></span>
+                 id="maximize"
+                 title="Maximizar">
+                <span><app-icon src="chrome-maximize.svg"  alt="Maximizar" [height]="20"></app-icon></span>
             </div>
             <div *ngIf="maximized"
                  (click)="restore($event)"
-                 id="restore">
-                <span><app-icon src="chrome-restore.svg"  alt="Restore" [height]="20"></app-icon></span>
+                 id="restore"
+                 title="Restaurar tamaño">
+                <span><app-icon src="chrome-restore.svg"  alt="Restaurar tamaño" [height]="20"></app-icon></span>
             </div>
             <div (click)="close($event)"
-                 id="closeWindow">
-                <span><app-icon src="chrome-close.svg"  alt="Close" [height]="20"></app-icon></span>
+                 id="closeWindow"
+                 title="Cerrar">
+                <span><app-icon src="chrome-close.svg"  alt="Cerrar" [height]="20"></app-icon></span>
             </div>
         </div>
     </nav>

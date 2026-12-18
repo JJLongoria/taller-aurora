@@ -7,6 +7,7 @@ import { SelectItem } from 'src/app/inputs/select-input/select-input.component';
 import { CategoryService } from 'src/app/services/category.service';
 import { MaterialService } from 'src/app/services/material.service';
 import { NotificationService } from 'src/app/services/notification.service';
+import { OperationsService } from 'src/app/services/operations.service';
 import { IMaterial } from 'src/libs/types/material.interface';
 
 @Component({
@@ -146,6 +147,7 @@ export class MaterialsPageComponent implements OnInit {
     public readonly materialService: MaterialService,
     private readonly categoryService: CategoryService,
     private readonly notificationService: NotificationService,
+    private readonly operationsService: OperationsService,
     private readonly router: Router
   ) {
     materialService.onLoad.subscribe(() => {
@@ -217,17 +219,24 @@ export class MaterialsPageComponent implements OnInit {
 
   async deleteMaterial(id: string) {
     const material = this.materialService.findById(id);
+    const usedIn = this.operationsService.productsUsingMaterial(id).map((product) => `«${product.name}»`);
+    const message = usedIn.length === 0
+      ? `¿Seguro que quieres eliminar «${material?.name}»?`
+      : `«${material?.name}» se usa en ${usedIn.length === 1 ? 'el producto' : 'los productos'} ${usedIn.join(', ')}. `
+        + 'Si lo eliminas, su coste saldrá más barato de lo que es en realidad. '
+        + 'Si ya no lo compras, mejor márcalo como «Obsoleto / En Desuso» en vez de eliminarlo.';
     try {
-      await this.notificationService.alert({
+      await this.notificationService.confirm({
         title: 'Eliminar material',
-        message: `¿Estás seguro de que quieres eliminar el material ${material?.name}?`,
+        message,
         danger: true,
-        acceptLabel: 'Eliminar',
+        acceptLabel: 'Sí, eliminar',
+        cancelLabel: 'Cancelar',
       });
       this.materialService.deleteById(id);
       this.notificationService.success({
         header: 'Material eliminado',
-        message: `El material ${material?.name} ha sido eliminado correctamente`,
+        message: `Se ha eliminado «${material?.name}».`,
       });
       this.loadMaterials();
     } catch (error) {

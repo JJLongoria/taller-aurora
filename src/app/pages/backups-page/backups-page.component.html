@@ -1,0 +1,97 @@
+<app-page title="Copias de seguridad">
+    <div *ngIf="loading">
+        <app-spinner></app-spinner>
+    </div>
+    <div *ngIf="!loading">
+        <section class="backup-section">
+            <h2>Dónde están tus datos</h2>
+            <p>
+                Todo lo que guardas en la app está en esta carpeta de tu ordenador:
+            </p>
+            <p class="data-path"
+               data-testid="data-path">{{info?.root}}</p>
+            <app-button text="Abrir la carpeta"
+                        type="secondary"
+                        (onClick)="openDataFolder()"></app-button>
+        </section>
+
+        <section class="backup-section"
+                 *ngIf="info?.migration">
+            <h2>Tus datos de la versión antigua</h2>
+            <p>
+                Al abrir esta versión por primera vez traje tus datos desde <span class="data-path-inline">{{info?.migration?.from}}</span>.
+                Esa carpeta no se ha borrado.
+            </p>
+        </section>
+
+        <section class="backup-section">
+            <h2>Guardar una copia fuera del ordenador</h2>
+            <p>
+                Si el ordenador se estropea, las copias de esta carpeta se perderían con él.
+                De vez en cuando, mete un pendrive y guarda ahí una copia de todo (incluidas las fotos).
+            </p>
+            <app-button text="Copiar todo a un pendrive o carpeta..."
+                        type="primary"
+                        [disabled]="working"
+                        (onClick)="exportData()"></app-button>
+        </section>
+
+        <section class="backup-section">
+            <h2>Copias guardadas</h2>
+            <p>
+                Cada vez que abres la app se guarda una copia automáticamente (se conservan las 30 últimas).
+                Si algo sale mal, puedes volver a cualquiera de ellas.
+            </p>
+            <app-button text="Hacer una copia ahora"
+                        type="primary"
+                        [disabled]="working"
+                        (onClick)="createBackup()"></app-button>
+
+            <p class="mt-3"
+               *ngIf="backups.length === 0">
+                Todavía no hay copias. Se hará la primera cuando tengas datos guardados.
+            </p>
+            <table class="table table-dark table-hover mt-3"
+                   *ngIf="backups.length > 0"
+                   data-testid="backups-table">
+                <thead>
+                    <tr>
+                        <th>Fecha</th>
+                        <th>Tipo</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr *ngFor="let backup of backups; let first = first">
+                        <td>
+                            {{formatDate(backup.date)}}
+                            <span class="badge bg-success ms-2"
+                                  *ngIf="first">La más reciente</span>
+                        </td>
+                        <td>{{reasonLabels[backup.reason] || backup.reason}}</td>
+                        <td class="text-end">
+                            <app-button text="Restaurar"
+                                        type="warning"
+                                        size="small"
+                                        [outline]="true"
+                                        [disabled]="working"
+                                        (onClick)="restore(backup)"></app-button>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </section>
+
+        <section class="backup-section">
+            <h2>¿Usabas la versión antigua de la app?</h2>
+            <p>
+                Al abrirla por primera vez, la app busca sola los datos de la versión antigua.
+                Si no los encontró, puedes indicarle tú la carpeta donde estaba el programa antiguo.
+            </p>
+            <app-button text="Traer los datos de la versión antigua..."
+                        type="secondary"
+                        [disabled]="working"
+                        (onClick)="importLegacyData()"></app-button>
+        </section>
+    </div>
+</app-page>

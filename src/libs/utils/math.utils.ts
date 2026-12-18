@@ -1,3 +1,4 @@
+import { roundTo } from "src/libs/domain/numbers";
 import { CoreUtils } from "./core.utils";
 
 /**
@@ -13,10 +14,7 @@ export class MathUtils {
      * @returns {number} Returns a rounded number with the specified decimals
      */
     static round(number: number, decimalNumbers?: number): number {
-        if (!decimalNumbers) {
-            decimalNumbers = 2;
-        }
-        return Number((Math.round(Number(number + 'e' + decimalNumbers)) + 'e-' + decimalNumbers));
+        return roundTo(number, decimalNumbers ?? 2);
     }
 
     /**
@@ -56,7 +54,11 @@ export class MathUtils {
         if (!values || values.length === 0) {
             return undefined;
         }
-        return values.reduce((a, b) => { return CoreUtils.isObject(a) && field ? a[field] + b[field] : a + b }) / values.length;
+        const total = values.reduce((sum: number, value: any) => {
+            const number = field && CoreUtils.isObject(value) ? value[field] : value;
+            return sum + (Number(number) || 0);
+        }, 0);
+        return total / values.length;
     }
 
     static percentage(base: number, toCalculate: number) {

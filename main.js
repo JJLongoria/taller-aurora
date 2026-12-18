@@ -1,525 +1,250 @@
-// Modules to control application life and create native browser window
-const { app, BrowserWindow, ipcMain, dialog } = require('electron');
-const fs = require('fs');
+// Proceso principal de Electron: ventana, acceso a disco y copias de seguridad.
+const { app, BrowserWindow, ipcMain, dialog, screen, shell } = require('electron');
 const path = require('path');
-const os = require('os');
-
+const fs = require('fs');
+const crypto = require('crypto');
+const storage = require('./electron/storage');
 
 const DEBUG = false;
 
-const SRC_FOLDER = 'src';
-const DIST_FOLDER = 'dist';
-const ASSETS_FOLDER = 'assets';
-const IMG_FOLDER = 'img';
-const ICONS_FOLDER = 'icons';
-const DATA_FOLDER = './data';
-const MATERIALS_FILE = '/materials.json';
-const CATEGORIES_FILE = '/categories.json';
-const PURCHASES_FILE = '/purchases.json';
-const TOOLS_FILE = '/tools.json';
-const ORDERS_FILE = '/orders.json';
-const PRODUCTS_FILE = '/products.json';
-const PRODUCT_VARIANTS_FILE = '/product_variants.json';
-const CLIENTS_FILE = '/clients.json';
-const SALES_FILE = '/sales.json';
-const IMAGES_FOLDER = '/images';
+const MIN_WIDTH = 1024;
+const MIN_HEIGHT = 640;
+const IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'bmp', 'gif', 'webp', 'svg'];
+const INDEX_HTML = path.join(__dirname, 'dist', 'index.html');
 
+/** Nombre de la colección → nombre usado en los canales IPC (`loadMaterials`, `saveMaterials`...). */
+const CHANNEL_NAMES = {
+	materials: 'Materials',
+	categories: 'Categories',
+	purchases: 'Purchases',
+	tools: 'Tools',
+	orders: 'Orders',
+	products: 'Products',
+	clients: 'Clients',
+	sales: 'Sales',
+	settings: 'Settings',
+};
 
 let mainWindow;
+let paths;
+/** Resultado del arranque (migración, copia automática, errores) para mostrarlo en la app. */
+const startup = { migration: undefined, autoBackup: undefined, errors: [] };
+/** Colecciones que no se han podido leer en esta sesión: no se permite sobrescribirlas. */
+const unreadable = new Set();
+
+function prepareStorage() {
+	const root = storage.resolveRoot({
+		env: process.env,
+		isPackaged: app.isPackaged,
+		documentsDir: app.getPath('documents'),
+		appDir: __dirname,
+	});
+	paths = storage.getPaths(root);
+	storage.ensureDirs(paths);
+
+	if (!storage.hasData(paths)) {
+		const candidates = [
+			path.join(path.dirname(process.execPath), 'data'),
+			path.join(process.cwd(), 'data'),
+		];
+		// La versión nueva puede estar en otra carpeta que la antigua: se buscan sus datos en los sitios habituales.
+		// Solo con la app instalada y sin TALLER_DATA_DIR, para no recorrer el disco en desarrollo ni en los tests.
+		if (app.isPackaged && !process.env.TALLER_DATA_DIR) {
+			const bases = ['desktop', 'downloads', 'documents', 'home'].map((name) => {
+				try { return app.getPath(name); } catch { return ''; }
+			});
+			candidates.push(...storage.findDataFolders(bases, { maxDepth: 3 }));
+		}
+		const legacy = storage.findLegacyDataDir(candidates, paths);
+		if (legacy) {
+			try {
+				startup.migration = storage.migrateLegacyData(paths, legacy);
+				log('Datos migrados desde', legacy, startup.migration);
+			} catch (error) {
+				startup.errors.push(`No se han podido traer los datos de ${legacy}: ${error.message}`);
+			}
+		}
+	}
+
+	try {
+		startup.autoBackup = storage.createBackup(paths, { reason: 'auto' });
+	} catch (error) {
+		startup.errors.push(`No se ha podido hacer la copia de seguridad automática: ${error.message}`);
+	}
+}
 
 function createWindow() {
-	// Create the browser window.
+	const { width: screenWidth, height: screenHeight } = screen.getPrimaryDisplay().workAreaSize;
 	mainWindow = new BrowserWindow({
-		width: 1200,
-		height: 900,
-		minHeight: 900,
-		minWidth: 1200,
+		width: Math.max(MIN_WIDTH, Math.min(1280, screenWidth)),
+		height: Math.max(MIN_HEIGHT, Math.min(900, screenHeight)),
+		minWidth: MIN_WIDTH,
+		minHeight: MIN_HEIGHT,
+		show: false,
+		backgroundColor: '#212529',
 		webPreferences: {
 			nodeIntegration: true,
 			contextIsolation: false,
 		},
-		icon: path.join(__dirname, DIST_FOLDER, ASSETS_FOLDER, IMG_FOLDER, ICONS_FOLDER, 'icon.png'),
+		icon: path.join(__dirname, 'dist', 'assets', 'img', 'icons', 'icon.png'),
 		frame: false,
-		autoHideMenuBar: false,
-
 	});
 
-	// and load the index.html of the app.
-	mainWindow.loadFile(path.join(__dirname, DIST_FOLDER, 'index.html'));
+	mainWindow.once('ready-to-show', () => {
+		if (process.env.TALLER_NO_MAXIMIZE !== '1') {
+			mainWindow.maximize();
+		}
+		mainWindow.show();
+	});
+	mainWindow.on('maximize', () => mainWindow.webContents.send('window-maximized', true));
+	mainWindow.on('unmaximize', () => mainWindow.webContents.send('window-maximized', false));
 
-	// Open the DevTools.
+	// Con <base href="./"> y rutas con «#», la URL queda como «dist/#/pantalla» (sin index.html).
+	// Recargar (Ctrl+R) intentaría abrir la carpeta y dejaría la ventana en blanco: se vuelve a cargar la app.
+	mainWindow.webContents.on('did-fail-load', (event, code, description, url, isMainFrame) => {
+		if (isMainFrame && url.startsWith('file:') && !url.split('#')[0].endsWith('index.html')) {
+			loadApp(decodeURIComponent(new URL(url).hash.replace(/^#/, '')));
+		}
+	});
+
+	loadApp();
+
 	if (DEBUG) {
 		mainWindow.webContents.openDevTools({ mode: 'detach' });
 	}
 }
 
-
-/**
- * Method to check if file or folder exists on the system
- * @param {string} fileOFolderPath path to check
- * 
- * @returns {boolean} true if exists, false in otherwise
- */
-function isExists(fileOFolderPath) {
-	return fs.existsSync(fileOFolderPath);
+/** @param {string} [route] pantalla de la app, por ejemplo «/backups» */
+function loadApp(route) {
+	return mainWindow.loadFile(INDEX_HTML, route ? { hash: route } : undefined);
 }
 
-/**
- * Method to check if the path is a Directory path (and exists)
- * @param {string} folderPath path to check
- * 
- * @returns {boolean} true if is a directory, false in otherwise
- */
-function isDirectory(folderPath) {
-	return FileChecker.isExists(folderPath) && fs.statSync(folderPath).isDirectory();
-}
-
-/**
- * Method to check if the path is a File path (and exists)
- * @param {string} filePath path to check
- * 
- * @returns {boolean} true if is a file, false in otherwise
- */
-function isFile(filePath) {
-	return FileChecker.isExists(filePath) && fs.statSync(filePath).isFile();
-}
-
-function getFileExtension(file) {
-	return path.extname(file);
-}
-
-/**
- * Method to read a file synchronously
- * @param {string} filePath file to read
- * 
- * @returns {string} Return the file content
- */
-function readFileSync(filePath) {
-	return fs.readFileSync(filePath, 'utf8');
-}
-
-/**
- * Method to read a file asynchronously
- * @param {string} filePath file to read
- * @param {Function} callback callback function to call when read operation finish. Use it to get the file content
- */
-function readFile(filePath, callback) {
-	fs.readFile(filePath, 'utf8', callback);
-}
-
-/**
- * Method to create files asynchronously
- * @param {string} path path to save the file
- * @param {string} content content to write into the file
- * @param {Function} [callback] callback function to handle the end of write
- */
-function createFile(path, content, callback) {
-	fs.writeFile(path, content, (err) => {
-		if (callback) {
-			callback.call(this, err);
-		}
-	});
-}
-
-/**
- * Method to create files synchronously
- * @param {string} path path to save the file
- * @param {string} content content to write into the file
- */
-function createFileSync(path, content) {
-	fs.writeFileSync(path, content);
-}
-
-/**
- * Method to create folders synchronously (create the entire folders path if is needed)
- * @param {string} folderPath folder to create
- */
-function createFolderSync(folderPath) {
-	fs.mkdirSync(folderPath, { recursive: true });
-}
-
-/**
- * Method to delete and entire folder (and all subfolders)
- * @param {string} pathToDelete folder to delete
- */
-function deleteFs(pathToDelete) {
-	if (fs.existsSync(pathToDelete)) {
-		if (fs.lstatSync(pathToDelete).isDirectory()) {
-			fs.readdirSync(pathToDelete).forEach(function (entry) {
-				var entry_path = path.join(pathToDelete, entry);
-				if (fs.lstatSync(entry_path).isDirectory()) {
-					FileWriter.delete(entry_path);
-				} else {
-					fs.unlinkSync(entry_path);
-				}
-			});
-			fs.rmdirSync(pathToDelete);
-		} else {
-			fs.unlinkSync(pathToDelete);
-		}
+function log(...args) {
+	if (DEBUG || !app.isPackaged) {
+		console.log('[taller]', ...args);
 	}
 }
 
-function copyFileSync(sourcePath, targetPath) {
-	fs.copyFileSync(sourcePath, targetPath);
-}
+app.whenReady().then(() => {
+	try {
+		prepareStorage();
+	} catch (error) {
+		dialog.showErrorBox('El Taller de Aurora', `No se ha podido preparar la carpeta de datos:\n\n${error.message}`);
+		app.quit();
+		return;
+	}
+	registerHandlers();
+	createWindow();
+});
 
-function readDirSync(folderPath, filters) {
-	let folderContent = fs.readdirSync(folderPath);
-	if (filters) {
-		let result = [];
-		for (const contentPath of folderContent) {
-			let fullPath = folderPath + '/' + contentPath;
-			if (filters.onlyFolders && FileChecker.isDirectory(fullPath)) {
-				result.push((filters && filters.absolutePath) ? fullPath : contentPath);
-			} else if (filters.onlyFiles) {
-				if (FileChecker.isFile(fullPath)) {
-					if (filters.extensions && filters.extensions.length > 0) {
-						if (filters.extensions.includes(path.extname((filters && filters.absolutePath) ? fullPath : contentPath))) {
-							result.push((filters && filters.absolutePath) ? fullPath : contentPath);
-						}
-					} else {
-						result.push((filters && filters.absolutePath) ? fullPath : contentPath);
-					}
-				}
-			} else {
-				if (filters.extensions && filters.extensions.length > 0) {
-					if (filters.extensions.includes(path.extname((filters && filters.absolutePath) ? fullPath : contentPath))) {
-						result.push((filters && filters.absolutePath) ? fullPath : contentPath);
-					}
-				} else {
-					result.push((filters && filters.absolutePath) ? fullPath : contentPath);
-				}
+app.on('window-all-closed', () => {
+	app.quit();
+});
+
+function registerHandlers() {
+	// Ventana
+	ipcMain.handle('minimize', () => mainWindow.minimize());
+	ipcMain.handle('maximize', () => mainWindow.maximize());
+	ipcMain.handle('restore', () => mainWindow.unmaximize());
+	ipcMain.handle('close', () => mainWindow.close());
+	ipcMain.handle('isMaximized', () => mainWindow.isMaximized());
+
+	// Datos: un par load/save por colección
+	for (const [collection, channel] of Object.entries(CHANNEL_NAMES)) {
+		ipcMain.handle(`load${channel}`, () => {
+			try {
+				const items = storage.readCollection(paths, collection);
+				unreadable.delete(collection);
+				return items;
+			} catch (error) {
+				unreadable.add(collection);
+				log(error.message);
+				throw error;
 			}
-		}
-		return result;
-	} else {
-		return folderContent;
-	}
-}
-
-function replace(str, replace, replacement) {
-	return str.split(replace).join(replacement);
-}
-
-/**
- * Method to get the file name from a path
- * @param {string} filePath path to process
- * @param {string} [extension] file extension to remove
- * 
- * @returns {string} Returns the file name
- */
-function getBasename(filePath, extension) {
-	return path.basename(filePath, extension);
-}
-
-/**
- * Method to get an absolute path from a file or folder path and replace \\ characters with /
- * @param {string} filePath path to process
- * 
- * @returns {string} Returns the absolute file path
- */
-function getAbsolutePath(filePath) {
-	return replace(path.resolve(filePath), '\\', '/');
-}
-
-/**
- * Method to get the directory name from a path
- * @param {string} filePath path to process
- * 
- * @returns {string} Return the folder name
- */
-function getDirname(filePath) {
-	return replace(path.dirname(filePath), '\\', '/');
-}
-
-/**
- * Method to remove a file extension from file path
- * @param {string} file file to process
- * 
- * @returns {string} Returns the path without extension file
- */
-function removeFileExtension(file) {
-	return file.split('.').slice(0, -1).join('.');
-}
-
-/**
- * Method to get the User Home Directory
- */
-function getHomeDir() {
-	return getAbsolutePath(os.homedir());
-}
-
-async function openFileDialog(multiSelect, defaultPath, filters) {
-	if (multiSelect) {
-		return dialog.showOpenDialog({
-			properties: ["openFile", "multiSelections"],
-			defaultPath: defaultPath,
-			filters: filters
+		});
+		ipcMain.handle(`save${channel}`, (event, items) => {
+			if (unreadable.has(collection)) {
+				throw new Error(`No se guarda ${collection} porque no se pudo leer al arrancar (para no perder datos).`);
+			}
+			storage.writeCollection(paths, collection, items);
 		});
 	}
-	return dialog.showOpenDialog({
-		properties: ["openFile"],
-		defaultPath: defaultPath,
-		filters: filters
+
+	// Información de arranque y carpeta de datos
+	ipcMain.handle('getDataInfo', () => ({
+		hasData: storage.hasData(paths),
+		root: paths.root,
+		dataDir: paths.data,
+		backupsDir: paths.backups,
+		migration: startup.migration,
+		autoBackup: startup.autoBackup,
+		errors: startup.errors,
+	}));
+	ipcMain.handle('openDataFolder', () => shell.openPath(paths.root));
+
+	// Copias de seguridad
+	ipcMain.handle('listBackups', () => storage.listBackups(paths));
+	ipcMain.handle('createBackup', () => storage.createBackup(paths, { reason: 'manual' }));
+	ipcMain.handle('restoreBackup', (event, id) => {
+		const result = storage.restoreBackup(paths, String(id));
+		unreadable.clear();
+		// Volver a cargar la app para que todas las pantallas lean los datos restaurados.
+		setTimeout(() => loadApp('/backups'), 300);
+		return result;
+	});
+	ipcMain.handle('exportData', async () => {
+		const result = await dialog.showOpenDialog(mainWindow, {
+			title: 'Elige dónde guardar la copia (por ejemplo, un pendrive)',
+			buttonLabel: 'Guardar la copia aquí',
+			properties: ['openDirectory', 'createDirectory'],
+		});
+		if (result.canceled || result.filePaths.length === 0) {
+			return undefined;
+		}
+		return storage.exportData(paths, result.filePaths[0]);
+	});
+
+	ipcMain.handle('importLegacyData', async () => {
+		const result = await dialog.showOpenDialog(mainWindow, {
+			title: 'Elige la carpeta de la versión antigua (o su carpeta «data»)',
+			buttonLabel: 'Traer los datos de aquí',
+			defaultPath: app.getPath('desktop'),
+			properties: ['openDirectory'],
+		});
+		if (result.canceled || result.filePaths.length === 0) {
+			return { canceled: true };
+		}
+		const legacyDir = storage.resolveLegacyDataDir(result.filePaths[0]);
+		if (!legacyDir) {
+			return { notFound: true, folder: result.filePaths[0] };
+		}
+		const safetyBackup = storage.createBackup(paths, { reason: 'antes-de-importar' });
+		const report = storage.migrateLegacyData(paths, legacyDir, { replace: true });
+		unreadable.clear();
+		setTimeout(() => loadApp('/backups'), 300);
+		return { report, safetyBackup };
+	});
+
+	// Imágenes
+	ipcMain.handle('selectImage', async () => {
+		const result = await dialog.showOpenDialog(mainWindow, {
+			title: 'Elige una foto',
+			defaultPath: app.getPath('pictures'),
+			properties: ['openFile'],
+			filters: [{ name: 'Imágenes', extensions: IMAGE_EXTENSIONS }],
+		});
+		if (result.canceled || result.filePaths.length === 0) {
+			return undefined;
+		}
+		const source = result.filePaths[0];
+		const target = path.join(paths.images, crypto.randomUUID() + path.extname(source).toLowerCase());
+		fs.copyFileSync(source, target);
+		return storage.toForwardSlashes(target);
+	});
+	ipcMain.handle('deleteFile', (event, file) => {
+		// Solo se pueden borrar fotos de la carpeta de imágenes de la app.
+		if (typeof file === 'string' && file && storage.isInside(file, paths.images) && fs.existsSync(file)) {
+			fs.unlinkSync(file);
+		}
 	});
 }
-
-async function openFolderDialog(defaultPath) {
-	return dialog.showOpenDialog({
-		properties: ['openDirectory'],
-		defaultPath: defaultPath,
-	});
-}
-
-async function openSaveFileDialog(defaultPath, filters) {
-	return dialog.showSaveDialog({
-		defaultPath: defaultPath,
-		filters: filters
-	});
-}
-
-// This method will be called when Electron has finished
-// initialization and is ready to create browser windows.
-// Some APIs can only be used after this event occurs.
-app.whenReady().then(() => {
-	createWindow();
-	app.on('activate', function () {
-		// On macOS it's common to re-create a window in the app when the
-		// dock icon is clicked and there are no other windows open.
-		if (BrowserWindow.getAllWindows().length === 0) {
-			createWindow();
-		}
-	})
-});
-
-// Quit when all windows are closed, except on macOS. There, it's common
-// for applications and their menu bar to stay active until the user quits
-// explicitly with Cmd + Q.
-app.on('window-all-closed', function () {
-	if (process.platform !== 'darwin') {
-		app.quit()
-	}
-});
-
-ipcMain.handle('minimize', (event, ...args) => {
-	console.log('minimize');
-	mainWindow.minimize();
-});
-ipcMain.handle('maximize', (event, ...args) => {
-	console.log('maximize');
-	mainWindow.maximize();
-});
-ipcMain.handle('restore', (event, ...args) => {
-	console.log('restore');
-	mainWindow.unmaximize();
-});
-ipcMain.handle('close', (event, ...args) => {
-	console.log('close');
-	mainWindow.close();
-});
-ipcMain.handle('readFile', (event, ...args) => {
-	console.log('readFile');
-	return readFileSync(args[0]);
-});
-ipcMain.handle('writeFile', (event, ...args) => {
-	console.log('writeFile');
-	return createFileSync(args[0], args[1]);
-});
-ipcMain.handle('isExists', (event, ...args) => {
-	console.log('isExists');
-	return isExists(args[0]);
-});
-ipcMain.handle('watchFile', async (event, ...args) => {
-	console.log('watchFile');
-	if (args[0]) {
-		if (isExists(args[0])) {
-			fs.watchFile(args[0], { interval: 1000 }, (currStat, prevStat) => {
-				mainWindow.webContents.send(args[1]);
-			});
-		}
-	}
-});
-ipcMain.handle('watchFolder', async (event, ...args) => {
-	console.log('watchFolder');
-	if (args[0]) {
-		if (isExists(args[0])) {
-			fs.watch(args[0], { interval: 1000 }, (eventType, fileName) => {
-				mainWindow.webContents.send(args[1]);
-			});
-		}
-	}
-});
-
-ipcMain.handle('selectImage', async (event, ...args) => {
-	console.log('selectImage');
-	const result = await openFileDialog(false, getHomeDir(), [
-		{ name: 'Fichero de Imagen', extensions: ['jpg', 'jpeg', 'svg', 'png', 'bmp'] },
-	]);
-	if (result && !result.canceled && result.filePaths.length > 0) {
-		const file = result.filePaths[0];
-		const imgFolder = DATA_FOLDER + IMAGES_FOLDER;
-		if (!isExists(imgFolder)) {
-			createFolderSync(imgFolder);
-		}
-		const fileName = args[0] + getFileExtension(file);
-		copyFileSync(file, imgFolder + '/' + fileName);
-		const absPath = getAbsolutePath(imgFolder + '/' + fileName);
-		return absPath;
-	}
-	return undefined;
-});
-ipcMain.handle('deleteFile', async (event, ...args) => {
-	console.log('selectImage');
-	const file = args[0];
-	if (file && isExists(file)) {
-		deleteFs(file);
-	}
-});
-
-
-
-ipcMain.handle('loadMaterials', (event, ...args) => {
-	console.log('loadMaterials');
-	const file = DATA_FOLDER + MATERIALS_FILE;
-	if (isExists(file)) {
-		const materialsData = readFileSync(file);
-		return JSON.parse(materialsData);
-	}
-	return [];
-});
-ipcMain.handle('saveMaterials', (event, ...args) => {
-	console.log('saveMaterials');
-	if (!isExists(DATA_FOLDER)) {
-		createFolderSync(DATA_FOLDER);
-	}
-	createFileSync(DATA_FOLDER + MATERIALS_FILE, JSON.stringify(args[0], null, 2));
-});
-ipcMain.handle('loadCategories', (event, ...args) => {
-	console.log('loadCategories');
-	const file = DATA_FOLDER + CATEGORIES_FILE;
-	if (isExists(file)) {
-		const materialsData = readFileSync(file);
-		return JSON.parse(materialsData);
-	}
-	return [];
-});
-ipcMain.handle('saveCategories', (event, ...args) => {
-	console.log('saveCategories');
-	if (!isExists(DATA_FOLDER)) {
-		createFolderSync(DATA_FOLDER);
-	}
-	createFileSync(DATA_FOLDER + CATEGORIES_FILE, JSON.stringify(args[0], null, 2));
-});
-ipcMain.handle('loadPurchases', (event, ...args) => {
-	console.log('loadPurchases');
-	const file = DATA_FOLDER + PURCHASES_FILE;
-	if (isExists(file)) {
-		const materialsData = readFileSync(file);
-		return JSON.parse(materialsData);
-	}
-	return [];
-});
-ipcMain.handle('savePurchases', (event, ...args) => {
-	console.log('savePurchases');
-	if (!isExists(DATA_FOLDER)) {
-		createFolderSync(DATA_FOLDER);
-	}
-	createFileSync(DATA_FOLDER + PURCHASES_FILE, JSON.stringify(args[0], null, 2));
-});
-ipcMain.handle('loadTools', (event, ...args) => {
-	console.log('loadTools');
-	const file = DATA_FOLDER + TOOLS_FILE;
-	if (isExists(file)) {
-		const materialsData = readFileSync(file);
-		return JSON.parse(materialsData);
-	}
-	return [];
-});
-ipcMain.handle('saveTools', (event, ...args) => {
-	console.log('saveTools');
-	if (!isExists(DATA_FOLDER)) {
-		createFolderSync(DATA_FOLDER);
-	}
-	createFileSync(DATA_FOLDER + TOOLS_FILE, JSON.stringify(args[0], null, 2));
-});
-ipcMain.handle('loadOrders', (event, ...args) => {
-	console.log('loadOrders');
-	const file = DATA_FOLDER + ORDERS_FILE;
-	if (isExists(file)) {
-		const materialsData = readFileSync(file);
-		return JSON.parse(materialsData);
-	}
-	return [];
-});
-ipcMain.handle('saveOrders', (event, ...args) => {
-	console.log('saveOrders');
-	if (!isExists(DATA_FOLDER)) {
-		createFolderSync(DATA_FOLDER);
-	}
-	createFileSync(DATA_FOLDER + ORDERS_FILE, JSON.stringify(args[0], null, 2));
-});
-ipcMain.handle('loadProducts', (event, ...args) => {
-	console.log('loadProducts');
-	const file = DATA_FOLDER + PRODUCTS_FILE;
-	if (isExists(file)) {
-		const materialsData = readFileSync(file);
-		return JSON.parse(materialsData);
-	}
-	return [];
-});
-ipcMain.handle('saveProducts', (event, ...args) => {
-	console.log('saveProducts');
-	if (!isExists(DATA_FOLDER)) {
-		createFolderSync(DATA_FOLDER);
-	}
-	createFileSync(DATA_FOLDER + PRODUCTS_FILE, JSON.stringify(args[0], null, 2));
-});
-ipcMain.handle('loadClients', (event, ...args) => {
-	console.log('loadClients');
-	const file = DATA_FOLDER + CLIENTS_FILE;
-	if (isExists(file)) {
-		const materialsData = readFileSync(file);
-		return JSON.parse(materialsData);
-	}
-	return [];
-});
-ipcMain.handle('saveClients', (event, ...args) => {
-	console.log('saveClients');
-	if (!isExists(DATA_FOLDER)) {
-		createFolderSync(DATA_FOLDER);
-	}
-	createFileSync(DATA_FOLDER + CLIENTS_FILE, JSON.stringify(args[0], null, 2));
-});
-ipcMain.handle('loadSales', (event, ...args) => {
-	console.log('loadSales');
-	const file = DATA_FOLDER + SALES_FILE;
-	if (isExists(file)) {
-		const materialsData = readFileSync(file);
-		return JSON.parse(materialsData);
-	}
-	return [];
-});
-ipcMain.handle('saveSales', (event, ...args) => {
-	console.log('saveSales');
-	if (!isExists(DATA_FOLDER)) {
-		createFolderSync(DATA_FOLDER);
-	}
-	createFileSync(DATA_FOLDER + SALES_FILE, JSON.stringify(args[0], null, 2));
-});
-ipcMain.handle('loadVariants', (event, ...args) => {
-	console.log('loadVariants');
-	const file = DATA_FOLDER + PRODUCT_VARIANTS_FILE;
-	if (isExists(file)) {
-		const materialsData = readFileSync(file);
-		return JSON.parse(materialsData);
-	}
-	return [];
-});
-ipcMain.handle('saveVariants', (event, ...args) => {
-	console.log('saveVariants');
-	if (!isExists(DATA_FOLDER)) {
-		createFolderSync(DATA_FOLDER);
-	}
-	createFileSync(DATA_FOLDER + PRODUCT_VARIANTS_FILE, JSON.stringify(args[0], null, 2));
-});

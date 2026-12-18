@@ -6,6 +6,7 @@ import { calculateMaxPages } from 'src/app/components/pagination/pagination.comp
 import { SelectItem } from 'src/app/inputs/select-input/select-input.component';
 import { ClientService } from 'src/app/services/client.service';
 import { NotificationService } from 'src/app/services/notification.service';
+import { OperationsService } from 'src/app/services/operations.service';
 import { OrderService } from 'src/app/services/order.service';
 import { IOrder } from 'src/libs/types/order.interface';
 
@@ -142,6 +143,7 @@ export class OrdersPageComponent implements OnInit {
     public readonly orderService: OrderService,
     private readonly clientService: ClientService,
     private readonly notificationService: NotificationService,
+    private readonly operationsService: OperationsService,
     private readonly router: Router
   ) {
     orderService.onLoad.subscribe(() => {
@@ -166,7 +168,7 @@ export class OrdersPageComponent implements OnInit {
     } else if (event.action.name === 'edit') {
       this.router.navigate(['/order/edit', event.row.id]);
     } else if (event.action.name === 'delete') {
-      this.deleteMaterial(event.row.id);
+      this.deleteOrder(event.row.id);
     }
   }
 
@@ -186,19 +188,20 @@ export class OrdersPageComponent implements OnInit {
     this.loadOrders();
   }
 
-  async deleteMaterial(id: string) {
+  async deleteOrder(id: string) {
     const order = this.orderService.findById(id);
     try {
-      await this.notificationService.alert({
-        title: 'Eliminar Encargo',
-        message: `¿Estás seguro de que quieres eliminar el encargo ${order?.id}?`,
+      await this.notificationService.confirm({
+        title: 'Eliminar encargo',
+        message: `¿Seguro que quieres eliminar el encargo ${order?.name}?`,
         danger: true,
-        acceptLabel: 'Eliminar',
+        acceptLabel: 'Sí, eliminar',
+        cancelLabel: 'Cancelar',
       });
-      this.orderService.deleteById(id);
+      this.operationsService.deleteOrder(id);
       this.notificationService.success({
         header: 'Encargo eliminado',
-        message: `El encargo ${order?.id} ha sido eliminado correctamente`,
+        message: `Se ha eliminado el encargo ${order?.name}.`,
       });
       this.loadOrders();
     } catch (error) {

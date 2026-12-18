@@ -107,12 +107,11 @@
                     <div class="col-12 mt-2">
                         <h2>Compras del Material</h2>
                     </div>
-                    <!-- <div class="col-12">
-                        <app-button text="Registrar Compra"
+                    <div class="col-12 mb-2">
+                        <app-button text="Registrar una compra de este material"
                                     type="primary"
-                                    (onClick)="newPurchase()"
-                                    [disabled]="isViewAction"></app-button>
-                    </div>-->
+                                    (onClick)="newPurchase()"></app-button>
+                    </div>
                     <div class="col-12"
                          *ngIf="purchases.length > 0"
                          style="max-height: 300px;">
@@ -160,5 +159,4 @@
     </form>
 </app-page>
 <app-category-modal #categoryModal></app-category-modal>
-<app-purchase-modal #purchaseModal></app-purchase-modal>
 <app-image-viewer-modal #imageViewerModal></app-image-viewer-modal>

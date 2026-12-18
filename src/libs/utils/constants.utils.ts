@@ -1,4 +1,5 @@
 import { SelectItem } from "src/app/inputs/select-input/select-input.component";
+import { SCALES as DOMAIN_SCALES } from "src/libs/domain/units";
 
 export const MATERIAL_PRICE_CALCULATION: any = {
     g: {
@@ -65,9 +66,9 @@ export const PURCHASE_PRICE_CALCULATION: any = {
         material: '€/Metro',
         materialValue: 'm',
     },
-    'u/m': {
+    'm/u': {
         label: 'Metros/Unidad',
-        value: 'u/m',
+        value: 'm/u',
         material: '€/Metro',
         materialValue: 'm',
     },
@@ -77,112 +78,16 @@ export const PURCHASE_PRICE_CALCULATION: any = {
         material: '€/Metro cuadrado',
         materialValue: 'm2',
     },
-    'u/m2': {
+    'm2/u': {
         label: 'Metros cuadrados/Unidad',
-        value: 'u/m2',
+        value: 'm2/u',
         material: '€/Metro cuadrado',
         materialValue: 'm2',
     },
 }
 
-export const SCALES: any = {
-    g: {
-        mg: {
-            label: 'Miligramos',
-            multiplier: 0.001,
-        },
-        cg: {
-            label: 'Centigramos',
-            multiplier: 0.01,
-        },
-        dg: {
-            label: 'Decigramos',
-            multiplier: 0.1,
-        },
-        g: {
-            label: 'Gramos',
-            multiplier: 1,
-        },
-        dag: {
-            label: 'Decagramos',
-            multiplier: 10,
-        },
-        hg: {
-            label: 'Hectogramos',
-            multiplier: 100,
-        },
-        kg: {
-            label: 'Kilogramos',
-            multiplier: 1000,
-        },
-    },
-    l: {
-        ml: {
-            label: 'Mililitros',
-            multiplier: 0.001,
-        },
-        cl: {
-            label: 'Centilitros',
-            multiplier: 0.01,
-        },
-        dl: {
-            label: 'Decilitros',
-            multiplier: 0.1,
-        },
-        l: {
-            label: 'Litros',
-            multiplier: 1,
-        },
-    },
-    m: {
-        mm: {
-            label: 'Milimetros',
-            multiplier: 0.001,
-        },
-        cm: {
-            label: 'Centimetros',
-            multiplier: 0.01,
-        },
-        dm: {
-            label: 'Decimetros',
-            multiplier: 0.1,
-        },
-        m: {
-            label: 'Metros',
-            multiplier: 1,
-        },
-        dam: {
-            label: 'Decametros',
-            multiplier: 10,
-        },
-        hm: {
-            label: 'Hectometros',
-            multiplier: 100,
-        },
-        km: {
-            label: 'Kilometros',
-            multiplier: 1000,
-        },
-    },
-    m2: {
-        mm2: {
-            label: 'Milimetros Cuadrados',
-            multiplier: 0.000001,
-        },
-        cm2: {
-            label: 'Centimetros Cuadrados',
-            multiplier: 0.0001,
-        },
-        dm2: {
-            label: 'Decimetros Cuadrados',
-            multiplier: 0.01,
-        },
-        m2: {
-            label: 'Metros Cuadrados',
-            multiplier: 1,
-        },
-    },
-};
+/** Escalas de cada unidad (kg, ml, cm...). Viven en el núcleo de dominio; aquí se reexportan para las pantallas. */
+export const SCALES: any = DOMAIN_SCALES;
 
 export const getPurchasePriceCalculation = (): SelectItem[] => {
     return Object.keys(PURCHASE_PRICE_CALCULATION).map(option => ({

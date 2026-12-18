@@ -5,6 +5,7 @@ import { ColumnDefinition, RowActionEvent } from 'src/app/components/datatable/d
 import { calculateMaxPages } from 'src/app/components/pagination/pagination.component';
 import { SelectItem } from 'src/app/inputs/select-input/select-input.component';
 import { NotificationService } from 'src/app/services/notification.service';
+import { OperationsService } from 'src/app/services/operations.service';
 import { ToolService } from 'src/app/services/tool.service';
 import { ITool } from 'src/libs/types/tool.interface';
 
@@ -143,6 +144,7 @@ export class ToolsPageComponent implements OnInit {
   constructor(
     public readonly toolService: ToolService,
     private readonly notificationService: NotificationService,
+    private readonly operationsService: OperationsService,
     private readonly router: Router
   ) {
     toolService.onLoad.subscribe(() => {
@@ -198,17 +200,24 @@ export class ToolsPageComponent implements OnInit {
 
   async deleteTool(id: string) {
     const tool = this.toolService.findById(id);
+    const usedIn = this.operationsService.productsUsingTool(id).map((product) => `«${product.name}»`);
+    const message = usedIn.length === 0
+      ? `¿Seguro que quieres eliminar «${tool?.name}»?`
+      : `«${tool?.name}» se usa en ${usedIn.length === 1 ? 'el producto' : 'los productos'} ${usedIn.join(', ')}. `
+        + 'Si la eliminas, su coste dejará de incluirla. '
+        + 'Si está rota o ya no la usas, mejor márcala como «Rota / En Desuso» en vez de eliminarla.';
     try {
-      await this.notificationService.alert({
+      await this.notificationService.confirm({
         title: 'Eliminar herramienta',
-        message: `¿Estás seguro de que quieres eliminar la herramienta ${tool?.name}?`,
+        message,
         danger: true,
-        acceptLabel: 'Eliminar',
+        acceptLabel: 'Sí, eliminar',
+        cancelLabel: 'Cancelar',
       });
       this.toolService.deleteById(id);
       this.notificationService.success({
         header: 'Herramienta eliminada',
-        message: `La herramienta ${tool?.name} ha sido eliminada correctamente`,
+        message: `Se ha eliminado «${tool?.name}».`,
       });
       this.loadTools();
     } catch (error) {

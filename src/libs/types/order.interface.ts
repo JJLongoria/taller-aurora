@@ -22,6 +22,8 @@ export interface IOrder {
     profit: number;
     deliveryDate?: Date;
     estimatedDeliveryDate: Date;
+    /** Al entregarlo se descontaron del almacén los materiales de sus piezas (para no hacerlo dos veces). */
+    productionRegistered?: boolean;
 }
 
 export type IOrderInput = PartialBy<IOrder, 'id' | 'description' | 'name' | 'number'>;

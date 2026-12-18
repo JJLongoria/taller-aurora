@@ -162,16 +162,17 @@ export class ProductsPageComponent implements OnInit {
   async deleteProduct(id: string) {
     const product = this.productService.findById(id);
     try {
-      await this.notificationService.alert({
+      await this.notificationService.confirm({
         title: 'Eliminar producto',
-        message: `¿Estás seguro de que quieres eliminar el producto ${product?.name}?`,
+        message: `¿Seguro que quieres eliminar «${product?.name}» y todas sus variantes?`,
         danger: true,
-        acceptLabel: 'Eliminar',
+        acceptLabel: 'Sí, eliminar',
+        cancelLabel: 'Cancelar',
       });
       this.productService.deleteById(id);
       this.notificationService.success({
-        header: 'Producto eliminada',
-        message: `El Producto ${product?.name} ha sido eliminada correctamente`,
+        header: 'Producto eliminado',
+        message: `Se ha eliminado «${product?.name}».`,
       });
       this.loadProducts();
     } catch (error) {
