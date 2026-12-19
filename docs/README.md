@@ -22,7 +22,7 @@ Lo siguiente es la [entrega](plan.md#entrega): darle a tu madre la app ([cómo](
 
 **Todavía no se entrega:** la app se le da a tu madre cuando esté pulida. Lo que no puede fallar es traer los datos de la versión antigua (la carpeta `data/`). Eso lo comprueban las pruebas E2E y las de la app empaquetada, en cada pull request y en cada cambio en `main`. **Desde que la tenga instalada, lo que llegue a `main` le llega a ella.**
 
-**Tests:** `npm test` (281 unitarios), `npm run test:e2e` (30 de extremo a extremo) y `npm run test:paquete` (4 de la app empaquetada, también una actualización), todos en verde en tu ordenador. Las capturas de la ayuda se rehacen con `npm run capturas-ayuda`. Publicar: lo hace GitHub al llegar un cambio a `main` ([cómo](desarrollo.md#publicar-una-versión-nueva)).
+**Tests:** `npm test` (282 unitarios), `npm run test:e2e` (30 de extremo a extremo) y `npm run test:paquete` (4 de la app empaquetada, también una actualización), todos en verde en tu ordenador. Las capturas de la ayuda se rehacen con `npm run capturas-ayuda`. Publicar: lo hace GitHub al llegar un cambio a `main` ([cómo](desarrollo.md#publicar-una-versión-nueva)).
 
 ## Documentos
 

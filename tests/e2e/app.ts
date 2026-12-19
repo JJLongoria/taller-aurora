@@ -51,10 +51,13 @@ export const OLD_APP_EXE = 'El Taller de Aurora - Gestion.exe';
  * Pone la versión antigua de la app (un .exe de mentira, su package.json «epoxy» y sus datos en `data`)
  * en `<sandbox>/Programas`, con un acceso directo de verdad en `<sandbox>/Escritorio` que arranca en su carpeta.
  * La app solo la busca ahí si se lanza con `env: { TALLER_VERSION_ANTIGUA_EN: desktop }`.
+ *
+ * `appDir` es la ruta de verdad, la que da el acceso directo y la que enseña la app. En GitHub la carpeta
+ * temporal tiene un nombre corto (`C:\Users\RUNNER~1\...`), y Windows devuelve el largo (`runneradmin`).
  */
 export function seedOldApp(sandbox: Sandbox): { appDir: string; desktop: string; shortcut: string } {
-  const appDir = path.join(sandbox.dir, 'Programas', OLD_APP_FOLDER);
-  fs.mkdirSync(path.join(appDir, 'resources', 'app'), { recursive: true });
+  fs.mkdirSync(path.join(sandbox.dir, 'Programas', OLD_APP_FOLDER, 'resources', 'app'), { recursive: true });
+  const appDir = fs.realpathSync.native(path.join(sandbox.dir, 'Programas', OLD_APP_FOLDER));
   fs.writeFileSync(path.join(appDir, 'resources', 'app', 'package.json'), JSON.stringify({ name: 'epoxy', version: '0.0.1' }));
   fs.writeFileSync(path.join(appDir, OLD_APP_EXE), 'MZ');
   fs.cpSync(LEGACY_FIXTURES, path.join(appDir, 'data'), { recursive: true });

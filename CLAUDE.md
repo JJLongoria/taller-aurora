@@ -62,7 +62,7 @@ Plans, decisions and status live in `docs/`, written in Spanish. Read `docs/READ
 
     In `will-quit`, if an update is pending, main takes an `antes-de-actualizar` backup. Updates run only when packaged. `TALLER_DATA_DIR` turns them off unless `TALLER_ACTUALIZACIONES_DESDE` gives a generic feed URL (tests only), and `TALLER_SIN_ACTUALIZACIONES=1` turns them off.
   - `electron/legacy-app.js`: removes the old hand-copied app (`docs/decisiones/0011-quitar-la-version-antigua.md`). It receives `shell.readShortcutLink` and `shell.trashItem`:
-    - finds it through `.lnk` files on the Desktop and Start Menu and in folders under Desktop, Downloads, Documents and home (2 levels); it is a folder with an `.exe` and `resources/app/package.json` named `epoxy`; the new app's folders (`protectedDirs`) are never touched;
+    - finds it through `.lnk` files on the Desktop and Start Menu and in folders under Desktop, Downloads, Documents and home (2 levels); it is a folder with an `.exe` and `resources/app/package.json` named `epoxy`; the new app's folders (`protectedDirs`) are never touched. Paths are compared by their real path (`fs.realpathSync.native`: long names, no links), because `.lnk` targets come back long while `TEMP` may be an 8.3 short name (`RUNNER~1` in CI);
     - removes it only if its `data` has the import `LEEME` and no data file is newer, it isn't running, and no image the new app keeps by full path (`Store.externalImages`, which throws on a blocked collection) is inside it;
     - copies `data` to `datos/app-antigua/<folder>/` first, then trashes the folder, its shortcuts and broken shortcuts to its exe.
 

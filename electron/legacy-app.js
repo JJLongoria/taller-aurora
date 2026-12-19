@@ -38,6 +38,20 @@ const SEARCH_DEPTH = 2;
  */
 
 /**
+ * La ruta de verdad: con los nombres largos (no «RUNNER~1») y sin pasar por enlaces. Si no existe, la de siempre.
+ * Así se comparan bien rutas que llegan por caminos distintos: un acceso directo, una carpeta de Windows...
+ * @param {string} file
+ * @returns {string}
+ */
+function realPath(file) {
+	try {
+		return fs.realpathSync.native(file);
+	} catch {
+		return path.resolve(file);
+	}
+}
+
+/**
  * @param {string} dir
  * @returns {string[]} los .exe de la carpeta (sin entrar en subcarpetas)
  */
@@ -129,12 +143,12 @@ function subfolders(bases, depth) {
 }
 
 /**
- * @param {string} dir
- * @param {string[]} protectedDirs
+ * @param {string} dir ruta de verdad (`realPath`)
+ * @param {string[]} protectedDirs rutas de verdad
  * @returns {boolean} si es una de esas carpetas, está dentro de una o tiene una dentro
  */
 function touchesProtected(dir, protectedDirs) {
-	return protectedDirs.filter(Boolean).some((other) => path.resolve(other).toLowerCase() === dir.toLowerCase()
+	return protectedDirs.some((other) => other.toLowerCase() === dir.toLowerCase()
 		|| storage.isInside(dir, other) || storage.isInside(other, dir));
 }
 
@@ -160,13 +174,14 @@ function findLegacyApps({ shortcutDirs, searchDirs, protectedDirs, readShortcut 
 	const apps = new Map();
 	/** @type {string[]} */
 	const brokenShortcuts = [];
+	const keepOut = protectedDirs.filter(Boolean).map(realPath);
 	/** @param {string} dir */
 	const appAt = (dir) => {
-		const resolved = path.resolve(dir);
+		const resolved = realPath(dir);
 		const key = resolved.toLowerCase();
 		const known = apps.get(key);
 		if (known) return known;
-		if (touchesProtected(resolved, protectedDirs) || !isLegacyAppDir(resolved)) return undefined;
+		if (touchesProtected(resolved, keepOut) || !isLegacyAppDir(resolved)) return undefined;
 		/** @type {LegacyApp} */
 		const app = { dir: resolved, exes: exesIn(resolved), shortcuts: [], dataDirs: [path.join(resolved, 'data')] };
 		apps.set(key, app);
@@ -194,7 +209,7 @@ function findLegacyApps({ shortcutDirs, searchDirs, protectedDirs, readShortcut 
 		if (!app) continue;
 		app.shortcuts.push(file);
 		// Si el acceso directo arrancaba la app en otra carpeta, sus datos estaban allí.
-		if (shortcut.cwd) app.dataDirs.push(path.join(shortcut.cwd, 'data'));
+		if (shortcut.cwd) app.dataDirs.push(path.join(realPath(shortcut.cwd), 'data'));
 	}
 	for (const dir of subfolders(searchDirs, SEARCH_DEPTH)) appAt(dir);
 
@@ -242,7 +257,7 @@ function reasonToKeep(app, isRunning, filesInUse) {
 	if (filesInUse instanceof Error) {
 		return `no se sabe si la app nueva usa sus fotos (${filesInUse.message})`;
 	}
-	const photo = filesInUse.find((file) => storage.isInside(file, app.dir));
+	const photo = filesInUse.find((file) => storage.isInside(realPath(file), app.dir));
 	if (photo) {
 		return `la app nueva muestra fotos de su carpeta (${photo})`;
 	}

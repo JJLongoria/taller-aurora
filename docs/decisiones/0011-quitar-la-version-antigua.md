@@ -18,6 +18,8 @@ La app nueva busca la versión antigua al abrirse y, si es seguro, la manda a la
    - en los accesos directos del Escritorio y del menú Inicio (los de tu madre, no los de todos los usuarios), que dicen dónde está aunque sea en una carpeta rara;
    - en carpetas del Escritorio, Descargas, Documentos y la carpeta personal, hasta dos niveles por debajo.
 2. **Cómo la reconoce:** una carpeta con un `.exe` y `resources/app/package.json` con `"name": "epoxy"`, el nombre del paquete de la versión antigua. La app nueva se llama `taller-aurora`, así que nunca se confunde. Además, nunca toca su propia carpeta ni la de los datos.
+
+   Las carpetas se comparan por su ruta de verdad: con los nombres largos y sin pasar por enlaces. Windows puede dar la misma carpeta con un nombre corto de los de antes (`C:\Users\RUNNER~1`) o con el largo (`runneradmin`), y los accesos directos siempre dan el largo. Comparándolas como texto, la protección de las carpetas de la app nueva podría fallar. Lo descubrió la primera ejecución en GitHub.
 3. **Solo la quita si es seguro.** Si no, la deja como está y lo apunta en el registro:
    - Sus datos ya están en la app nueva: su carpeta `data` tiene el `LEEME` que deja la app nueva al traerlos. Si no lo tiene, no se ha traído, y se deja.
    - No se ha usado después: ningún fichero de `data` es más nuevo que el `LEEME`. Si lo es, tu madre ha seguido apuntando cosas en la antigua, y se deja para que tú lo mires.

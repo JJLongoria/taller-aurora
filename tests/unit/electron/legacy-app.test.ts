@@ -25,7 +25,8 @@ let trashDir: string;
 let shortcuts: Map<string, { target: string; cwd?: string }>;
 
 beforeEach(() => {
-  tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'taller-legacy-app-'));
+  // La ruta de verdad: en GitHub la carpeta temporal tiene un nombre corto (RUNNER~1) y la app trabaja con el largo.
+  tmp = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'taller-legacy-app-')));
   desktop = mkdir('Escritorio');
   startMenu = mkdir('Menu Inicio');
   downloads = mkdir('Descargas');
@@ -162,6 +163,24 @@ describe('reconocer la versión antigua', () => {
     shortcut(desktop, 'Rara', path.join(containsTheData, EXE));
 
     expect(search().apps).toEqual([]);
+  });
+
+  it('reconoce la misma carpeta aunque llegue por otro camino (un nombre corto o un enlace)', () => {
+    // Un enlace es otra forma de llegar a la misma carpeta, como un nombre corto (C:\Users\RUNNER~1).
+    const throughLink = (dir: string, name: string) => {
+      const link = path.join(tmp, name);
+      fs.symlinkSync(dir, link, 'junction');
+      return link;
+    };
+    oldApp(newApp);
+    shortcut(desktop, 'Nueva', path.join(newApp, EXE));
+    const app = oldApp(path.join(tmp, 'C', FOLDER));
+    const direct = shortcut(desktop, 'Taller', path.join(app, EXE));
+    const indirect = shortcut(startMenu, 'Taller', path.join(throughLink(path.join(tmp, 'C'), 'enlace-a-C'), FOLDER, EXE));
+
+    const { apps } = search({ protectedDirs: [throughLink(newApp, 'enlace-a-la-nueva'), dataRoot] });
+
+    expect(apps).toEqual([expect.objectContaining({ dir: app, shortcuts: [direct, indirect] })]);
   });
 
   it('un acceso directo roto al .exe de la versión antigua sobra; otros rotos, o en un pendrive que no está, no', () => {
