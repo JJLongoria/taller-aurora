@@ -1,4 +1,4 @@
-import { Component, ElementRef, OnInit, ViewChild } from '@angular/core';
+import { Component, ElementRef, OnInit, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { FormArray, FormControl, FormGroup, Validators } from '@angular/forms';
 import { formIsReady } from 'src/app/base/detail-page/form-check';
 import { DialogMode, DialogSize, ModalComponent } from 'src/app/base/modal/modal.component';
@@ -35,9 +35,11 @@ function materialLine() {
 }
 
 @Component({
-  selector: 'app-product-variant-modal',
-  templateUrl: './product-variant-modal.component.html',
-  styleUrls: ['./product-variant-modal.component.css']
+    selector: 'app-product-variant-modal',
+    templateUrl: './product-variant-modal.component.html',
+    styleUrls: ['./product-variant-modal.component.css'],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class ProductVariantModalComponent implements OnInit {
 

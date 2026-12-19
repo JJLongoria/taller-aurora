@@ -1,11 +1,15 @@
 <span class="badge pill-badge text-bg-{{type}}">
-    <app-icon *ngIf="icon"
-              [name]="icon"
-              className="me-2"></app-icon> {{label}} <button *ngIf="removable"
-            type="button"
-            class="btn-close ms-2"
-            [class.btn-close-white]="type !== 'light' && type !== 'warning' && type !== 'info'"
-            aria-label="Quitar"
-            title="Quitar"
-            (click)="onRemoveClick()"></button>
+  @if (icon) {
+    <app-icon
+      [name]="icon"
+    className="me-2"></app-icon>
+    } {{label}} @if (removable) {
+    <button
+      type="button"
+      class="btn-close ms-2"
+      [class.btn-close-white]="type !== 'light' && type !== 'warning' && type !== 'info'"
+      aria-label="Quitar"
+      title="Quitar"
+    (click)="onRemoveClick()"></button>
+  }
 </span>

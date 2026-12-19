@@ -3,7 +3,7 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   resolve: {
-    // Las importaciones del proyecto usan rutas absolutas «src/...» (baseUrl en tsconfig.json).
+    // Las importaciones del proyecto usan rutas absolutas «src/...» («paths» en tsconfig.json).
     alias: [{ find: /^src\//, replacement: fileURLToPath(new URL('./src/', import.meta.url)) }],
   },
   test: {

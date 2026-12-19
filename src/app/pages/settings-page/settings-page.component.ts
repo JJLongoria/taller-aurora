@@ -1,4 +1,4 @@
-import { Component, ElementRef, OnDestroy, OnInit } from '@angular/core';
+import { Component, ElementRef, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { FormControl, FormGroup, Validators } from '@angular/forms';
 import { Subscription } from 'rxjs';
 import { confirmLeaveWithoutSaving, formIsReady } from 'src/app/base/detail-page/form-check';
@@ -12,9 +12,11 @@ import { DEFAULT_PRICING, estimatedCostOf, PRICING_LIMITS, PricingSettings, sugg
 const EXAMPLE_COST = 10;
 
 @Component({
-  selector: 'app-settings-page',
-  templateUrl: './settings-page.component.html',
-  styleUrls: ['./settings-page.component.css']
+    selector: 'app-settings-page',
+    templateUrl: './settings-page.component.html',
+    styleUrls: ['./settings-page.component.css'],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class SettingsPageComponent implements OnInit, OnDestroy, LeavablePage {
 

@@ -1,4 +1,4 @@
-import { Component, OnInit, ViewChild } from '@angular/core';
+import { Component, OnInit, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
 import { ModalComponent } from 'src/app/base/modal/modal.component';
 
@@ -20,9 +20,11 @@ export interface ConfirmDialog {
 }
 
 @Component({
-  selector: 'app-notification-modal',
-  templateUrl: './notification-modal.component.html',
-  styleUrls: ['./notification-modal.component.css']
+    selector: 'app-notification-modal',
+    templateUrl: './notification-modal.component.html',
+    styleUrls: ['./notification-modal.component.css'],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class NotificationModalComponent implements OnInit {
 

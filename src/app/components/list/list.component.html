@@ -1,73 +1,86 @@
 <div class="row g-3 align-items-end mb-3">
-    <div class="col-12 col-md-5"
-         *ngIf="anyRecords">
-        <label class="form-label"
-               [for]="searchId">Buscar</label>
-        <input type="search"
-               class="form-control"
-               [id]="searchId"
-               [placeholder]="searchPlaceholder"
-               [formControl]="searchControl"
-               autocomplete="off">
+  @if (anyRecords) {
+    <div class="col-12 col-md-5">
+      <label class="form-label"
+      [for]="searchId">Buscar</label>
+      <input type="search"
+        class="form-control"
+        [id]="searchId"
+        [placeholder]="searchPlaceholder"
+        [formControl]="searchControl"
+        autocomplete="off">
     </div>
-    <div class="col-auto"
-         *ngIf="anyRecords">
-        <ng-content select="[filters]"></ng-content>
+  }
+  @if (anyRecords) {
+    <div class="col-auto">
+      <ng-content select="[filters]"></ng-content>
     </div>
-    <div class="col text-end"
-         *ngIf="newLink">
-        <a class="btn btn-primary"
-           [routerLink]="newLink">{{newLabel}}</a>
+  }
+  @if (newLink) {
+    <div class="col text-end">
+      <a class="btn btn-primary"
+      [routerLink]="newLink">{{newLabel}}</a>
     </div>
+  }
 </div>
 
-<app-spinner *ngIf="loading"></app-spinner>
+@if (loading) {
+  <app-spinner></app-spinner>
+}
 
-<ng-container *ngIf="!loading">
-    <div *ngIf="!anyRecords"
-         class="list-message"
-         data-testid="list-empty">
-        <p class="lead mb-3">{{emptyMessage}}</p>
-        <ng-content select="[empty]"></ng-content>
-        <a *ngIf="newLink"
-           class="btn btn-primary"
-           [routerLink]="newLink">{{newLabel}}</a>
+@if (!loading) {
+  @if (!anyRecords) {
+    <div
+      class="list-message"
+      data-testid="list-empty">
+      <p class="lead mb-3">{{emptyMessage}}</p>
+      <ng-content select="[empty]"></ng-content>
+      @if (newLink) {
+        <a
+          class="btn btn-primary"
+        [routerLink]="newLink">{{newLabel}}</a>
+      }
     </div>
-
-    <div *ngIf="anyRecords && items.length === 0"
-         class="list-message">
-        <p class="mb-0">{{emptyFilterMessage}}</p>
+  }
+  @if (anyRecords && items.length === 0) {
+    <div
+      class="list-message">
+      <p class="mb-0">{{emptyFilterMessage}}</p>
     </div>
-
-    <div *ngIf="items.length > 0 && filtered.length === 0"
-         class="list-message">
-        <p class="mb-3">No he encontrado nada con «{{searchControl.value}}».</p>
-        <button type="button"
-                class="btn btn-outline-light"
-                (click)="clearSearch()">Borrar la búsqueda</button>
+  }
+  @if (items.length > 0 && filtered.length === 0) {
+    <div
+      class="list-message">
+      <p class="mb-3">No he encontrado nada con «{{searchControl.value}}».</p>
+      <button type="button"
+        class="btn btn-outline-light"
+      (click)="clearSearch()">Borrar la búsqueda</button>
     </div>
-
-    <ng-container *ngIf="filtered.length > 0">
-        <app-datatable [columns]="tableColumns"
-                       [data]="pageItems"
-                       keyField="id"
-                       (onRowAction)="handleRowAction($event)"></app-datatable>
-
-        <div class="list-footer">
-            <span *ngIf="searching">{{filtered.length === 1 ? 'Sale 1' : 'Salen ' + filtered.length}} de {{items.length}}</span>
-            <nav *ngIf="maxPages > 1"
-                 class="list-pages"
-                 aria-label="Páginas">
-                <button type="button"
-                        class="btn btn-outline-light"
-                        [disabled]="page === 1"
-                        (click)="goToPage(page - 1)">‹ Anterior</button>
-                <span>Página {{page}} de {{maxPages}}</span>
-                <button type="button"
-                        class="btn btn-outline-light"
-                        [disabled]="page === maxPages"
-                        (click)="goToPage(page + 1)">Siguiente ›</button>
-            </nav>
-        </div>
-    </ng-container>
-</ng-container>
+  }
+  @if (filtered.length > 0) {
+    <app-datatable [columns]="tableColumns"
+      [data]="pageItems"
+      keyField="id"
+    (onRowAction)="handleRowAction($event)"></app-datatable>
+    <div class="list-footer">
+      @if (searching) {
+        <span>{{filtered.length === 1 ? 'Sale 1' : 'Salen ' + filtered.length}} de {{items.length}}</span>
+      }
+      @if (maxPages > 1) {
+        <nav
+          class="list-pages"
+          aria-label="Páginas">
+          <button type="button"
+            class="btn btn-outline-light"
+            [disabled]="page === 1"
+          (click)="goToPage(page - 1)">‹ Anterior</button>
+          <span>Página {{page}} de {{maxPages}}</span>
+          <button type="button"
+            class="btn btn-outline-light"
+            [disabled]="page === maxPages"
+          (click)="goToPage(page + 1)">Siguiente ›</button>
+        </nav>
+      }
+    </div>
+  }
+}

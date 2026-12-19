@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, OnChanges, OnDestroy, OnInit, Output } from '@angular/core';
+import { Component, EventEmitter, Input, OnChanges, OnDestroy, OnInit, Output, ChangeDetectionStrategy } from '@angular/core';
 import { FormControl } from '@angular/forms';
 import { Subscription } from 'rxjs';
 import { ColumnDefinition, DatatableAction, RowActionEvent } from 'src/app/components/datatable/datatable.component';
@@ -19,9 +19,11 @@ const ACTIONS: Record<ListAction, DatatableAction> = {
  * Los filtros propios de cada lista van dentro, con el atributo `filters`.
  */
 @Component({
-  selector: 'app-list',
-  templateUrl: './list.component.html',
-  styleUrls: ['./list.component.css']
+    selector: 'app-list',
+    templateUrl: './list.component.html',
+    styleUrls: ['./list.component.css'],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class ListComponent implements OnInit, OnChanges, OnDestroy {
 

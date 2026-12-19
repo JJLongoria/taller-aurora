@@ -8,7 +8,10 @@ import { IMAGE_SCHEME, imageSrc } from 'src/libs/utils/image.utils';
  * Angular 14 solo deja pasar en `src` unos pocos esquemas (http, file, data...) y marcaría como «unsafe:»
  * las fotos que sirve el proceso principal (`taller-imagen://`). Esas, y solo esas, se dan por seguras.
  */
-@Pipe({ name: 'imageUrl' })
+@Pipe({
+    name: 'imageUrl',
+    standalone: false
+})
 export class ImageUrlPipe implements PipeTransform {
 
   constructor(private readonly sanitizer: DomSanitizer) { }

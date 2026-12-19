@@ -174,6 +174,23 @@ test('se pueden traer a mano los datos de la versión antigua eligiendo la carpe
   }
 });
 
+test('dice qué versión tiene y avisa cuando hay una nueva descargada', async () => {
+  const version = JSON.parse(fs.readFileSync(path.join(__dirname, '../../package.json'), 'utf8')).version;
+  const { app, page } = await launchApp(sandbox);
+  try {
+    await goTo(page, 'Copias');
+    await expect(page.getByTestId('app-version')).toHaveText(`Tienes la versión ${version}.`);
+    // En las pruebas no se buscan actualizaciones: se hace llegar a mano el aviso que manda
+    // el proceso principal cuando electron-updater termina de descargar una versión.
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send('update-ready', '9.9.9'));
+    const notice = page.locator('ngb-toast', { hasText: 'Hay una versión nueva de la app' });
+    await expect(notice).toContainText('la 9.9.9');
+    await expect(notice).toContainText('Se instalará sola cuando cierres la app');
+  } finally {
+    await app.close();
+  }
+});
+
 test('recargar la ventana (Ctrl+R) no la deja en blanco', async () => {
   seedData(sandbox, { 'materials.json': MATERIALS });
   const { app, page } = await launchApp(sandbox);
@@ -241,7 +258,7 @@ test('todas las pantallas y fichas se abren enteras, con sus estilos y sin pedir
     await expect(viewer).toHaveCount(0);
     // La hoja de estilos de la app está aplicada (si la CSP la bloquea, la app sale sin estilos y casi todo sigue «funcionando»).
     const applied = await page.evaluate(() => [...document.styleSheets].some((sheet) =>
-      !!sheet.href && /styles\.[^/]*\.css$/.test(sheet.href) && sheet.media.mediaText !== 'print' && sheet.cssRules.length > 100));
+      !!sheet.href && /styles[.-][^/]*\.css$/.test(sheet.href) && sheet.media.mediaText !== 'print' && sheet.cssRules.length > 100));
     expect(applied).toBe(true);
     // La ventana no tiene Node: solo el puente de preload.js.
     expect(await page.evaluate(() => typeof (window as any).require)).toBe('undefined');

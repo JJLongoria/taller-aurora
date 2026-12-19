@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { ColumnDefinition } from 'src/app/components/datatable/datatable.component';
@@ -9,9 +9,11 @@ import { formatNumber, isPendingOrder } from 'src/libs/domain';
 import { IClient } from 'src/libs/types/client.interface';
 
 @Component({
-  selector: 'app-clients-page',
-  templateUrl: './clients-page.component.html',
-  styleUrls: ['./clients-page.component.css']
+    selector: 'app-clients-page',
+    templateUrl: './clients-page.component.html',
+    styleUrls: ['./clients-page.component.css'],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class ClientsPageComponent implements OnInit, OnDestroy {
 

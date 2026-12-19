@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { ColumnDefinition } from 'src/app/components/datatable/datatable.component';
@@ -10,9 +10,11 @@ import { calendarDay, formatPurchaseQuantity } from 'src/libs/domain';
 import { IPurchase } from 'src/libs/types/purchase.interface';
 
 @Component({
-  selector: 'app-purchases-page',
-  templateUrl: './purchases-page.component.html',
-  styleUrls: ['./purchases-page.component.css']
+    selector: 'app-purchases-page',
+    templateUrl: './purchases-page.component.html',
+    styleUrls: ['./purchases-page.component.css'],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class PurchasesPageComponent implements OnInit, OnDestroy {
 

@@ -175,10 +175,17 @@ Fallo encontrado de paso: con datos de la versión antigua, una herramienta que 
 
 ## Fase 4: actualización técnica y distribución
 
-- [ ] Angular 14 → versión actual, de una versión mayor en una, con los tests E2E como red (T1).
-- [ ] Instalador de Windows con `electron-builder`: acceso directo en el escritorio, icono y desinstalador (T4).
-- [ ] Actualizaciones automáticas, para que no tengas que ir a su ordenador a instalar cada versión. Ya no es opcional: no puedes ir a su ordenador.
+- [x] Angular 14 → 22, de una versión mayor en una, con los tests E2E como red (T1). Compila con esbuild, las plantillas usan `@if`/`@for`, y sobran jQuery y el JavaScript de Bootstrap. Detalles en la [decisión 0002](decisiones/0002-actualizar-angular-electron.md#resultado-fase-4-2026-12-19).
+  - Fallo encontrado por los E2E: el buscador podía lanzar una búsqueda con la ventana ya cerrada (error NG0911) o borrar lo elegido con una búsqueda tardía. Corregido.
+- [x] Instalador de Windows con `electron-builder` (T4), de un clic y sin permisos de administrador. Pone un acceso directo en el escritorio y en el menú Inicio, lleva el logo del taller y se desinstala desde «Aplicaciones instaladas» sin tocar los datos. [Decisión 0009](decisiones/0009-instalador-y-actualizaciones.md).
+- [x] Actualizaciones automáticas desde GitHub Releases. La app busca, descarga, avisa e instala al cerrarse, después de una copia `antes-de-actualizar`. En Copias pone la versión. Publicar es `npm run release` (pasa todas las pruebas y deja un borrador que publicas tú).
+- [x] Prueba de la app empaquetada (`npm run test:paquete`). Comprueba qué lleva el paquete, que trae los datos antiguos y el ciclo real de una actualización contra un servidor local, sin instalarla.
 - [x] README real del proyecto (T7). Hecho en la Fase 0.
+
+## Entrega
+
+- [ ] Probar una actualización de verdad en tu ordenador: publicar la 1.0.0, instalarla, publicar una 1.0.1 y comprobar que llega sola ([desarrollo.md](desarrollo.md#antes-de-dársela-prueba-una-actualización-de-verdad)).
+- [ ] Dársela a tu madre ([desarrollo.md](desarrollo.md#primera-instalación-en-el-ordenador-de-tu-madre)) y comprobar con ella, en Copias, que ve sus datos y su versión.
 
 ## Fuera de alcance por ahora
 

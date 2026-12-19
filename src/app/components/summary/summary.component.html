@@ -1,156 +1,174 @@
-<div class="home"
-     *ngIf="summary as s"
-     data-testid="summary">
-
+@if (summary; as s) {
+  <div class="home"
+    data-testid="summary">
     <!-- Con la app vacía: por dónde empezar (U12). -->
-    <section class="home-card first-steps"
-             *ngIf="steps?.show"
-             data-testid="first-steps">
+    @if (steps?.show) {
+      <section class="home-card first-steps"
+        data-testid="first-steps">
         <h2>Para empezar</h2>
         <p class="text-secondary-light">Ve paso a paso. Con los materiales y los productos apuntados, la app ya calcula lo que te cuesta cada pieza y qué precio ponerle.</p>
         <ol class="steps">
-            <li *ngFor="let step of steps?.steps; index as i"
-                [class.done]="step.done">
-                <span class="step-mark"
-                      aria-hidden="true">{{step.done ? '✓' : i + 1}}</span>
-                <div class="step-text">
-                    <strong>{{stepTexts[step.key].title}}</strong>
-                    <span class="visually-hidden">{{step.done ? '(hecho)' : ''}}</span>
-                    <p class="mb-0 text-secondary-light">{{stepTexts[step.key].text}}</p>
-                </div>
-                <app-button *ngIf="stepTexts[step.key].action as action"
-                            [text]="action.label"
-                            [type]="step.done ? 'secondary' : 'primary'"
-                            [outline]="step.done"
-                            [asLink]="true"
-                            [href]="action.href"></app-button>
+          @for (step of steps?.steps; track step; let i = $index) {
+            <li
+              [class.done]="step.done">
+              <span class="step-mark"
+              aria-hidden="true">{{step.done ? '✓' : i + 1}}</span>
+              <div class="step-text">
+                <strong>{{stepTexts[step.key].title}}</strong>
+                <span class="visually-hidden">{{step.done ? '(hecho)' : ''}}</span>
+                <p class="mb-0 text-secondary-light">{{stepTexts[step.key].text}}</p>
+              </div>
+              @if (stepTexts[step.key].action; as action) {
+                <app-button
+                  [text]="action.label"
+                  [type]="step.done ? 'secondary' : 'primary'"
+                  [outline]="step.done"
+                  [asLink]="true"
+                [href]="action.href"></app-button>
+              }
             </li>
+          }
         </ol>
         <p class="mb-0">¿Dudas? En <a routerLink="/help">Ayuda</a> está explicado todo, con ejemplos.</p>
-    </section>
-
+      </section>
+    }
     <!-- Lo que más se hace, a mano. -->
-    <nav class="quick-actions"
-         *ngIf="!steps?.show"
-         aria-label="Accesos directos">
+    @if (!steps?.show) {
+      <nav class="quick-actions"
+        aria-label="Accesos directos">
         <app-button text="Apuntar una venta"
-                    [asLink]="true"
-                    href="/sale/new"></app-button>
+          [asLink]="true"
+        href="/sale/new"></app-button>
         <app-button text="Nuevo encargo"
-                    [asLink]="true"
-                    href="/order/new"></app-button>
+          [asLink]="true"
+        href="/order/new"></app-button>
         <app-button text="Apuntar una compra"
-                    [asLink]="true"
-                    href="/purchase/new"></app-button>
-    </nav>
-
+          [asLink]="true"
+        href="/purchase/new"></app-button>
+      </nav>
+    }
     <div class="home-grid">
-        <section class="home-card"
-                 data-testid="orders-to-deliver">
-            <h2>Encargos por entregar</h2>
-            <ul class="home-list"
-                *ngIf="ordersToDeliver.length > 0">
-                <li *ngFor="let due of ordersToDeliver">
-                    <a [routerLink]="'/order/view/' + due.order.id">
-                        <span class="home-list-main">
-                            <strong>{{clientName(due)}}</strong>
-                            <span class="text-secondary-light">{{due.order.description || due.order.name}}</span>
-                        </span>
-                        <span class="home-list-side">
-                            <span class="badge text-bg-{{dueVariant(due)}}">{{dueText(due)}}</span>
-                            <span class="small text-secondary-light">{{day(due.order.estimatedDeliveryDate)}}</span>
-                        </span>
-                    </a>
-                </li>
-            </ul>
-            <p *ngIf="ordersToDeliver.length === 0">No tienes encargos para entregar en los próximos {{upcomingDays}} días.</p>
-            <a routerLink="/orders"
-               class="home-more">Ver todos los encargos</a>
-        </section>
-
-        <section class="home-card"
-                 data-testid="materials-to-buy">
-            <h2>Materiales por comprar</h2>
-            <ul class="home-list"
-                *ngIf="s.materialsToBuy.length > 0">
-                <li *ngFor="let material of s.materialsToBuy">
-                    <a [routerLink]="'/material/view/' + material.id">
-                        <span class="home-list-main">
-                            <strong>{{material.name}}</strong>
-                            <span class="text-secondary-light">Avisas si quedan menos de {{thresholdOf(material)}}</span>
-                        </span>
-                        <span class="home-list-side">
-                            <span class="badge"
-                                  [class.text-bg-danger]="!material.quantity"
-                                  [class.text-bg-warning]="!!material.quantity">{{material.quantity ? 'Quedan ' + stockOf(material) : 'Se ha acabado'}}</span>
-                        </span>
-                    </a>
-                </li>
-            </ul>
-            <p *ngIf="s.materialsToBuy.length === 0 && hasMaterials">Tienes de todo lo que usas. 🎉</p>
-            <p *ngIf="!hasMaterials">Cuando apuntes tus materiales, aquí saldrán los que se estén acabando.</p>
-            <a routerLink="/materials"
-               class="home-more">Ver todos los materiales</a>
-        </section>
-
-        <section class="home-card"
-                 data-testid="money">
-            <h2>Cómo va el dinero</h2>
-            <table class="table table-dark table-sm money-table">
-                <thead>
-                    <tr>
-                        <th scope="col"><span class="visually-hidden">Concepto</span></th>
-                        <th scope="col">Este mes</th>
-                        <th scope="col">En total</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <th scope="row">Ventas</th>
-                        <td>{{money(s.thisMonth.salesIncome)}}</td>
-                        <td data-testid="sales-income">{{money(s.salesIncome)}}</td>
-                    </tr>
-                    <tr>
-                        <th scope="row">Encargos cobrados</th>
-                        <td>{{money(s.thisMonth.ordersIncome)}}</td>
-                        <td data-testid="orders-income">{{money(s.ordersIncome)}}</td>
-                    </tr>
-                    <tr>
-                        <th scope="row">Compras de material</th>
-                        <td>−{{money(s.thisMonth.materialExpenses)}}</td>
-                        <td data-testid="material-expenses">−{{money(s.materialExpenses)}}</td>
-                    </tr>
-                    <tr>
-                        <th scope="row">Herramientas</th>
-                        <td class="text-secondary-light">—</td>
-                        <td data-testid="tool-expenses">−{{money(s.toolExpenses)}}</td>
-                    </tr>
-                    <tr class="money-total">
-                        <th scope="row">Te queda</th>
-                        <td [class.text-success]="s.thisMonth.profit > 0"
-                            [class.text-danger]="s.thisMonth.profit < 0">{{money(s.thisMonth.profit)}}</td>
-                        <td data-testid="profit"
-                            [class.text-success]="s.profit > 0"
-                            [class.text-danger]="s.profit < 0">{{money(s.profit)}}</td>
-                    </tr>
-                </tbody>
-            </table>
-            <p class="small text-secondary-light mb-0">Las herramientas cuentan solo en el total: no se apunta cuándo se compraron.</p>
-        </section>
-
-        <section class="home-card"
-                 data-testid="top-products">
-            <h2>Lo que más vendes</h2>
-            <ul class="home-list"
-                *ngIf="s.topProducts.length > 0">
-                <li *ngFor="let top of s.topProducts">
-                    <a [routerLink]="'/product/view/' + top.product.id">
-                        <span class="home-list-main"><strong>{{top.product.name}}</strong></span>
-                        <span class="home-list-side">{{top.unitsSold}} {{top.unitsSold === 1 ? 'vendido' : 'vendidos'}}</span>
-                    </a>
-                </li>
-            </ul>
-            <p *ngIf="s.topProducts.length === 0">Todavía no has vendido nada. Cuando apuntes ventas o entregues encargos, aquí verás lo que más sale.</p>
-        </section>
+      <section class="home-card"
+        data-testid="orders-to-deliver">
+        <h2>Encargos por entregar</h2>
+        @if (ordersToDeliver.length > 0) {
+          <ul class="home-list">
+            @for (due of ordersToDeliver; track due) {
+              <li>
+                <a [routerLink]="'/order/view/' + due.order.id">
+                  <span class="home-list-main">
+                    <strong>{{clientName(due)}}</strong>
+                    <span class="text-secondary-light">{{due.order.description || due.order.name}}</span>
+                  </span>
+                  <span class="home-list-side">
+                    <span class="badge text-bg-{{dueVariant(due)}}">{{dueText(due)}}</span>
+                    <span class="small text-secondary-light">{{day(due.order.estimatedDeliveryDate)}}</span>
+                  </span>
+                </a>
+              </li>
+            }
+          </ul>
+        }
+        @if (ordersToDeliver.length === 0) {
+          <p>No tienes encargos para entregar en los próximos {{upcomingDays}} días.</p>
+        }
+        <a routerLink="/orders"
+        class="home-more">Ver todos los encargos</a>
+      </section>
+      <section class="home-card"
+        data-testid="materials-to-buy">
+        <h2>Materiales por comprar</h2>
+        @if (s.materialsToBuy.length > 0) {
+          <ul class="home-list">
+            @for (material of s.materialsToBuy; track material) {
+              <li>
+                <a [routerLink]="'/material/view/' + material.id">
+                  <span class="home-list-main">
+                    <strong>{{material.name}}</strong>
+                    <span class="text-secondary-light">Avisas si quedan menos de {{thresholdOf(material)}}</span>
+                  </span>
+                  <span class="home-list-side">
+                    <span class="badge"
+                      [class.text-bg-danger]="!material.quantity"
+                    [class.text-bg-warning]="!!material.quantity">{{material.quantity ? 'Quedan ' + stockOf(material) : 'Se ha acabado'}}</span>
+                  </span>
+                </a>
+              </li>
+            }
+          </ul>
+        }
+        @if (s.materialsToBuy.length === 0 && hasMaterials) {
+          <p>Tienes de todo lo que usas. 🎉</p>
+        }
+        @if (!hasMaterials) {
+          <p>Cuando apuntes tus materiales, aquí saldrán los que se estén acabando.</p>
+        }
+        <a routerLink="/materials"
+        class="home-more">Ver todos los materiales</a>
+      </section>
+      <section class="home-card"
+        data-testid="money">
+        <h2>Cómo va el dinero</h2>
+        <table class="table table-dark table-sm money-table">
+          <thead>
+            <tr>
+              <th scope="col"><span class="visually-hidden">Concepto</span></th>
+              <th scope="col">Este mes</th>
+              <th scope="col">En total</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">Ventas</th>
+              <td>{{money(s.thisMonth.salesIncome)}}</td>
+              <td data-testid="sales-income">{{money(s.salesIncome)}}</td>
+            </tr>
+            <tr>
+              <th scope="row">Encargos cobrados</th>
+              <td>{{money(s.thisMonth.ordersIncome)}}</td>
+              <td data-testid="orders-income">{{money(s.ordersIncome)}}</td>
+            </tr>
+            <tr>
+              <th scope="row">Compras de material</th>
+              <td>−{{money(s.thisMonth.materialExpenses)}}</td>
+              <td data-testid="material-expenses">−{{money(s.materialExpenses)}}</td>
+            </tr>
+            <tr>
+              <th scope="row">Herramientas</th>
+              <td class="text-secondary-light">—</td>
+              <td data-testid="tool-expenses">−{{money(s.toolExpenses)}}</td>
+            </tr>
+            <tr class="money-total">
+              <th scope="row">Te queda</th>
+              <td [class.text-success]="s.thisMonth.profit > 0"
+              [class.text-danger]="s.thisMonth.profit < 0">{{money(s.thisMonth.profit)}}</td>
+              <td data-testid="profit"
+                [class.text-success]="s.profit > 0"
+              [class.text-danger]="s.profit < 0">{{money(s.profit)}}</td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="small text-secondary-light mb-0">Las herramientas cuentan solo en el total: no se apunta cuándo se compraron.</p>
+      </section>
+      <section class="home-card"
+        data-testid="top-products">
+        <h2>Lo que más vendes</h2>
+        @if (s.topProducts.length > 0) {
+          <ul class="home-list">
+            @for (top of s.topProducts; track top) {
+              <li>
+                <a [routerLink]="'/product/view/' + top.product.id">
+                  <span class="home-list-main"><strong>{{top.product.name}}</strong></span>
+                  <span class="home-list-side">{{top.unitsSold}} {{top.unitsSold === 1 ? 'vendido' : 'vendidos'}}</span>
+                </a>
+              </li>
+            }
+          </ul>
+        }
+        @if (s.topProducts.length === 0) {
+          <p>Todavía no has vendido nada. Cuando apuntes ventas o entregues encargos, aquí verás lo que más sale.</p>
+        }
+      </section>
     </div>
-</div>
+  </div>
+}

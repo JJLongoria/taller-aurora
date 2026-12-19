@@ -1,37 +1,39 @@
 <div class="row">
-    <div class="col-4">
-        <app-search-input label="Material"
-                          [control]="formGroup.controls.materialId"
-                          model="Material"
-                          messageWhenRecordsNotFound="No hay ningún material así. Créalo antes en «Materiales»."
-                          messageWhenValueIsMissing="Elige el material"
-                          [disabled]="isViewAction">
-            <app-button type="secondary"
-                        [outline]="true"
-                        srcIcon="preview.svg"
-                        [iconSize]="15"
-                        title="Ver el material"
-                        (onClick)="previewMaterial()"
-                        [disabled]="!formGroup.controls.materialId.value"></app-button>
-        </app-search-input>
+  <div class="col-4">
+    <app-search-input label="Material"
+      [control]="formGroup.controls.materialId"
+      model="Material"
+      messageWhenRecordsNotFound="No hay ningún material así. Créalo antes en «Materiales»."
+      messageWhenValueIsMissing="Elige el material"
+      [disabled]="isViewAction">
+      <app-button type="secondary"
+        [outline]="true"
+        srcIcon="preview.svg"
+        [iconSize]="15"
+        title="Ver el material"
+        (onClick)="previewMaterial()"
+      [disabled]="!formGroup.controls.materialId.value"></app-button>
+    </app-search-input>
+  </div>
+  <div class="col">
+    @if (material) {
+      <dl class="row p-2 mb-0 material-summary">
+        <dt class="col-sm-4">Tienes</dt>
+        <dd class="col-sm-8">{{quantityText}}</dd>
+        <dt class="col-sm-4">Te ha costado</dt>
+        <dd class="col-sm-8">{{priceText}}</dd>
+        <dt class="col-sm-4">Categorías</dt>
+        <dd class="col-sm-8">{{categories || 'Ninguna'}}</dd>
+      </dl>
+    }
+  </div>
+  @if (!isViewAction && canRemove) {
+    <div class="col-auto pt-3">
+      <app-button type="danger"
+        title="Quitar este material de la compra"
+        (onClick)="removeMaterial()"
+      srcIcon="trash.svg"></app-button>
     </div>
-    <div class="col">
-        <dl class="row p-2 mb-0 material-summary"
-            *ngIf="material">
-            <dt class="col-sm-4">Tienes</dt>
-            <dd class="col-sm-8">{{quantityText}}</dd>
-            <dt class="col-sm-4">Te ha costado</dt>
-            <dd class="col-sm-8">{{priceText}}</dd>
-            <dt class="col-sm-4">Categorías</dt>
-            <dd class="col-sm-8">{{categories || 'Ninguna'}}</dd>
-        </dl>
-    </div>
-    <div class="col-auto pt-3"
-         *ngIf="!isViewAction && canRemove">
-        <app-button type="danger"
-                    title="Quitar este material de la compra"
-                    (onClick)="removeMaterial()"
-                    srcIcon="trash.svg"></app-button>
-    </div>
+  }
 </div>
 <app-material-viewer-modal #materialViewerModal></app-material-viewer-modal>

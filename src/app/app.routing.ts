@@ -1,7 +1,7 @@
 import { ModuleWithProviders } from '@angular/core';
 import { Routes, Route, RouterModule, RouteReuseStrategy } from '@angular/router';
 import { FreshPageStrategy } from './base/detail-page/fresh-page.strategy';
-import { UnsavedChangesGuard } from './base/detail-page/unsaved-changes.guard';
+import { unsavedChangesGuard } from './base/detail-page/unsaved-changes.guard';
 import { BackupsPageComponent } from './pages/backups-page/backups-page.component';
 import { SettingsPageComponent } from './pages/settings-page/settings-page.component';
 import { ClientPageComponent } from './pages/client-page/client-page.component';
@@ -38,36 +38,36 @@ const appRoutes: Routes = [
 
     { path: 'purchases', component: PurchasesPageComponent },
     { path: 'purchases/:materialId', component: PurchasesPageComponent },
-    { path: 'purchase/:action', component: PurchasePageComponent, canDeactivate: [UnsavedChangesGuard] },
-    { path: 'purchase/:action/:id', component: PurchasePageComponent, canDeactivate: [UnsavedChangesGuard] },
+    { path: 'purchase/:action', component: PurchasePageComponent, canDeactivate: [unsavedChangesGuard] },
+    { path: 'purchase/:action/:id', component: PurchasePageComponent, canDeactivate: [unsavedChangesGuard] },
 
     { path: 'tools', component: ToolsPageComponent },
-    { path: 'tool/:action', component: ToolPageComponent, canDeactivate: [UnsavedChangesGuard] },
-    { path: 'tool/:action/:id', component: ToolPageComponent, canDeactivate: [UnsavedChangesGuard] },
+    { path: 'tool/:action', component: ToolPageComponent, canDeactivate: [unsavedChangesGuard] },
+    { path: 'tool/:action/:id', component: ToolPageComponent, canDeactivate: [unsavedChangesGuard] },
 
     { path: 'orders', component: OrdersPageComponent },
     { path: 'orders/:clientId', component: OrdersPageComponent },
-    { path: 'order/:action', component: OrderPageComponent, canDeactivate: [UnsavedChangesGuard] },
-    { path: 'order/:action/:id', component: OrderPageComponent, canDeactivate: [UnsavedChangesGuard] },
+    { path: 'order/:action', component: OrderPageComponent, canDeactivate: [unsavedChangesGuard] },
+    { path: 'order/:action/:id', component: OrderPageComponent, canDeactivate: [unsavedChangesGuard] },
 
     { path: 'clients', component: ClientsPageComponent },
-    { path: 'client/:action', component: ClientPageComponent, canDeactivate: [UnsavedChangesGuard] },
-    { path: 'client/:action/:id', component: ClientPageComponent, canDeactivate: [UnsavedChangesGuard] },
+    { path: 'client/:action', component: ClientPageComponent, canDeactivate: [unsavedChangesGuard] },
+    { path: 'client/:action/:id', component: ClientPageComponent, canDeactivate: [unsavedChangesGuard] },
 
     { path: 'products', component: ProductsPageComponent },
-    { path: 'product/:action', component: ProductPageComponent, canDeactivate: [UnsavedChangesGuard] },
-    { path: 'product/:action/:id', component: ProductPageComponent, canDeactivate: [UnsavedChangesGuard] },
+    { path: 'product/:action', component: ProductPageComponent, canDeactivate: [unsavedChangesGuard] },
+    { path: 'product/:action/:id', component: ProductPageComponent, canDeactivate: [unsavedChangesGuard] },
 
     { path: 'materials', component: MaterialsPageComponent },
-    { path: 'material/:action', component: MaterialPageComponent, canDeactivate: [UnsavedChangesGuard] },
-    { path: 'material/:action/:id', component: MaterialPageComponent, canDeactivate: [UnsavedChangesGuard] },
+    { path: 'material/:action', component: MaterialPageComponent, canDeactivate: [unsavedChangesGuard] },
+    { path: 'material/:action/:id', component: MaterialPageComponent, canDeactivate: [unsavedChangesGuard] },
 
     { path: 'sales', component: SalesPageComponent },
-    { path: 'sale/:action', component: SalePageComponent, canDeactivate: [UnsavedChangesGuard] },
-    { path: 'sale/:action/:id', component: SalePageComponent, canDeactivate: [UnsavedChangesGuard] },
+    { path: 'sale/:action', component: SalePageComponent, canDeactivate: [unsavedChangesGuard] },
+    { path: 'sale/:action/:id', component: SalePageComponent, canDeactivate: [unsavedChangesGuard] },
 
     { path: 'backups', component: BackupsPageComponent },
-    { path: 'settings', component: SettingsPageComponent, canDeactivate: [UnsavedChangesGuard] },
+    { path: 'settings', component: SettingsPageComponent, canDeactivate: [unsavedChangesGuard] },
 
     {
         path: 'help', component: HelpComponent, children: [

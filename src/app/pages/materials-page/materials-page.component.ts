@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { FormControl } from '@angular/forms';
 import { Router } from '@angular/router';
 import { Subscription } from 'rxjs';
@@ -14,9 +14,11 @@ import { IMaterial } from 'src/libs/types/material.interface';
 type MaterialView = 'all' | 'in-use' | 'restock' | 'out-of-stock' | 'obsolete';
 
 @Component({
-  selector: 'app-materials-page',
-  templateUrl: './materials-page.component.html',
-  styleUrls: ['./materials-page.component.css']
+    selector: 'app-materials-page',
+    templateUrl: './materials-page.component.html',
+    styleUrls: ['./materials-page.component.css'],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class MaterialsPageComponent implements OnInit, OnDestroy {
 

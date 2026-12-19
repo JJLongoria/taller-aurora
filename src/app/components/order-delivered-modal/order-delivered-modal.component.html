@@ -1,39 +1,43 @@
 <app-modal #modal
-           [title]="title">
-    <form #formElement
-          [formGroup]="form">
-        <div class="row">
-            <div class="col-6 p-2">
-                <app-number-input label="Lo que te han pagado (€)"
-                                  [control]="form.controls.paidment"
-                                  messageWhenWrongMinValue="El pago no puede ser negativo"
-                                  messageWhenValueIsMissing="Escribe lo que te han pagado (0 si era un regalo)"></app-number-input>
-            </div>
-            <div class="col-6 p-2">
-                <app-date-input label="Cuándo lo entregaste"
-                                [control]="form.controls.deliveryDate"
-                                messageWhenValueIsMissing="Elige el día en que lo entregaste"></app-date-input>
-            </div>
-            <div class="col-12 p-2"
-                 *ngIf="!order.productionRegistered">
-                <app-check-input label="Restar de lo que tienes los materiales de estas piezas"
-                                 [control]="form.controls.registerProduction"
-                                 help="Desmárcalo si ya las apuntaste como piezas hechas o si las tenías hechas de antes."></app-check-input>
-            </div>
-            <div class="col-12 p-2"
-                 *ngIf="order.productionRegistered">
-                <p class="text-secondary-light mb-0">Los materiales de este encargo ya se restaron de lo que tienes.</p>
-            </div>
+  [title]="title">
+  <form #formElement
+    [formGroup]="form">
+    <div class="row">
+      <div class="col-6 p-2">
+        <app-number-input label="Lo que te han pagado (€)"
+          [control]="form.controls.paidment"
+          messageWhenWrongMinValue="El pago no puede ser negativo"
+        messageWhenValueIsMissing="Escribe lo que te han pagado (0 si era un regalo)"></app-number-input>
+      </div>
+      <div class="col-6 p-2">
+        <app-date-input label="Cuándo lo entregaste"
+          [control]="form.controls.deliveryDate"
+        messageWhenValueIsMissing="Elige el día en que lo entregaste"></app-date-input>
+      </div>
+      @if (!order.productionRegistered) {
+        <div class="col-12 p-2">
+          <app-check-input label="Restar de lo que tienes los materiales de estas piezas"
+            [control]="form.controls.registerProduction"
+          help="Desmárcalo si ya las apuntaste como piezas hechas o si las tenías hechas de antes."></app-check-input>
         </div>
-    </form>
-    <div footer
-         class="d-flex gap-2">
-        <app-button text="Guardar"
-                    type="primary"
-                    (onClick)="save()"
-                    *ngIf="!isViewAction"></app-button>
-        <app-button text="Cancelar"
-                    type="secondary"
-                    (onClick)="cancel()"></app-button>
+      }
+      @if (order.productionRegistered) {
+        <div class="col-12 p-2">
+          <p class="text-secondary-light mb-0">Los materiales de este encargo ya se restaron de lo que tienes.</p>
+        </div>
+      }
     </div>
+  </form>
+  <div footer
+    class="d-flex gap-2">
+    @if (!isViewAction) {
+      <app-button text="Guardar"
+        type="primary"
+        (onClick)="save()"
+      ></app-button>
+    }
+    <app-button text="Cancelar"
+      type="secondary"
+    (onClick)="cancel()"></app-button>
+  </div>
 </app-modal>

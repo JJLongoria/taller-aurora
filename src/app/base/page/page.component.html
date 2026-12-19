@@ -1,18 +1,23 @@
 <article>
-    <section class="p-4 container page-title"
-             *ngIf="title">
-        <h1>{{title}}</h1>
-        <a *ngIf="help"
-           class="page-help-link"
-           [routerLink]="['/help', help]"
-           data-testid="page-help"><img src="./assets/img/icons/help.svg"
-                 height="18"
-                 alt=""> ¿Cómo funciona?</a>
+  @if (title) {
+    <section class="p-4 container page-title">
+      <h1>{{title}}</h1>
+      @if (help) {
+        <a
+          class="page-help-link"
+          [routerLink]="['/help', help]"
+          data-testid="page-help"><img src="./assets/img/icons/help.svg"
+          height="18"
+        alt=""> ¿Cómo funciona?</a>
+      }
     </section>
-    <section *ngIf="!title">
-        <ng-content select="[header]"></ng-content>
+  }
+  @if (!title) {
+    <section>
+      <ng-content select="[header]"></ng-content>
     </section>
-    <section class="container">
-        <ng-content></ng-content>
-    </section>
+  }
+  <section class="container">
+    <ng-content></ng-content>
+  </section>
 </article>

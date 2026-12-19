@@ -1,11 +1,13 @@
-import { Component, OnInit, ViewChild } from '@angular/core';
+import { Component, OnInit, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { FormControl, FormGroup, Validators } from '@angular/forms';
 import { DialogMode, DialogSize, ModalComponent } from 'src/app/base/modal/modal.component';
 
 @Component({
-  selector: 'app-surface-calculator',
-  templateUrl: './surface-calculator.component.html',
-  styleUrls: ['./surface-calculator.component.css']
+    selector: 'app-surface-calculator',
+    templateUrl: './surface-calculator.component.html',
+    styleUrls: ['./surface-calculator.component.css'],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class SurfaceCalculatorComponent implements OnInit {
 

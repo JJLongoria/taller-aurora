@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, OnInit, Output } from '@angular/core';
+import { Component, EventEmitter, Input, OnInit, Output, ChangeDetectionStrategy } from '@angular/core';
 import { FormControl, FormGroup, Validators } from '@angular/forms';
 import { SelectItem } from 'src/app/inputs/select-input/select-input.component';
 import { MaterialService } from 'src/app/services/material.service';
@@ -6,9 +6,11 @@ import { IMaterial } from 'src/libs/types/material.interface';
 import { COMMON_SCALES, MaterialUnit, SCALES, firstValue, formatMoney, formatQuantity, formatUnitPrice } from 'src/libs/domain';
 
 @Component({
-  selector: 'app-material-selector',
-  templateUrl: './material-selector.component.html',
-  styleUrls: ['./material-selector.component.css']
+    selector: 'app-material-selector',
+    templateUrl: './material-selector.component.html',
+    styleUrls: ['./material-selector.component.css'],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class MaterialSelectorComponent implements OnInit {
 

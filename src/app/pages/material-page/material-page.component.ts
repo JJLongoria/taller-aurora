@@ -1,4 +1,4 @@
-import { Component, OnInit, ViewChild } from '@angular/core';
+import { Component, OnInit, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { FormControl, FormGroup, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { DetailPage } from 'src/app/base/detail-page/detail-page';
@@ -22,9 +22,11 @@ import { CoreUtils } from 'src/libs/utils/core.utils';
 import { imageSrc } from 'src/libs/utils/image.utils';
 
 @Component({
-  selector: 'app-material-page',
-  templateUrl: './material-page.component.html',
-  styleUrls: ['./material-page.component.css']
+    selector: 'app-material-page',
+    templateUrl: './material-page.component.html',
+    styleUrls: ['./material-page.component.css'],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class MaterialPageComponent extends DetailPage implements OnInit {
 

@@ -33,7 +33,8 @@ export function createSandbox(): Sandbox {
 }
 
 export function removeSandbox(sandbox: Sandbox) {
-  fs.rmSync(sandbox.dir, { recursive: true, force: true });
+  // Reintenta: si la prueba mató la app, Windows tarda un poco en soltar sus ficheros.
+  fs.rmSync(sandbox.dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 }
 
 /** Pone datos antiguos en `<cwd>/data`, como los dejaba la versión anterior de la app. */
@@ -84,15 +85,24 @@ export function expectNoAppErrors() {
   expect(errors, 'errores en la consola de la app').toEqual([]);
 }
 
-export async function launchApp(sandbox: Sandbox): Promise<{ app: ElectronApplication; page: Page }> {
+/**
+ * Arranca la app con la carpeta de datos de la prueba.
+ * Por defecto, la del repositorio (`dist/` y `main.js`); con `executable`, una app empaquetada (`tests/paquete/`).
+ * `env`: variables de entorno de más.
+ */
+export async function launchApp(
+  sandbox: Sandbox,
+  { executable, env = {} }: { executable?: string; env?: Record<string, string> } = {},
+): Promise<{ app: ElectronApplication; page: Page }> {
   const app = await electron.launch({
-    executablePath: electronPath,
-    args: [REPO_ROOT],
+    executablePath: executable ?? electronPath,
+    args: executable ? [] : [REPO_ROOT],
     cwd: sandbox.cwd,
     env: {
       ...process.env,
       TALLER_DATA_DIR: sandbox.root,
       TALLER_NO_MAXIMIZE: '1',
+      ...env,
     },
   });
   const page = await app.firstWindow();

@@ -1,215 +1,241 @@
 <app-page [title]="title"
-          help="materials">
-    <form [formGroup]="form"
-          [class.ficha]="isViewAction">
-        <section>
-            <div class="row">
-                <div class="col-8">
-                    <div class="row">
-                        <div class="col-12 p-2">
-                            <app-text-input label="Nombre"
-                                            [control]="form.controls.name"
-                                            [readonly]="isViewAction"
-                                            messageWhenValueIsMissing="Ponle un nombre"></app-text-input>
-                        </div>
-                        <div class="col-12 p-2">
-                            <app-textarea-input label="Descripción"
-                                                [control]="form.controls.description"
-                                                [readonly]="isViewAction"></app-textarea-input>
-                        </div>
-                        <div class="col-6 p-2">
-                            <app-text-input label="Código"
-                                            [control]="form.controls.code"
-                                            help="Si quieres, la referencia de la tienda o una tuya."
-                                            [readonly]="isViewAction"></app-text-input>
-                        </div>
-                        <div class="col-6 p-2 check-cell">
-                            <app-check-input label="En desuso (ya no lo uso)"
-                                             [control]="form.controls.obsolete"
-                                             help="No sale al elegir los materiales de una variante ni avisa de que hay que comprarlo. Las piezas que ya lo llevan siguen contando su coste."
-                                             [readonly]="isViewAction"></app-check-input>
-                        </div>
-                    </div>
-                </div>
-                <div class="col-4 p-2 text-center"
-                     style="max-height: 250px;">
-                    <img *ngIf="imgPath"
-                         [src]="previewSrc | imageUrl"
-                         class="clickable"
-                         [title]="isViewAction ? 'Ver la foto en grande' : 'Cambiar la foto'"
-                         (click)="clickOnImage()"
-                         style="height: 100%; width: 100%; margin: 0 auto;" />
-                    <app-icon *ngIf="!imgPath"
-                              src="camera.svg"
-                              class="clickable"
-                              [title]="isViewAction ? 'Sin foto' : 'Poner una foto'"
-                              (onClick)="clickOnImage()"
-                              style="height: 100%; width: 100%; margin: 0 auto;"></app-icon>
-                </div>
-                <div class="col-6 p-2">
-                    <app-search-input label="Categorías"
-                                      model="Category"
-                                      [multiple]="true"
-                                      [control]="form.controls.category"
-                                      messageWhenRecordsNotFound="No hay ninguna categoría así. Créala con el botón +."
-                                      [readonly]="isViewAction"
-                                      *ngIf="!loadingCategories">
-                        <app-button srcIcon="add.svg"
-                                    [iconSize]="15"
-                                    type="secondary"
-                                    [outline]="true"
-                                    title="Crear una categoría nueva"
-                                    *ngIf="!isViewAction"
-                                    (onClick)="newCategory()"></app-button>
-                    </app-search-input>
-                    <app-spinner *ngIf="loadingCategories"
-                                 [size]="10"></app-spinner>
-                </div>
-                <div class="col-6 p-2">
-                    <app-text-input label="Dónde está"
-                                    [control]="form.controls.location"
-                                    help="En qué estantería, caja o cajón lo guardas."
-                                    [readonly]="isViewAction"></app-text-input>
-                </div>
-
-                <div class="col-12 mt-3">
-                    <h2>Cantidad</h2>
-                </div>
-                <div class="col-4 p-2">
-                    <app-select-input label="Se mide en"
-                                      [control]="form.controls.priceCalculation"
-                                      [values]="priceCalculationOptions"
-                                      messageWhenValueIsMissing="Elige cómo se mide"
-                                      help="Gramos para lo que se pesa (resina, pigmentos), litros para lo líquido que se mide por volumen, unidades para lo que se cuenta (ganchos, bolsitas) y metros para cadenas o cintas."
-                                      [readonly]="isViewAction"></app-select-input>
-                </div>
-                <div class="col-4 p-2">
-                    <app-number-input label="Cantidad que tienes ({{unitPlural}})"
-                                      [control]="form.controls.quantity"
-                                      [readonly]="isViewAction"
-                                      help="Las compras la suben y las piezas que haces la bajan solas. Cámbiala a mano solo si no cuadra con lo que tienes."
-                                      messageWhenValueIsMissing="Escribe cuánto tienes (0 si no te queda)"
-                                      messageWhenWrongMinValue="No puede ser negativa"></app-number-input>
-                </div>
-                <div class="col-4 p-2">
-                    <app-number-input label="Avisar si quedan menos de ({{unitPlural}})"
-                                      [control]="form.controls.minThreshold"
-                                      [readonly]="isViewAction"
-                                      messageWhenWrongMinValue="No puede ser negativo"
-                                      help="Cuando te quede menos, saldrá en «Materiales que hay que comprar» del inicio. Déjalo vacío si no quieres aviso."></app-number-input>
-                </div>
-
-                <div class="col-12 mt-3">
-                    <h2>Precio</h2>
-                </div>
-                <div class="col-12 p-2"
-                     *ngIf="!isNewAction">
-                    <p class="mb-1"
-                       data-testid="material-price">Te ha costado: <strong>{{priceText}}</strong></p>
-                    <p class="text-secondary-light mb-0"
-                       *ngIf="hasPurchasePrices">Sale de tus compras: el más barato y el más caro que has pagado. Para los costes se usa el más caro.</p>
-                </div>
-                <ng-container *ngIf="!isViewAction && !hasPurchasePrices">
-                    <div class="col-12 px-2">
-                        <p class="text-secondary-light mb-1">Todavía no tiene compras apuntadas. Si sabes lo que te costó, escríbelo y así los productos que lo llevan tendrán coste (cuando apuntes una compra, se usará su precio).</p>
-                    </div>
-                    <div class="col-4 p-2">
-                        <app-number-input label="Te costó (€)"
-                                          [control]="form.controls.refPrice"
-                                          messageWhenWrongMinValue="No puede ser negativo"></app-number-input>
-                    </div>
-                    <div class="col-4 p-2">
-                        <app-number-input label="Por esta cantidad ({{unitPlural}})"
-                                          [control]="form.controls.refAmount"
-                                          messageWhenWrongMinValue="Tiene que ser más de 0"></app-number-input>
-                    </div>
-                    <div class="col-4 p-2 d-flex align-items-end">
-                        <p class="mb-2"
-                           *ngIf="refPriceText"
-                           data-testid="material-ref-price">Te sale a <strong>{{refPriceText}}</strong></p>
-                    </div>
-                </ng-container>
-                <div *ngIf="!isNewAction"
-                     class="row">
-                    <div class="col-12 mt-4">
-                        <h2>Compras de este material</h2>
-                    </div>
-                    <div class="col-12 mb-2">
-                        <app-button text="Apuntar una compra de este material"
-                                    type="primary"
-                                    (onClick)="newPurchase()"></app-button>
-                    </div>
-                    <div class="col-12"
-                         *ngIf="purchases.length > 0"
-                         style="max-height: 300px;">
-                        <app-datatable [data]="purchases"
-                                       [columns]="columns"
-                                       *ngIf="!loadingPurchases"></app-datatable>
-                        <app-spinner *ngIf="loadingPurchases"></app-spinner>
-                    </div>
-                    <div class="col-12 text-align-center"
-                         *ngIf="purchases.length == 0">
-                        Todavía no has apuntado ninguna compra de este material.
-                    </div>
-                    <div class="col-12 mt-4">
-                        <h2>Entradas y salidas</h2>
-                        <p class="text-muted mb-2">Cada vez que ha cambiado la cantidad de este material: compras, piezas hechas, encargos entregados o cambios a mano.</p>
-                    </div>
-                    <div class="col-12"
-                         *ngIf="movements.length > 0">
-                        <table class="table table-dark table-hover align-middle"
-                               data-testid="stock-movements">
-                            <thead>
-                                <tr>
-                                    <th>Fecha</th>
-                                    <th>Qué pasó</th>
-                                    <th class="text-end">Cambio</th>
-                                    <th class="text-end">Quedaron</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr *ngFor="let movement of movements">
-                                    <td>{{ movementDate(movement) }}</td>
-                                    <td>{{ describeMovement(movement) }}</td>
-                                    <td class="text-end"
-                                        [class.text-success]="movement.delta > 0"
-                                        [class.text-warning]="movement.delta < 0">{{ movementDelta(movement) }}</td>
-                                    <td class="text-end">{{ movementQuantity(movement) }}</td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                    <div class="col-12 text-align-center"
-                         *ngIf="movements.length === 0">
-                        Todavía no ha cambiado la cantidad de este material.
-                    </div>
-                </div>
+  help="materials">
+  <form [formGroup]="form"
+    [class.ficha]="isViewAction">
+    <section>
+      <div class="row">
+        <div class="col-8">
+          <div class="row">
+            <div class="col-12 p-2">
+              <app-text-input label="Nombre"
+                [control]="form.controls.name"
+                [readonly]="isViewAction"
+              messageWhenValueIsMissing="Ponle un nombre"></app-text-input>
             </div>
+            <div class="col-12 p-2">
+              <app-textarea-input label="Descripción"
+                [control]="form.controls.description"
+              [readonly]="isViewAction"></app-textarea-input>
+            </div>
+            <div class="col-6 p-2">
+              <app-text-input label="Código"
+                [control]="form.controls.code"
+                help="Si quieres, la referencia de la tienda o una tuya."
+              [readonly]="isViewAction"></app-text-input>
+            </div>
+            <div class="col-6 p-2 check-cell">
+              <app-check-input label="En desuso (ya no lo uso)"
+                [control]="form.controls.obsolete"
+                help="No sale al elegir los materiales de una variante ni avisa de que hay que comprarlo. Las piezas que ya lo llevan siguen contando su coste."
+              [readonly]="isViewAction"></app-check-input>
+            </div>
+          </div>
+        </div>
+        <div class="col-4 p-2 text-center"
+          style="max-height: 250px;">
+          @if (imgPath) {
+            <img
+              [src]="previewSrc | imageUrl"
+              class="clickable"
+              [title]="isViewAction ? 'Ver la foto en grande' : 'Cambiar la foto'"
+              (click)="clickOnImage()"
+              style="height: 100%; width: 100%; margin: 0 auto;" />
+          }
+          @if (!imgPath) {
+            <app-icon
+              src="camera.svg"
+              class="clickable"
+              [title]="isViewAction ? 'Sin foto' : 'Poner una foto'"
+              (onClick)="clickOnImage()"
+            style="height: 100%; width: 100%; margin: 0 auto;"></app-icon>
+          }
+        </div>
+        <div class="col-6 p-2">
+          @if (!loadingCategories) {
+            <app-search-input label="Categorías"
+              model="Category"
+              [multiple]="true"
+              [control]="form.controls.category"
+              messageWhenRecordsNotFound="No hay ninguna categoría así. Créala con el botón +."
+              [readonly]="isViewAction">
+              @if (!isViewAction) {
+                <app-button srcIcon="add.svg"
+                  [iconSize]="15"
+                  type="secondary"
+                  [outline]="true"
+                  title="Crear una categoría nueva"
+                (onClick)="newCategory()"></app-button>
+              }
+            </app-search-input>
+          }
+          @if (loadingCategories) {
+            <app-spinner
+            [size]="10"></app-spinner>
+          }
+        </div>
+        <div class="col-6 p-2">
+          <app-text-input label="Dónde está"
+            [control]="form.controls.location"
+            help="En qué estantería, caja o cajón lo guardas."
+          [readonly]="isViewAction"></app-text-input>
+        </div>
+
+        <div class="col-12 mt-3">
+          <h2>Cantidad</h2>
+        </div>
+        <div class="col-4 p-2">
+          <app-select-input label="Se mide en"
+            [control]="form.controls.priceCalculation"
+            [values]="priceCalculationOptions"
+            messageWhenValueIsMissing="Elige cómo se mide"
+            help="Gramos para lo que se pesa (resina, pigmentos), litros para lo líquido que se mide por volumen, unidades para lo que se cuenta (ganchos, bolsitas) y metros para cadenas o cintas."
+          [readonly]="isViewAction"></app-select-input>
+        </div>
+        <div class="col-4 p-2">
+          <app-number-input label="Cantidad que tienes ({{unitPlural}})"
+            [control]="form.controls.quantity"
+            [readonly]="isViewAction"
+            help="Las compras la suben y las piezas que haces la bajan solas. Cámbiala a mano solo si no cuadra con lo que tienes."
+            messageWhenValueIsMissing="Escribe cuánto tienes (0 si no te queda)"
+          messageWhenWrongMinValue="No puede ser negativa"></app-number-input>
+        </div>
+        <div class="col-4 p-2">
+          <app-number-input label="Avisar si quedan menos de ({{unitPlural}})"
+            [control]="form.controls.minThreshold"
+            [readonly]="isViewAction"
+            messageWhenWrongMinValue="No puede ser negativo"
+          help="Cuando te quede menos, saldrá en «Materiales que hay que comprar» del inicio. Déjalo vacío si no quieres aviso."></app-number-input>
+        </div>
+
+        <div class="col-12 mt-3">
+          <h2>Precio</h2>
+        </div>
+        @if (!isNewAction) {
+          <div class="col-12 p-2">
+            <p class="mb-1"
+              data-testid="material-price">Te ha costado: <strong>{{priceText}}</strong></p>
+              @if (hasPurchasePrices) {
+                <p class="text-secondary-light mb-0"
+                >Sale de tus compras: el más barato y el más caro que has pagado. Para los costes se usa el más caro.</p>
+              }
+            </div>
+          }
+          @if (!isViewAction && !hasPurchasePrices) {
+            <div class="col-12 px-2">
+              <p class="text-secondary-light mb-1">Todavía no tiene compras apuntadas. Si sabes lo que te costó, escríbelo y así los productos que lo llevan tendrán coste (cuando apuntes una compra, se usará su precio).</p>
+            </div>
+            <div class="col-4 p-2">
+              <app-number-input label="Te costó (€)"
+                [control]="form.controls.refPrice"
+              messageWhenWrongMinValue="No puede ser negativo"></app-number-input>
+            </div>
+            <div class="col-4 p-2">
+              <app-number-input label="Por esta cantidad ({{unitPlural}})"
+                [control]="form.controls.refAmount"
+              messageWhenWrongMinValue="Tiene que ser más de 0"></app-number-input>
+            </div>
+            <div class="col-4 p-2 d-flex align-items-end">
+              @if (refPriceText) {
+                <p class="mb-2"
+                  data-testid="material-ref-price">Te sale a <strong>{{refPriceText}}</strong></p>
+                }
+              </div>
+            }
+            @if (!isNewAction) {
+              <div
+                class="row">
+                <div class="col-12 mt-4">
+                  <h2>Compras de este material</h2>
+                </div>
+                <div class="col-12 mb-2">
+                  <app-button text="Apuntar una compra de este material"
+                    type="primary"
+                  (onClick)="newPurchase()"></app-button>
+                </div>
+                @if (purchases.length > 0) {
+                  <div class="col-12"
+                    style="max-height: 300px;">
+                    @if (!loadingPurchases) {
+                      <app-datatable [data]="purchases"
+                        [columns]="columns"
+                      ></app-datatable>
+                    }
+                    @if (loadingPurchases) {
+                      <app-spinner></app-spinner>
+                    }
+                  </div>
+                }
+                @if (purchases.length == 0) {
+                  <div class="col-12 text-align-center">
+                    Todavía no has apuntado ninguna compra de este material.
+                  </div>
+                }
+                <div class="col-12 mt-4">
+                  <h2>Entradas y salidas</h2>
+                  <p class="text-muted mb-2">Cada vez que ha cambiado la cantidad de este material: compras, piezas hechas, encargos entregados o cambios a mano.</p>
+                </div>
+                @if (movements.length > 0) {
+                  <div class="col-12">
+                    <table class="table table-dark table-hover align-middle"
+                      data-testid="stock-movements">
+                      <thead>
+                        <tr>
+                          <th>Fecha</th>
+                          <th>Qué pasó</th>
+                          <th class="text-end">Cambio</th>
+                          <th class="text-end">Quedaron</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        @for (movement of movements; track movement) {
+                          <tr>
+                            <td>{{ movementDate(movement) }}</td>
+                            <td>{{ describeMovement(movement) }}</td>
+                            <td class="text-end"
+                              [class.text-success]="movement.delta > 0"
+                            [class.text-warning]="movement.delta < 0">{{ movementDelta(movement) }}</td>
+                            <td class="text-end">{{ movementQuantity(movement) }}</td>
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
+                  </div>
+                }
+                @if (movements.length === 0) {
+                  <div class="col-12 text-align-center">
+                    Todavía no ha cambiado la cantidad de este material.
+                  </div>
+                }
+              </div>
+            }
+          </div>
         </section>
         <div class="ficha-buttons">
-            <ng-container *ngIf="isViewAction">
-                <app-button text="Editar"
-                            type="primary"
-                            (onClick)="edit()"></app-button>
-                <app-button text="Volver"
-                            type="secondary"
-                            (onClick)="back()"></app-button>
-            </ng-container>
-            <ng-container *ngIf="!isViewAction">
-                <app-button text="Guardar"
-                            type="primary"
-                            (onClick)="save(false)"></app-button>
-                <app-button *ngIf="isNewAction"
-                            text="Guardar y añadir otro"
-                            type="primary"
-                            [outline]="true"
-                            (onClick)="save(true)"></app-button>
-                <app-button text="Cancelar"
-                            type="secondary"
-                            (onClick)="back()"></app-button>
-            </ng-container>
+          @if (isViewAction) {
+            <app-button text="Editar"
+              type="primary"
+            (onClick)="edit()"></app-button>
+            <app-button text="Volver"
+              type="secondary"
+            (onClick)="back()"></app-button>
+          }
+          @if (!isViewAction) {
+            <app-button text="Guardar"
+              type="primary"
+            (onClick)="save(false)"></app-button>
+            @if (isNewAction) {
+              <app-button
+                text="Guardar y añadir otro"
+                type="primary"
+                [outline]="true"
+              (onClick)="save(true)"></app-button>
+            }
+            <app-button text="Cancelar"
+              type="secondary"
+            (onClick)="back()"></app-button>
+          }
         </div>
-    </form>
-</app-page>
-<app-category-modal #categoryModal></app-category-modal>
-<app-image-viewer-modal #imageViewerModal></app-image-viewer-modal>
+      </form>
+    </app-page>
+    <app-category-modal #categoryModal></app-category-modal>
+    <app-image-viewer-modal #imageViewerModal></app-image-viewer-modal>

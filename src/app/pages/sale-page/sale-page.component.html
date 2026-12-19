@@ -1,74 +1,79 @@
 <app-page [title]="title"
-          help="sales">
-    <form [formGroup]="form"
-          [class.ficha]="isViewAction">
-        <section>
-            <div class="row">
-                <div class="col-4 p-2">
-                    <app-date-input label="Fecha de la venta"
-                                    [control]="form.controls.salesDate"
-                                    [readonly]="isViewAction"
-                                    messageWhenValueIsMissing="Elige el día de la venta"></app-date-input>
-                </div>
-            </div>
-            <div class="row mt-2">
-                <div class="col-12 p-2">
-                    <h2>Qué vendiste</h2>
-                </div>
-                <div class="col-12 p-2"
-                     formArrayName="products">
-                    <ul class="list-group">
-                        <li *ngFor="let productGroup of form.controls.products.controls; index as i"
-                            class="list-group-item list-group-item-dark">
-                            <app-product-sale-selector [index]="i"
-                                                       [formGroup]="productGroup"
-                                                       [isViewAction]="isViewAction"
-                                                       [isEditAction]="isEditAction"
-                                                       [isNewAction]="isNewAction"
-                                                       [canRemove]="form.controls.products.length > 1"
-                                                       (onRemove)="removeProduct($event)"
-                                                       (onChange)="onProductChange()"></app-product-sale-selector>
-                        </li>
-                    </ul>
-                </div>
-                <div class="col-12 p-2"
-                     *ngIf="!isViewAction">
-                    <app-button type="secondary"
-                                [outline]="true"
-                                srcIcon="add.svg"
-                                text="Añadir otro producto"
-                                (onClick)="addProduct()"></app-button>
-                </div>
-                <div class="col-12 p-2 mt-2"
-                     data-testid="sale-totals">
-                    <h2>En total</h2>
-                    <p class="mb-0">{{piecesText}} por <strong>{{money(form.controls.price.value)}}</strong>
-                        · ganancia <strong>{{money(form.controls.profit.value)}}</strong></p>
-                </div>
-            </div>
-        </section>
-        <div class="ficha-buttons">
-            <ng-container *ngIf="isViewAction">
-                <app-button text="Editar"
-                            type="primary"
-                            (onClick)="edit()"></app-button>
-                <app-button text="Volver"
-                            type="secondary"
-                            (onClick)="back()"></app-button>
-            </ng-container>
-            <ng-container *ngIf="!isViewAction">
-                <app-button text="Guardar"
-                            type="primary"
-                            (onClick)="save(false)"></app-button>
-                <app-button *ngIf="isNewAction"
-                            text="Guardar y añadir otra"
-                            type="primary"
-                            [outline]="true"
-                            (onClick)="save(true)"></app-button>
-                <app-button text="Cancelar"
-                            type="secondary"
-                            (onClick)="back()"></app-button>
-            </ng-container>
+  help="sales">
+  <form [formGroup]="form"
+    [class.ficha]="isViewAction">
+    <section>
+      <div class="row">
+        <div class="col-4 p-2">
+          <app-date-input label="Fecha de la venta"
+            [control]="form.controls.salesDate"
+            [readonly]="isViewAction"
+          messageWhenValueIsMissing="Elige el día de la venta"></app-date-input>
         </div>
-    </form>
+      </div>
+      <div class="row mt-2">
+        <div class="col-12 p-2">
+          <h2>Qué vendiste</h2>
+        </div>
+        <div class="col-12 p-2"
+          formArrayName="products">
+          <ul class="list-group">
+            @for (productGroup of form.controls.products.controls; track productGroup; let i = $index) {
+              <li
+                class="list-group-item list-group-item-dark">
+                <app-product-sale-selector [index]="i"
+                  [formGroup]="productGroup"
+                  [isViewAction]="isViewAction"
+                  [isEditAction]="isEditAction"
+                  [isNewAction]="isNewAction"
+                  [canRemove]="form.controls.products.length > 1"
+                  (onRemove)="removeProduct($event)"
+                (onChange)="onProductChange()"></app-product-sale-selector>
+              </li>
+            }
+          </ul>
+        </div>
+        @if (!isViewAction) {
+          <div class="col-12 p-2">
+            <app-button type="secondary"
+              [outline]="true"
+              srcIcon="add.svg"
+              text="Añadir otro producto"
+            (onClick)="addProduct()"></app-button>
+          </div>
+        }
+        <div class="col-12 p-2 mt-2"
+          data-testid="sale-totals">
+          <h2>En total</h2>
+          <p class="mb-0">{{piecesText}} por <strong>{{money(form.controls.price.value)}}</strong>
+          · ganancia <strong>{{money(form.controls.profit.value)}}</strong></p>
+        </div>
+      </div>
+    </section>
+    <div class="ficha-buttons">
+      @if (isViewAction) {
+        <app-button text="Editar"
+          type="primary"
+        (onClick)="edit()"></app-button>
+        <app-button text="Volver"
+          type="secondary"
+        (onClick)="back()"></app-button>
+      }
+      @if (!isViewAction) {
+        <app-button text="Guardar"
+          type="primary"
+        (onClick)="save(false)"></app-button>
+        @if (isNewAction) {
+          <app-button
+            text="Guardar y añadir otra"
+            type="primary"
+            [outline]="true"
+          (onClick)="save(true)"></app-button>
+        }
+        <app-button text="Cancelar"
+          type="secondary"
+        (onClick)="back()"></app-button>
+      }
+    </div>
+  </form>
 </app-page>

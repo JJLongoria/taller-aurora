@@ -1,4 +1,4 @@
-import { Component, Input, OnDestroy, OnInit } from '@angular/core';
+import { Component, Input, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { FormControl } from '@angular/forms';
 import { Subscription } from 'rxjs';
 import { InputComponent } from 'src/app/base/input/input.component';
@@ -10,9 +10,11 @@ import { toDateInputValue } from 'src/libs/domain';
  * las páginas lo guardan con `fromDateInputValue`.
  */
 @Component({
-  selector: 'app-date-input',
-  templateUrl: './date-input.component.html',
-  styleUrls: ['./date-input.component.css']
+    selector: 'app-date-input',
+    templateUrl: './date-input.component.html',
+    styleUrls: ['./date-input.component.css'],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class DateInputComponent extends InputComponent implements OnInit, OnDestroy {
 

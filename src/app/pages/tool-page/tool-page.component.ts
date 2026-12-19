@@ -1,4 +1,4 @@
-import { Component, OnInit, ViewChild } from '@angular/core';
+import { Component, OnInit, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { FormControl, FormGroup, Validators } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { DetailPage } from 'src/app/base/detail-page/detail-page';
@@ -10,9 +10,11 @@ import { ITool, IToolInput } from 'src/libs/types/tool.interface';
 import { imageSrc } from 'src/libs/utils/image.utils';
 
 @Component({
-  selector: 'app-tool-page',
-  templateUrl: './tool-page.component.html',
-  styleUrls: ['./tool-page.component.css']
+    selector: 'app-tool-page',
+    templateUrl: './tool-page.component.html',
+    styleUrls: ['./tool-page.component.css'],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class ToolPageComponent extends DetailPage implements OnInit {
 

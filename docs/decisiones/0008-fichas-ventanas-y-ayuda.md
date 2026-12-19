@@ -15,7 +15,7 @@ En la Fase 3 se rehicieron casi todas las pantallas para que tu madre pueda usar
 
 **Fichas** (las páginas `/<entidad>/:action/:id`):
 
-- Extienden `DetailPage` y su ruta lleva `canDeactivate: [UnsavedChangesGuard]`: si hay cambios sin guardar, se pregunta antes de salir.
+- Extienden `DetailPage` y su ruta lleva `canDeactivate: [unsavedChangesGuard]`: si hay cambios sin guardar, se pregunta antes de salir.
 - En modo consulta se leen como una ficha (clase `ficha`): sin cuadros apagados, con «—» en lo vacío y «Volver» en vez de «Cancelar».
 - Guardar nunca se desactiva: `formIsReady` dice qué falta, marca los campos y lleva al primero. Las ventanas con formulario hacen lo mismo.
 - Ir de una ficha a otra del mismo tipo carga la nueva (`FreshPageStrategy`).

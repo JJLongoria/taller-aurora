@@ -1,4 +1,4 @@
-import { Component, OnInit, ViewChild } from '@angular/core';
+import { Component, OnInit, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { FormControl, FormGroup } from '@angular/forms';
 import { DialogMode, DialogSize, ModalComponent } from 'src/app/base/modal/modal.component';
 import { ProductService } from 'src/app/services/product.service';
@@ -6,9 +6,11 @@ import { IProduct, IProductVariant } from 'src/libs/types/product.interface';
 import { imageSrc } from 'src/libs/utils/image.utils';
 
 @Component({
-  selector: 'app-product-viewer-modal',
-  templateUrl: './product-viewer-modal.component.html',
-  styleUrls: ['./product-viewer-modal.component.css']
+    selector: 'app-product-viewer-modal',
+    templateUrl: './product-viewer-modal.component.html',
+    styleUrls: ['./product-viewer-modal.component.css'],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class ProductViewerModalComponent implements OnInit {
   @ViewChild('modal') private modal!: ModalComponent;

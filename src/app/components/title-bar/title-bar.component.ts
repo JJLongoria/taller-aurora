@@ -1,10 +1,12 @@
-import { Component, NgZone, OnDestroy, OnInit } from '@angular/core';
+import { Component, NgZone, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { IpcService } from 'src/app/services/ipc.service';
 
 @Component({
-  selector: 'app-title-bar',
-  templateUrl: './title-bar.component.html',
-  styleUrls: ['./title-bar.component.css']
+    selector: 'app-title-bar',
+    templateUrl: './title-bar.component.html',
+    styleUrls: ['./title-bar.component.css'],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class TitleBarComponent implements OnInit, OnDestroy {
 

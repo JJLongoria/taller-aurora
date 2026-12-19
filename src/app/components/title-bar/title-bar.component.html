@@ -1,29 +1,33 @@
 <div id="titlebar">
-    <nav>
-        <div id="winTitle">{{title}}</div>
-        <div id="buttons">
-            <div (click)="minimize($event)"
-                 id="minimize"
-                 title="Minimizar">
-                <span><app-icon src="chrome-minimize.svg"  alt="Minimizar" [height]="20"></app-icon></span>
-            </div>
-            <div *ngIf="!maximized"
-                 (click)="maximize($event)"
-                 id="maximize"
-                 title="Maximizar">
-                <span><app-icon src="chrome-maximize.svg"  alt="Maximizar" [height]="20"></app-icon></span>
-            </div>
-            <div *ngIf="maximized"
-                 (click)="restore($event)"
-                 id="restore"
-                 title="Restaurar tamaño">
-                <span><app-icon src="chrome-restore.svg"  alt="Restaurar tamaño" [height]="20"></app-icon></span>
-            </div>
-            <div (click)="close($event)"
-                 id="closeWindow"
-                 title="Cerrar">
-                <span><app-icon src="chrome-close.svg"  alt="Cerrar" [height]="20"></app-icon></span>
-            </div>
+  <nav>
+    <div id="winTitle">{{title}}</div>
+    <div id="buttons">
+      <div (click)="minimize($event)"
+        id="minimize"
+        title="Minimizar">
+        <span><app-icon src="chrome-minimize.svg"  alt="Minimizar" [height]="20"></app-icon></span>
+      </div>
+      @if (!maximized) {
+        <div
+          (click)="maximize($event)"
+          id="maximize"
+          title="Maximizar">
+          <span><app-icon src="chrome-maximize.svg"  alt="Maximizar" [height]="20"></app-icon></span>
         </div>
-    </nav>
+      }
+      @if (maximized) {
+        <div
+          (click)="restore($event)"
+          id="restore"
+          title="Restaurar tamaño">
+          <span><app-icon src="chrome-restore.svg"  alt="Restaurar tamaño" [height]="20"></app-icon></span>
+        </div>
+      }
+      <div (click)="close($event)"
+        id="closeWindow"
+        title="Cerrar">
+        <span><app-icon src="chrome-close.svg"  alt="Cerrar" [height]="20"></app-icon></span>
+      </div>
+    </div>
+  </nav>
 </div>

@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { ColumnDefinition } from 'src/app/components/datatable/datatable.component';
@@ -8,9 +8,11 @@ import { formatMoneyRange, formatNumber, toNumber } from 'src/libs/domain';
 import { IProduct } from 'src/libs/types/product.interface';
 
 @Component({
-  selector: 'app-products-page',
-  templateUrl: './products-page.component.html',
-  styleUrls: ['./products-page.component.css']
+    selector: 'app-products-page',
+    templateUrl: './products-page.component.html',
+    styleUrls: ['./products-page.component.css'],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class ProductsPageComponent implements OnInit, OnDestroy {
 

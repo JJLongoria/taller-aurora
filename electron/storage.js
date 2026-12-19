@@ -36,8 +36,12 @@ const PREVIOUS_VERSION_FOLDER = 'version-anterior';
 /** Carpetas de fotos que puede traer una carpeta de datos antigua. */
 const IMAGE_FOLDERS = ['images', IMAGES_FOLDER];
 const LEGACY_README = 'LEEME - los datos se han movido.txt';
-const DEFAULT_KEEP_AUTO_BACKUPS = 30;
-const BACKUP_REASONS = Object.freeze(['auto', 'manual', 'antes-de-restaurar', 'antes-de-importar']);
+const BACKUP_REASONS = Object.freeze(['auto', 'manual', 'antes-de-restaurar', 'antes-de-importar', 'antes-de-actualizar']);
+/**
+ * Las copias que se hacen solas y se van borrando: cuántas se guardan de cada tipo.
+ * Las demás (las que haces tú y las de antes de restaurar o de traer datos) no se borran nunca.
+ */
+const KEEP_BACKUPS = Object.freeze({ 'auto': 30, 'antes-de-actualizar': 10 });
 /** Carpetas que no merece la pena recorrer al buscar datos antiguos. */
 const SKIP_WHEN_SEARCHING = new Set(['node_modules', 'appdata', 'windows', '$recycle.bin', 'program files', 'program files (x86)', 'programdata']);
 
@@ -386,13 +390,14 @@ function listBackups(paths) {
 }
 
 /**
- * Borra las copias automáticas más antiguas. Las demás no se tocan.
+ * Borra las copias más antiguas de un tipo y deja las `keep` más recientes. Las de otros tipos no se tocan.
  * @param {StoragePaths} paths
+ * @param {string} reason
  * @param {number} keep
  */
-function pruneAutoBackups(paths, keep) {
-	const autos = listBackups(paths).filter((backup) => backup.reason === 'auto');
-	for (const backup of autos.slice(keep)) {
+function pruneBackups(paths, reason, keep) {
+	const ofReason = listBackups(paths).filter((backup) => backup.reason === reason);
+	for (const backup of ofReason.slice(keep)) {
 		fs.rmSync(path.join(paths.backups, backup.id), { recursive: true, force: true });
 	}
 }
@@ -419,7 +424,7 @@ module.exports = {
 	APP_FOLDER_NAME,
 	DATABASE_FILE,
 	BACKUP_REASONS,
-	DEFAULT_KEEP_AUTO_BACKUPS,
+	KEEP_BACKUPS,
 	resolveRoot,
 	getPaths,
 	ensureDirs,
@@ -436,7 +441,7 @@ module.exports = {
 	formatTimestamp,
 	newBackupDir,
 	listBackups,
-	pruneAutoBackups,
+	pruneBackups,
 	isInside,
 	toForwardSlashes,
 };

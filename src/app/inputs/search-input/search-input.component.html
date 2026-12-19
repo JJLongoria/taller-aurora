@@ -1,68 +1,96 @@
 <div [ngClass]="floatingLabel ? 'form-floating' : ''">
-    <label *ngIf="label && !floatingLabel"
-           class="form-label text-truncate"><span *ngIf="isRequired"
-              class="required-mark"
-              aria-hidden="true">*</span>{{label}} <app-help-tip *ngIf="help" [text]="help"></app-help-tip></label>
-    <div class="input-group dropdown"
-         ngbDropdown
-         #dropdown="ngbDropdown"
-         container="body">
-        <span class="input-group-text input-group-text-dark">
-            <app-icon src="search.svg"
-                      [height]="15"></app-icon>
-        </span>
-        <input type="text"
-               class="form-control"
-               [placeholder]="placeholder"
-               [readonly]="readonly"
-               [disabled]="disabled"
-               [value]="getValue()"
-               (input)="onChange($event)"
-               ngbDropdownToggle
-               (click)="onClickInput()"
-               (blur)="onBlur()">
-        <ng-content></ng-content>
+  @if (label && !floatingLabel) {
+    <label
+      class="form-label text-truncate">@if (isRequired) {
+      <span
+        class="required-mark"
+      aria-hidden="true">*</span>
+      }{{label}} @if (help) {
+      <app-help-tip [text]="help"></app-help-tip>
+    }</label>
+  }
+  <div class="input-group dropdown"
+    ngbDropdown
+    #dropdown="ngbDropdown"
+    container="body">
+    <span class="input-group-text input-group-text-dark">
+      <app-icon src="search.svg"
+      [height]="15"></app-icon>
+    </span>
+    <input type="text"
+      class="form-control"
+      [placeholder]="placeholder"
+      [readonly]="readonly"
+      [disabled]="disabled"
+      [value]="getValue()"
+      (input)="onChange($event)"
+      ngbDropdownToggle
+      (click)="onClickInput()"
+      (blur)="onBlur()">
+      <ng-content></ng-content>
+      @if (!disabled && !readonly) {
         <ul class="dropdown-menu dropdown-menu-dark"
-            *ngIf="!disabled && !readonly"
-            style="width: 90%"
-            [id]="dropDownId"
-            ngbDropdownMenu>
-            <li *ngFor="let record of recordsToShow"
-                class="dropdown-list-item dropdown-list-item-dark">
+          style="width: 90%"
+          [id]="dropDownId"
+          ngbDropdownMenu>
+          @for (record of recordsToShow; track record) {
+            <li
+              class="dropdown-list-item dropdown-list-item-dark">
+              @if (record) {
                 <a ngbDropdownItem
-                   *ngIf="record"
-                   class="dropdown-item dropdown-item-dark"
-                   (click)="onClickRecord(record)"
-                   style="cursor: pointer;"
-                   [disabled]="disabled || readonly">
-                    <span *ngIf="icon"
-                          style="margin-right: 5px;">
-                        <app-icon [src]="icon"
-                                  [height]="15"></app-icon>
-                    </span>{{record[labelField]}}</a>
-            </li>
-            <li *ngIf="!recordsToShow || recordsToShow.length === 0"
-                class="dropdown-list-item dropdown-list-item-dark px-3">{{messageWhenRecordsNotFound}}</li>
-        </ul>
-    </div>
-    <label *ngIf="label && floatingLabel"
-           class="form-label">{{label}} <app-help-tip *ngIf="help" [text]="help"></app-help-tip></label>
-    <div *ngIf="multiple && selectedRecords.length > 0"
-         style="margin-top: 3px;">
-        <app-pill *ngFor="let record of selectedRecords; index as i"
-                  [label]="record[labelField]"
-                  [value]="record"
-                  [removable]="true"
-                  style="margin-right: 5px;"
-                  (onRemove)="onRemovePill(i)"></app-pill>
-    </div>
-    <div *ngIf="control.invalid && (control.dirty || control.touched)"
-         class="text-danger mt-1 field-error">
-        <div *ngIf="control.errors?.['required']" class="text-danger">
-            {{messageWhenValueIsMissing}}
+                  class="dropdown-item dropdown-item-dark"
+                  (click)="onClickRecord(record)"
+                  style="cursor: pointer;"
+                  [disabled]="disabled || readonly">
+                  @if (icon) {
+                    <span
+                      style="margin-right: 5px;">
+                      <app-icon [src]="icon"
+                      [height]="15"></app-icon>
+                    </span>
+                  }{{record[labelField]}}</a>
+                }
+              </li>
+            }
+            @if (!recordsToShow || recordsToShow.length === 0) {
+              <li
+              class="dropdown-list-item dropdown-list-item-dark px-3">{{messageWhenRecordsNotFound}}</li>
+            }
+          </ul>
+        }
+      </div>
+      @if (label && floatingLabel) {
+        <label
+          class="form-label">{{label}} @if (help) {
+          <app-help-tip [text]="help"></app-help-tip>
+        }</label>
+      }
+      @if (multiple && selectedRecords.length > 0) {
+        <div
+          style="margin-top: 3px;">
+          @for (record of selectedRecords; track record; let i = $index) {
+            <app-pill
+              [label]="record[labelField]"
+              [value]="record"
+              [removable]="true"
+              style="margin-right: 5px;"
+            (onRemove)="onRemovePill(i)"></app-pill>
+          }
         </div>
-        <div *ngIf="control.errors?.['filter']" class="text-danger">
-            {{messageWhenFilterNotMatch}}
+      }
+      @if (control.invalid && (control.dirty || control.touched)) {
+        <div
+          class="text-danger mt-1 field-error">
+          @if (control.errors?.['required']) {
+            <div class="text-danger">
+              {{messageWhenValueIsMissing}}
+            </div>
+          }
+          @if (control.errors?.['filter']) {
+            <div class="text-danger">
+              {{messageWhenFilterNotMatch}}
+            </div>
+          }
         </div>
+      }
     </div>
-</div>

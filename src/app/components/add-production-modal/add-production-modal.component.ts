@@ -1,4 +1,4 @@
-import { Component, ElementRef, ViewChild } from '@angular/core';
+import { Component, ElementRef, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { FormControl, FormGroup, Validators } from '@angular/forms';
 import { formIsReady } from 'src/app/base/detail-page/form-check';
 import { DialogMode, DialogSize, ModalComponent } from 'src/app/base/modal/modal.component';
@@ -10,9 +10,11 @@ import { describeProductionProblems } from 'src/libs/domain/production';
 import { IProduct, IProductVariant } from 'src/libs/types/product.interface';
 
 @Component({
-  selector: 'app-add-production-modal',
-  templateUrl: './add-production-modal.component.html',
-  styleUrls: ['./add-production-modal.component.css']
+    selector: 'app-add-production-modal',
+    templateUrl: './add-production-modal.component.html',
+    styleUrls: ['./add-production-modal.component.css'],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class AddProductionModalComponent {
 

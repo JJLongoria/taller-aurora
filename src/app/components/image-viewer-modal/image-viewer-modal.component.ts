@@ -1,11 +1,13 @@
-import { Component, OnInit, ViewChild } from '@angular/core';
+import { Component, OnInit, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { DialogSize, ModalComponent } from 'src/app/base/modal/modal.component';
 import { imageSrc } from 'src/libs/utils/image.utils';
 
 @Component({
-  selector: 'app-image-viewer-modal',
-  templateUrl: './image-viewer-modal.component.html',
-  styleUrls: ['./image-viewer-modal.component.css']
+    selector: 'app-image-viewer-modal',
+    templateUrl: './image-viewer-modal.component.html',
+    styleUrls: ['./image-viewer-modal.component.css'],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class ImageViewerModalComponent implements OnInit {
 

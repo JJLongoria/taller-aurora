@@ -1,113 +1,119 @@
 <app-page [title]="title"
-          help="tools">
-    <form [formGroup]="form"
-          [class.ficha]="isViewAction">
-        <section>
-            <div class="row">
-                <div class="col-8">
-                    <div class="row">
-                        <div class="col-12 p-2">
-                            <app-text-input label="Nombre"
-                                            [control]="form.controls.name"
-                                            messageWhenValueIsMissing="Ponle un nombre"
-                                            [readonly]="isViewAction"></app-text-input>
-                        </div>
-                        <div class="col-12 p-2">
-                            <app-textarea-input label="Descripción"
-                                                [control]="form.controls.description"
-                                                [rows]="2"
-                                                [readonly]="isViewAction"></app-textarea-input>
-                        </div>
-                        <div class="col-4 p-2">
-                            <app-number-input label="Te costó (€)"
-                                              [control]="form.controls.price"
-                                              messageWhenValueIsMissing="Escribe lo que te costó (0 si fue un regalo)"
-                                              messageWhenWrongMinValue="No puede ser negativo"
-                                              [readonly]="isViewAction"></app-number-input>
-                        </div>
-                        <div class="col-4 p-2">
-                            <app-number-input label="Usos para amortizarla"
-                                              [control]="form.controls.amortizationUses"
-                                              [readonly]="isViewAction"
-                                              messageWhenWrongMinValue="Como mínimo 1"
-                                              help="Cuántas veces calculas que la usarás hasta que se pague sola. Su precio se reparte entre esos usos: con más usos, cada pieza carga menos coste."></app-number-input>
-                        </div>
-                        <div class="col-4 p-2">
-                            <app-number-input label="Coste por uso (€)"
-                                              [control]="form.controls.usePrice"
-                                              help="Se calcula solo: lo que te costó entre los usos para amortizarla. Es lo que suma al coste de cada pieza."
-                                              [readonly]="true"></app-number-input>
-                        </div>
-                    </div>
-                </div>
-                <div class="col-4 p-2 text-center"
-                     style="max-height: 250px;">
-                    <img *ngIf="imgPath"
-                         [src]="previewSrc | imageUrl"
-                         class="clickable"
-                         (click)="clickOnImage()"
-                         style="height: 100%; width: 100%; margin: 0 auto; object-fit: contain;" />
-                    <app-icon *ngIf="!imgPath"
-                              src="camera.svg"
-                              class="clickable"
-                              (onClick)="clickOnImage()"
-                              style="height: 100%; width: 100%; margin: 0 auto;"></app-icon>
-                </div>
-                <div class="col-3 p-2 check-cell">
-                    <app-check-input label="Es eléctrica"
-                                     [control]="form.controls.electric"
-                                     [readonly]="isViewAction"></app-check-input>
-                </div>
-                <div class="col-3 p-2">
-                    <app-number-input label="Potencia (W)"
-                                      [control]="form.controls.power"
-                                      help="Viene en la etiqueta o en la caja, en vatios (W)."
-                                      messageWhenWrongMinValue="No puede ser negativa"
-                                      [readonly]="isViewAction || !form.controls.electric.value"></app-number-input>
-                </div>
-                <div class="col-3 p-2">
-                    <app-number-input label="Consumo por hora (kWh)"
-                                      [control]="form.controls.consumption"
-                                      help="Se calcula solo: lo que gasta en una hora encendida (la potencia entre 1000)."
-                                      [readonly]="true"></app-number-input>
-                </div>
-                <div class="col-3 p-2">
-                    <app-number-input label="Veces usada"
-                                      [control]="form.controls.uses"
-                                      help="Se cuenta sola cada vez que apuntas piezas hechas con ella."
-                                      [readonly]="true"></app-number-input>
-                </div>
-                <div class="col-12 p-2">
-                    <app-check-input label="En desuso (rota o ya no la uso)"
-                                     help="Las herramientas en desuso no salen al elegir las de una variante."
-                                     [control]="form.controls.broken"
-                                     [readonly]="isViewAction"></app-check-input>
-                </div>
+  help="tools">
+  <form [formGroup]="form"
+    [class.ficha]="isViewAction">
+    <section>
+      <div class="row">
+        <div class="col-8">
+          <div class="row">
+            <div class="col-12 p-2">
+              <app-text-input label="Nombre"
+                [control]="form.controls.name"
+                messageWhenValueIsMissing="Ponle un nombre"
+              [readonly]="isViewAction"></app-text-input>
             </div>
-        </section>
-        <div class="ficha-buttons">
-            <ng-container *ngIf="isViewAction">
-                <app-button text="Editar"
-                            type="primary"
-                            (onClick)="edit()"></app-button>
-                <app-button text="Volver"
-                            type="secondary"
-                            (onClick)="back()"></app-button>
-            </ng-container>
-            <ng-container *ngIf="!isViewAction">
-                <app-button text="Guardar"
-                            type="primary"
-                            (onClick)="save(false)"></app-button>
-                <app-button *ngIf="isNewAction"
-                            text="Guardar y añadir otra"
-                            type="primary"
-                            [outline]="true"
-                            (onClick)="save(true)"></app-button>
-                <app-button text="Cancelar"
-                            type="secondary"
-                            (onClick)="back()"></app-button>
-            </ng-container>
+            <div class="col-12 p-2">
+              <app-textarea-input label="Descripción"
+                [control]="form.controls.description"
+                [rows]="2"
+              [readonly]="isViewAction"></app-textarea-input>
+            </div>
+            <div class="col-4 p-2">
+              <app-number-input label="Te costó (€)"
+                [control]="form.controls.price"
+                messageWhenValueIsMissing="Escribe lo que te costó (0 si fue un regalo)"
+                messageWhenWrongMinValue="No puede ser negativo"
+              [readonly]="isViewAction"></app-number-input>
+            </div>
+            <div class="col-4 p-2">
+              <app-number-input label="Usos para amortizarla"
+                [control]="form.controls.amortizationUses"
+                [readonly]="isViewAction"
+                messageWhenWrongMinValue="Como mínimo 1"
+              help="Cuántas veces calculas que la usarás hasta que se pague sola. Su precio se reparte entre esos usos: con más usos, cada pieza carga menos coste."></app-number-input>
+            </div>
+            <div class="col-4 p-2">
+              <app-number-input label="Coste por uso (€)"
+                [control]="form.controls.usePrice"
+                help="Se calcula solo: lo que te costó entre los usos para amortizarla. Es lo que suma al coste de cada pieza."
+              [readonly]="true"></app-number-input>
+            </div>
+          </div>
         </div>
-    </form>
+        <div class="col-4 p-2 text-center"
+          style="max-height: 250px;">
+          @if (imgPath) {
+            <img
+              [src]="previewSrc | imageUrl"
+              class="clickable"
+              (click)="clickOnImage()"
+              style="height: 100%; width: 100%; margin: 0 auto; object-fit: contain;" />
+          }
+          @if (!imgPath) {
+            <app-icon
+              src="camera.svg"
+              class="clickable"
+              (onClick)="clickOnImage()"
+            style="height: 100%; width: 100%; margin: 0 auto;"></app-icon>
+          }
+        </div>
+        <div class="col-3 p-2 check-cell">
+          <app-check-input label="Es eléctrica"
+            [control]="form.controls.electric"
+          [readonly]="isViewAction"></app-check-input>
+        </div>
+        <div class="col-3 p-2">
+          <app-number-input label="Potencia (W)"
+            [control]="form.controls.power"
+            help="Viene en la etiqueta o en la caja, en vatios (W)."
+            messageWhenWrongMinValue="No puede ser negativa"
+          [readonly]="isViewAction || !form.controls.electric.value"></app-number-input>
+        </div>
+        <div class="col-3 p-2">
+          <app-number-input label="Consumo por hora (kWh)"
+            [control]="form.controls.consumption"
+            help="Se calcula solo: lo que gasta en una hora encendida (la potencia entre 1000)."
+          [readonly]="true"></app-number-input>
+        </div>
+        <div class="col-3 p-2">
+          <app-number-input label="Veces usada"
+            [control]="form.controls.uses"
+            help="Se cuenta sola cada vez que apuntas piezas hechas con ella."
+          [readonly]="true"></app-number-input>
+        </div>
+        <div class="col-12 p-2">
+          <app-check-input label="En desuso (rota o ya no la uso)"
+            help="Las herramientas en desuso no salen al elegir las de una variante."
+            [control]="form.controls.broken"
+          [readonly]="isViewAction"></app-check-input>
+        </div>
+      </div>
+    </section>
+    <div class="ficha-buttons">
+      @if (isViewAction) {
+        <app-button text="Editar"
+          type="primary"
+        (onClick)="edit()"></app-button>
+        <app-button text="Volver"
+          type="secondary"
+        (onClick)="back()"></app-button>
+      }
+      @if (!isViewAction) {
+        <app-button text="Guardar"
+          type="primary"
+        (onClick)="save(false)"></app-button>
+        @if (isNewAction) {
+          <app-button
+            text="Guardar y añadir otra"
+            type="primary"
+            [outline]="true"
+          (onClick)="save(true)"></app-button>
+        }
+        <app-button text="Cancelar"
+          type="secondary"
+        (onClick)="back()"></app-button>
+      }
+    </div>
+  </form>
 </app-page>
 <app-image-viewer-modal #imageViewerModal></app-image-viewer-modal>

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-"El Taller de Aurora - Gestión": a Windows desktop app for managing a small craft workshop: materials, tools, purchases, products, clients, orders and sales. It is an Angular 14 renderer inside an Electron 45 shell, with the data in SQLite. The npm package is called `epoxy`. All UI text is in Spanish, so keep new user-facing strings in Spanish. The only user is the author's mother, who is not technical: keep the UI simple and the tone warm (see `docs/decisiones/0003-tono-cercano.md`).
+"El Taller de Aurora - Gestión": a Windows desktop app for managing a small craft workshop: materials, tools, purchases, products, clients, orders and sales. It is an Angular 22 renderer inside an Electron 45 shell, with the data in SQLite. It ships as a one-click NSIS installer and updates itself from GitHub Releases. The npm package is `taller-aurora` and the product name is «El Taller de Aurora»; the Angular project in `angular.json` is still called `epoxy`. All UI text is in Spanish, so keep new user-facing strings in Spanish. The only user is the author's mother, who is not technical: keep the UI simple and the tone warm (see `docs/decisiones/0003-tono-cercano.md`).
 
 ## Project docs (`docs/`)
 
@@ -12,20 +12,30 @@ Plans, decisions and status live in `docs/`, written in Spanish. Read `docs/READ
 
 ## Commands
 
-- Node 22.12 or later is required (Electron 45). The Electron binary is downloaded on first use; `node node_modules/electron/install.js` fetches it ahead of time.
+- Node ^22.22.3 or ^24.15 is required (Angular 22; see `engines` in `package.json`). The Electron binary is downloaded on first use; `node node_modules/electron/install.js` fetches it ahead of time.
 - `npm run electron`: the real way to run the app. It runs a full `ng build` (production config, `--base-href ./`) into `dist/`, then starts Electron with `--remote-debugging-port=9222`. There is no live reload: rerun the command after each change. To open DevTools automatically, set `DEBUG = true` in `main.js`.
 - `npm start` (`ng serve`): runs in the browser only. Without Electron there is no `window.taller`, so `IpcService.invoke` resolves to `undefined` and every service loads no data. Use it for layout work only.
-- `npm run build` / `npm run watch`: Angular build only. `tsconfig.json` turns on `strict` and `strictTemplates`, so this is also the type check. The repo has no linter.
-- `npm run package` (or `npm run dist`): builds Angular, then the Windows x64 app into `release/` with `@electron/packager` (asar). The package **excludes `node_modules`**, because the main process only requires Node built-ins and `./electron/*`. If main ever needs an npm dependency, remove `node_modules` from the `--ignore` patterns.
+- `npm run build` / `npm run watch`: Angular build only, with the esbuild `@angular/build:application` builder. It writes straight into `dist/` (`outputPath.browser: ""`), with hashed names such as `styles-HASH.css`. `tsconfig.json` turns on `strict` and `strictTemplates`, so this is also the type check. The repo has no linter.
+- `npm run package` (or `npm run dist`): builds Angular, then the NSIS installer with electron-builder (config in `electron-builder.yml`, icon in `build/icon.png`). The output goes to `release/`:
+  - `Instalar-El-Taller-de-Aurora-<version>.exe`;
+  - `latest.yml` and the `.blockmap`, which the updater reads;
+  - `win-unpacked/`.
+
+  Only `dependencies` go into the package's `node_modules`, and today that is just `electron-updater`. Angular and everything else the renderer uses is compiled into `dist/`, so they are `devDependencies`. If main needs a new npm module, put it in `dependencies`.
+- `npm run test:paquete`: builds the installer and runs `tests/paquete/` against `release/win-unpacked`. It checks:
+  - the package contents and `latest.yml`;
+  - legacy import from the packaged exe;
+  - a real update download from a local server (`TALLER_ACTUALIZACIONES_DESDE`). The test kills the app instead of closing it, so the update is never installed.
+- `npm run release`: runs every test suite, then uploads the installer to GitHub Releases as a draft (needs `GH_TOKEN`). Publishing is the user's job: never run it, and never publish the draft.
 - `npm test`: Vitest unit tests in `tests/unit/`, which take a few seconds. To run one file: `npx vitest run tests/unit/path/x.test.ts`. They import app code through the `src/...` alias in `vitest.config.mts`. Domain tests build entities with the factories in `tests/unit/domain/factories.ts`. Service tests construct the real services with a fake in-memory IPC from `tests/unit/services/fake-ipc.ts` (`fakeIpc(initial, { unreadable })` records every change set and can fail saves; see `operations.service.test.ts`). Main-process tests in `tests/unit/electron/` use `node:sqlite` directly.
 - `npm run test:e2e`: builds, then runs Playwright against the real Electron app (`tests/e2e/`). `tests/e2e/app.ts` has helpers that:
   - create a temp data folder (`TALLER_DATA_DIR`);
   - seed data: `seedData` writes JSON files into `datos/`, as the previous version left them, and the app imports them at startup; `seedLegacyData` puts the old `data/` folder in the cwd; `seedDemoData` seeds a believable resin workshop (`tests/fixtures/demo-data.ts`, ids in `DEMO`, dates relative to today);
-  - launch the app, drive the menu (`goTo`), the list's «Nuevo...» button (`clickNew`) and table row actions (`rowAction`);
+  - launch the app (`launchApp(sandbox, { executable?, env? })`; `executable` runs a packaged exe), drive the menu (`goTo`), the list's «Nuevo...» button (`clickNew`) and table row actions (`rowAction`);
   - pick from search inputs (`pickFromSearch`) and find number inputs by label (`numberInput`);
   - read what was saved from `taller.db`, read-only: `readList(sandbox, 'materials')` and `readStockMovements(sandbox, id)`.
 
-  Every spec calls `expectNoAppErrors()` in `afterEach`: any console error or page exception fails the test (a test that causes one on purpose calls `allowAppErrors(/pattern/)`). The specs are `datos.spec.ts` (migration, backups, corrupt files), `recorridos.spec.ts` (business flows) and `fichas.spec.ts` (detail pages, modals, home, help).
+  Every spec calls `expectNoAppErrors()` in `afterEach`: any console error or page exception fails the test (a test that causes one on purpose calls `allowAppErrors(/pattern/)`). The specs are `datos.spec.ts` (migration, backups, corrupt files, app version and the update notice), `recorridos.spec.ts` (business flows) and `fichas.spec.ts` (detail pages, modals, home, help).
 
   To run one test: `npx playwright test -g "name"` (it uses `dist/`, so build first).
 - `npm run capturas-ayuda`: builds, regenerates the help screenshots in `src/assets/img/help/` from the demo data (`tests/capturas/ayuda.spec.ts`, its own Playwright config), then builds again. Rerun it when a screen shown in the help changes. `tests/unit/help/help.test.ts` fails if a screenshot the help uses is missing, isn't produced by the generator, or is no longer used. `tests/capturas/recorrido.spec.ts` captures every screen for visual review (only with `TALLER_CAPTURAS=<folder>`).
@@ -39,13 +49,19 @@ Plans, decisions and status live in `docs/`, written in Spanish. Read `docs/READ
   - `electron/database.js`: SQLite through `node:sqlite` (schema, change sets, stock movements, snapshots, backups).
   - `electron/store.js`: the `Store` class (startup migration, load/save, backups, restore, export, legacy import).
   - `electron/storage.js`: files and folders only (paths, JSON folders, legacy search, images, backup listing).
-- **The window is isolated**: `contextIsolation: true`, `sandbox: true`, `nodeIntegration: false`. `preload.js` exposes only `window.taller.invoke(channel, ...args)` and `window.taller.on('window-maximized', listener)` (returns an unsubscribe function). `app/services/ipc.service.ts` wraps it. Never give the renderer a channel that reads or writes a path it chooses.
+  - `electron/updates.js`: automatic updates (`docs/decisiones/0009-instalador-y-actualizaciones.md`). It receives electron-updater's `autoUpdater`:
+    - checks 10 s after start and every 4 h, downloads silently and installs on quit;
+    - sends `update-ready`, and `UpdatesService` shows a toast;
+    - errors are only logged.
+
+    In `will-quit`, if an update is pending, main takes an `antes-de-actualizar` backup. Updates run only when packaged. `TALLER_DATA_DIR` turns them off unless `TALLER_ACTUALIZACIONES_DESDE` gives a generic feed URL (tests only), and `TALLER_SIN_ACTUALIZACIONES=1` turns them off.
+- **The window is isolated**: `contextIsolation: true`, `sandbox: true`, `nodeIntegration: false`. `preload.js` exposes only `window.taller.invoke(channel, ...args)` and `window.taller.on(event, listener)` for the events `window-maximized` and `update-ready` (it returns an unsubscribe function). Listeners run outside Angular's zone, so wrap them in `zone.run`. `app/services/ipc.service.ts` wraps it. Never give the renderer a channel that reads or writes a path it chooses.
 - `main.js` exposes these `ipcMain.handle` channels:
   - Window controls: `minimize`, `maximize`, `restore`, `close`, `isMaximized`. Main also sends a `window-maximized` event. The window is frameless (`frame: false`), and `components/title-bar` draws the controls.
   - Data: `loadCollection(name)`, `saveChanges(changeSet)`, `stockMovements(materialId)`.
-  - Data folder and backups: `getDataInfo`, `openDataFolder`, `listBackups`, `createBackup`, `restoreBackup`, `exportData`, and `importLegacyData` (pick an old `data` folder; takes a backup first, then replaces the data). `restoreBackup` and `importLegacyData` reload the app on `/backups`.
+  - Data folder and backups: `getDataInfo` (also the app `version` and the `update` status shown at the bottom of Copias), `openDataFolder`, `listBackups`, `createBackup`, `restoreBackup`, `exportData`, and `importLegacyData` (pick an old `data` folder; takes a backup first, then replaces the data). `restoreBackup` and `importLegacyData` reload the app on `/backups`.
   - Images: `selectImage` (returns the new file name) and `deleteImage(name)` (only accepts a plain image name).
-- Other main-process rules: single-instance lock (skipped when `TALLER_DATA_DIR` is set, so tests can run in parallel), new windows are denied, external `http(s)` links open in the browser, and navigation away from `file:` is blocked.
+- Other main-process rules: single-instance lock (skipped when `TALLER_DATA_DIR` is set, so tests can run in parallel), `setAppUserModelId` equal to the installer's `appId` (`es.tallerdeaurora.gestion`, never change it) when packaged, new windows are denied, external `http(s)` links open in the browser, and navigation away from `file:` is blocked.
 - **Routing uses `#`** (`useHash: true`). Together with `<base href="./">`, the URL ends up as `dist/#/route`, without `index.html`. A plain reload would therefore fail, so main reloads through `loadApp(route)` and recovers in `did-fail-load`. Never call `webContents.reload()`.
 - **CSP** (in `src/index.html`): no external resources at all, no inline scripts. Images may come from `self`, `data:`, `blob:`, `file:` and `taller-imagen:`. Because of this, Angular's `inlineCritical` CSS optimization is turned off in `angular.json` (its inline `onload` was blocked and the app lost all its styles). An e2e test visits every page and fails on CSP errors or missing styles.
 
@@ -60,10 +76,10 @@ Plans, decisions and status live in `docs/`, written in Spanish. Read `docs/READ
   1. JSON files in `datos/` are imported (kind `json`, no notice to the user) and moved to `datos/version-anterior/`.
   2. If there is still no data, the legacy `data/` folder is imported (kind `legacy`) from next to the exe or the cwd. When packaged and without `TALLER_DATA_DIR`, Desktop, Downloads, Documents and home are also searched (3 levels deep, `findDataFolders`). Images are copied and a `LEEME` is left; the old folder is never deleted.
 
-  Then, on every start, an automatic backup is taken and the last 30 are kept (other backups are never pruned).
+  Then, on every start, an automatic backup is taken. Pruning goes by reason (`KEEP_BACKUPS` in `storage.js`): the last 30 `auto` and the last 10 `antes-de-actualizar` backups are kept, and other backups are never pruned.
 - `replaceData` (import and restore) empties the collections it is given that are absent from the snapshot, gives new UUIDs to missing or duplicate ids, and restores movements from a db snapshot or rebuilds them as `inicial` for JSON sources. Importing legacy data keeps `settings` (`APP_ONLY_COLLECTIONS`, which also don't count as "has data").
 - Backups are `copias/<timestamp>_<reason>/taller.db`, made with `VACUUM INTO`. Restore runs `integrity_check` first and takes an `antes-de-restaurar` backup. Old JSON backup folders can still be restored. Export copies `taller.db` plus the images.
-- **Images are stored by file name only** (D7). `selectImage` copies the file to `datos/imagenes/<uuid>.<ext>` and returns the name. The renderer shows it as `taller-imagen://imagenes/<name>`, a privileged scheme that main serves from the images folder only. In templates always use the `imageUrl` pipe (`src/app/pipes/image-url.pipe.ts`), in code `imageSrc()` (`src/libs/utils/image.utils.ts`): Angular 14 would otherwise sanitize the custom scheme to `unsafe:`. Old absolute paths that weren't in the images folder are kept and shown through `file:`.
+- **Images are stored by file name only** (D7). `selectImage` copies the file to `datos/imagenes/<uuid>.<ext>` and returns the name. The renderer shows it as `taller-imagen://imagenes/<name>`, a privileged scheme that main serves from the images folder only. In templates always use the `imageUrl` pipe (`src/app/pipes/image-url.pipe.ts`), in code `imageSrc()` (`src/libs/utils/image.utils.ts`). Angular 14 sanitized the custom scheme to `unsafe:`; the pipe stays as the one place that builds image URLs. Old absolute paths that weren't in the images folder are kept and shown through `file:`.
 - `settings` holds one record, id `ajustes`, with the pricing settings.
 - `tests/fixtures/legacy-data/` is the old sample data. It is used by the migration tests.
 
@@ -113,6 +129,8 @@ Pure functions with no Angular or Electron imports, tested in `tests/unit/domain
 ### Angular structure
 
 - **One `AppModule`.** There are no standalone components and no lazy loading. Every new component (and pipe) must be added to `declarations` in `src/app/app.module.ts`.
+- **Every component declares `standalone: false` and `changeDetection: ChangeDetectionStrategy.Eager`.** Angular 22 defaults to standalone and `OnPush`, and this app changes data in place, so a new component without `Eager` would not refresh. zone.js is kept (`provideZoneChangeDetection()` in `src/main.ts`).
+- **Templates use built-in control flow**: `@if` and `@for` with `track`. Don't use `*ngIf` or `*ngFor`.
 - **Routes** (`src/app/app.routing.ts`): each entity has a list route (`/materials`) and detail routes (`/material/:action` and `/material/:action/:id`). `action` is `new`, `edit` or `view`, and detail pages read it from `activatedRoute.snapshot.paramMap`. `/help` has its own child routes, and its screenshots are in `src/assets/img/help/`.
 - **`app/base/`**: shared base pieces.
   - `InputComponent`: the form-input base class that the classes in `app/inputs/` extend. Inputs take a `[control]` FormControl as an `@Input` instead of implementing `ControlValueAccessor`. Their `help` input shows a «?» (`app-help-tip`).
@@ -120,7 +138,7 @@ Pure functions with no Angular or Electron imports, tested in `tests/unit/domain
   - `PageComponent`: a page layout wrapper. `help="materials"` adds a «¿Cómo funciona?» link to `/help/materials`.
   - `detail-page/`: what every detail page shares (`docs/decisiones/0008-fichas-ventanas-y-ayuda.md`):
     - `DetailPage`, the base class of the seven detail pages: action from the route, `isViewAction`..., `canLeave()`, `back()`, `formIsReady()`, `afterSave()`.
-    - `UnsavedChangesGuard` (`canDeactivate` on every detail route and on `/settings`): asks before leaving with unsaved changes. Any `LeavablePage` (with `canLeave()`) works.
+    - `unsavedChangesGuard`, a functional `CanDeactivateFn` (`canDeactivate` on every detail route and on `/settings`): asks before leaving with unsaved changes. Any `LeavablePage` (with `canLeave()`) works.
     - `form-check.ts`: `formIsReady(form, root, notifications)` (Save is never disabled: it says which fields are missing and focuses the first; modals use it too) and `confirmLeaveWithoutSaving`.
     - `FreshPageStrategy`: a route is reused only with the same config and params, so going from one detail page to another of the same type loads the new one.
 - **Dialogs and toasts**: use `NotificationService`.
@@ -128,8 +146,9 @@ Pure functions with no Angular or Electron imports, tested in `tests/unit/domain
   - `error/success/info({ header, message, persistent?, link? })` shows a toast.
 - **Modals**: each modal component's template wraps `<app-modal #modal>` and exposes `open(mode, ...)`, which returns the `NgbModalRef.result` promise. Parent components get the modal through `@ViewChild` and `await` it.
   - **One modal at a time** (U29): a modal never opens another modal. It closes and tells its opener what to do next (`VariantModalResult.next` from the variant modal), or the opener navigates (a new sale opens prefilled with `/sale/new?product=&variant=`). Only confirmation dialogs may appear on top. Viewer modals swallow their own dismissal.
-- **Types and helpers**: entity types are in `src/libs/types/`. Each `I<Entity>Input` makes some fields optional using `PartialBy`. Static helpers (`CoreUtils`, `MathUtils`, `StrUtils`, `DateUtils`) are in `src/libs/utils/`. Imports use absolute paths like `src/...`.
-- **Styling**: Bootstrap 5 and ng-bootstrap. jQuery and the Bootstrap JS bundle are loaded through `scripts` in `angular.json`. Fonts are system fonts; don't add CDN links (the CSP blocks them). The production build fails if any one component's CSS is over 8 kB.
+- **Types and helpers**: entity types are in `src/libs/types/`. Each `I<Entity>Input` makes some fields optional using `PartialBy`. Static helpers (`CoreUtils`, `MathUtils`, `StrUtils`, `DateUtils`) are in `src/libs/utils/`. Imports use absolute paths like `src/...` (`paths` in `tsconfig.json`, with the same alias in `vitest.config.mts`).
+- **Styling**: Bootstrap 5 and ng-bootstrap. Fonts are system fonts; don't add CDN links (the CSP blocks them). The production build fails if any one component's CSS is over 8 kB.
+  - Bootstrap 5 is CSS only: there is no jQuery and no Bootstrap JS, so use ng-bootstrap 21 components. ng-bootstrap needs `@popperjs/core` and `@angular/localize`; `src/polyfills.ts` loads `@angular/localize/init` together with zone.js.
   - `angular.json` loads Bootstrap's CSS **before** `src/styles.css`, so the app's rules win. The root font is 16 px (U32); use `rem`. Links use a light blue (`--bs-link-color` in `:root`) that reads on the dark background.
   - Global classes: `ficha` (a detail page or modal in view mode: reads like a record card, empty fields show «—» through `shows-dash`), `required-mark`, `field-error`, `check-cell` (a checkbox in a row of fields), `text-secondary-light` (secondary text with enough contrast), `help-topic` and `help-note` (help pages).
 - **Select inputs** (`app-select-input`) render two `<select>`s, one for `multiple`: binding `[multiple]` made Angular use the multiple-select accessor for every select, and a value that wasn't an array showed the first option. The single select accepts a string or a one-element array.
@@ -142,5 +161,5 @@ Pure functions with no Angular or Electron imports, tested in `tests/unit/domain
 1. Add an interface in `src/libs/types/`.
 2. Add the name to `COLLECTION_NAMES` in `electron/database.js` and to `COLLECTIONS` in `electron/storage.js`, add a schema migration (bump `SCHEMA_VERSION` and create the table in a new `if (version < N)` step in `migrate()`, because existing databases skip step 1, which builds the tables from `COLLECTION_NAMES`), and add it to `APP_ONLY_COLLECTIONS` if the old app version didn't have it.
 3. Add a service that extends `BaseDataService<T>` with `{ collection, label }`.
-4. Add list and detail pages, plus their routes in `app.routing.ts`. The detail page extends `DetailPage` and its routes get `canDeactivate: [UnsavedChangesGuard]`. Link both pages to a help topic (`help` on `app-page`).
+4. Add list and detail pages, plus their routes in `app.routing.ts`. The detail page extends `DetailPage` and its routes get `canDeactivate: [unsavedChangesGuard]`. Link both pages to a help topic (`help` on `app-page`).
 5. Declare everything in `app.module.ts`.

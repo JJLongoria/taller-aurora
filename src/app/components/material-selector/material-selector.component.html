@@ -1,43 +1,50 @@
 <div class="row">
-    <div class="col-5 p-2">
-        <app-search-input label="Material"
-                          [control]="formGroup.controls.materialId"
-                          model="Material"
-                          [query]="{ name: '{!value}', obsolete: false }"
-                          messageWhenRecordsNotFound="No hay ningún material así"
-                          messageWhenValueIsMissing="Elige el material"
-                          [disabled]="isViewAction"></app-search-input>
-        <p class="text-warning small mb-0 mt-1"
-           *ngIf="missing">Este material ya no existe: quítalo y elige otro, o el coste saldrá más barato de lo real.</p>
-        <p class="text-secondary-light small mb-0 mt-1"
-           *ngIf="material && !isViewAction">Tienes {{stockText}}</p>
+  <div class="col-5 p-2">
+    <app-search-input label="Material"
+      [control]="formGroup.controls.materialId"
+      model="Material"
+      [query]="{ name: '{!value}', obsolete: false }"
+      messageWhenRecordsNotFound="No hay ningún material así"
+      messageWhenValueIsMissing="Elige el material"
+    [disabled]="isViewAction"></app-search-input>
+    @if (missing) {
+      <p class="text-warning small mb-0 mt-1"
+      >Este material ya no existe: quítalo y elige otro, o el coste saldrá más barato de lo real.</p>
+    }
+    @if (material && !isViewAction) {
+      <p class="text-secondary-light small mb-0 mt-1"
+      >Tienes {{stockText}}</p>
+    }
+  </div>
+  <div class="col-2 p-2">
+    <app-number-input label="Cuánto lleva"
+      [control]="formGroup.controls.quantity"
+      messageWhenValueIsMissing="Escribe cuánto lleva"
+      messageWhenWrongMinValue="Tiene que ser más de 0"
+      help="Lo que lleva una sola pieza."
+    [disabled]="isViewAction || !material"></app-number-input>
+  </div>
+  <div class="col-2 p-2">
+    @if (scaleOptions) {
+      <app-select-input label="En"
+        [control]="formGroup.controls.scale"
+        [values]="scaleOptions"
+        [disabled]="isViewAction || !material"
+      messageWhenValueIsMissing="Elige en qué va"></app-select-input>
+    }
+  </div>
+  @if (material) {
+    <div class="col p-2 material-line-cost">
+      <span>Cuesta <strong>{{costText}}</strong></span>
+      <span class="text-secondary-light small">a {{priceText}}</span>
     </div>
-    <div class="col-2 p-2">
-        <app-number-input label="Cuánto lleva"
-                          [control]="formGroup.controls.quantity"
-                          messageWhenValueIsMissing="Escribe cuánto lleva"
-                          messageWhenWrongMinValue="Tiene que ser más de 0"
-                          help="Lo que lleva una sola pieza."
-                          [disabled]="isViewAction || !material"></app-number-input>
+  }
+  @if (!isViewAction) {
+    <div class="col-auto pt-4 ms-auto">
+      <app-button type="danger"
+        title="Quitar este material"
+        (onClick)="removeMaterial()"
+      srcIcon="trash.svg"></app-button>
     </div>
-    <div class="col-2 p-2">
-        <app-select-input label="En"
-                          *ngIf="scaleOptions"
-                          [control]="formGroup.controls.scale"
-                          [values]="scaleOptions"
-                          [disabled]="isViewAction || !material"
-                          messageWhenValueIsMissing="Elige en qué va"></app-select-input>
-    </div>
-    <div class="col p-2 material-line-cost"
-         *ngIf="material">
-        <span>Cuesta <strong>{{costText}}</strong></span>
-        <span class="text-secondary-light small">a {{priceText}}</span>
-    </div>
-    <div class="col-auto pt-4 ms-auto"
-         *ngIf="!isViewAction">
-        <app-button type="danger"
-                    title="Quitar este material"
-                    (onClick)="removeMaterial()"
-                    srcIcon="trash.svg"></app-button>
-    </div>
+  }
 </div>

@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { ClientService } from 'src/app/services/client.service';
 import { MaterialService } from 'src/app/services/material.service';
 import { OrderService } from 'src/app/services/order.service';
@@ -43,9 +43,11 @@ const STEP_TEXTS: Record<FirstStepKey, StepText> = {
 
 /** La pantalla de inicio: qué hay que hacer hoy, qué falta por comprar y cómo va el dinero (U12, U13). */
 @Component({
-  selector: 'app-summary',
-  templateUrl: './summary.component.html',
-  styleUrls: ['./summary.component.css']
+    selector: 'app-summary',
+    templateUrl: './summary.component.html',
+    styleUrls: ['./summary.component.css'],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class SummaryComponent implements OnInit {
 

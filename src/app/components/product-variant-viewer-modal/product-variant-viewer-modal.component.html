@@ -1,34 +1,38 @@
 <app-modal #modal
-           [title]="title">
-    <form class="ficha"
-          [formGroup]="form">
-        <div class="row">
-            <div class="col-8">
-                <div class="col-6 p-2">
-                    <app-text-input label="Nombre"
-                                    [control]="form.controls.name"
-                                    messageWhenValueIsMissing="El nombre del producto es obligatorio"
-                                    [readonly]="true"></app-text-input>
-                </div>
-                <div class="col-12 p-2">
-                    <app-textarea-input label="Descripción"
-                                        [control]="form.controls.description"
-                                        [readonly]="true"></app-textarea-input>
-                </div>
-            </div>
-            <div class="col-4">
-                <img *ngIf="previewImg"
-                     [src]="previewImg | imageUrl"
-                     style="max-height: 250px; width: 100%; object-fit: contain;" />
-                <app-icon *ngIf="!previewImg"
-                          src="camera.svg"
-                          style="max-height: 250px; width: 100%; object-fit: contain;"></app-icon>
-            </div>
+  [title]="title">
+  <form class="ficha"
+    [formGroup]="form">
+    <div class="row">
+      <div class="col-8">
+        <div class="col-6 p-2">
+          <app-text-input label="Nombre"
+            [control]="form.controls.name"
+            messageWhenValueIsMissing="El nombre del producto es obligatorio"
+          [readonly]="true"></app-text-input>
         </div>
-    </form>
-    <div footer>
-        <app-button text="Cerrar"
-                    type="secondary"
-                    (onClick)="cancel()"></app-button>
+        <div class="col-12 p-2">
+          <app-textarea-input label="Descripción"
+            [control]="form.controls.description"
+          [readonly]="true"></app-textarea-input>
+        </div>
+      </div>
+      <div class="col-4">
+        @if (previewImg) {
+          <img
+            [src]="previewImg | imageUrl"
+            style="max-height: 250px; width: 100%; object-fit: contain;" />
+        }
+        @if (!previewImg) {
+          <app-icon
+            src="camera.svg"
+          style="max-height: 250px; width: 100%; object-fit: contain;"></app-icon>
+        }
+      </div>
     </div>
+  </form>
+  <div footer>
+    <app-button text="Cerrar"
+      type="secondary"
+    (onClick)="cancel()"></app-button>
+  </div>
 </app-modal>

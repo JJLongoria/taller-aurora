@@ -1,15 +1,21 @@
 <div class="form-check {{className}}"
-     style="width: fit-content; {{style}}">
-       <input type="checkbox"
-              class="form-check-input form-check-input-green"
-              [id]="inputId"
-              [readonly]="readonly"
-              [disabled]="disabled"
-              [formControl]="control">
-       <label class="form-check-label"
-              [for]="inputId">
-              <ng-container *ngIf="label">{{label}}</ng-container>
-              <ng-content *ngIf="!label"></ng-content>
-       </label>
-       <app-help-tip *ngIf="help" class="ms-1" [text]="help"></app-help-tip>
-</div>
+  style="width: fit-content; {{style}}">
+  <input type="checkbox"
+    class="form-check-input form-check-input-green"
+    [id]="inputId"
+    [readonly]="readonly"
+    [disabled]="disabled"
+    [formControl]="control">
+    <label class="form-check-label"
+      [for]="inputId">
+      @if (label) {
+        {{label}}
+      }
+      @if (!label) {
+        <ng-content></ng-content>
+      }
+    </label>
+    @if (help) {
+      <app-help-tip class="ms-1" [text]="help"></app-help-tip>
+    }
+  </div>

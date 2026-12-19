@@ -1,6 +1,7 @@
-import { Component, Injector, Input, OnInit, ViewChild } from '@angular/core';
+import { Component, Injector, Input, OnDestroy, OnInit, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { FormControl } from '@angular/forms';
 import { NgbDropdown } from '@ng-bootstrap/ng-bootstrap';
+import { Subscription } from 'rxjs';
 import { InputComponent } from 'src/app/base/input/input.component';
 import { CategoryService } from 'src/app/services/category.service';
 import { ClientService } from 'src/app/services/client.service';
@@ -24,11 +25,13 @@ const SERVICES_BY_OBJECT: { [key: string]: any } = {
 }
 
 @Component({
-  selector: 'app-search-input',
-  templateUrl: './search-input.component.html',
-  styleUrls: ['./search-input.component.css']
+    selector: 'app-search-input',
+    templateUrl: './search-input.component.html',
+    styleUrls: ['./search-input.component.css'],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
-export class SearchInputComponent extends InputComponent implements OnInit {
+export class SearchInputComponent extends InputComponent implements OnInit, OnDestroy {
 
   @ViewChild('dropdown') dropdown!: NgbDropdown;
   @Input() placeholder: string = '';
@@ -77,6 +80,9 @@ export class SearchInputComponent extends InputComponent implements OnInit {
   recordsToShow: any[] = [];
   record: any;
   timeout: any;
+  /** Ya no está en pantalla: la búsqueda pendiente no debe abrir nada. */
+  private destroyed = false;
+  private valueSubscription?: Subscription;
   service?: Service<any>;
   searchTerm: string = '';
   loading: boolean = false;
@@ -96,7 +102,7 @@ export class SearchInputComponent extends InputComponent implements OnInit {
   }
 
   ngOnInit() {
-    this.control.valueChanges.subscribe(async (value) => {
+    this.valueSubscription = this.control.valueChanges.subscribe(async (value) => {
       if (value) {
         if (this.multiple && this.selectedRecords.length === 0) {
           if (Array.isArray(value)) {
@@ -150,6 +156,12 @@ export class SearchInputComponent extends InputComponent implements OnInit {
     }
   }
 
+  ngOnDestroy() {
+    this.destroyed = true;
+    clearTimeout(this.timeout);
+    this.valueSubscription?.unsubscribe();
+  }
+
   private getRecord(recordId: string) {
     if (!this.service) {
       return this.searchOnRecords({
@@ -178,6 +190,9 @@ export class SearchInputComponent extends InputComponent implements OnInit {
 
   private setSearchTimeout() {
     this.timeout = setTimeout(() => {
+      if (this.destroyed) {
+        return;
+      }
       if (!this.loading) {
         this.searchRecords();
       } else {
@@ -188,6 +203,8 @@ export class SearchInputComponent extends InputComponent implements OnInit {
   }
 
   onClickRecord(record: any) {
+    // Una búsqueda que aún no se ha hecho borraría lo que se acaba de elegir.
+    clearTimeout(this.timeout);
     if (this.multiple) {
       this.selectedRecords.push(record);
       this.control.setValue(this.selectedRecords.map((element) => element.id));
@@ -261,7 +278,9 @@ export class SearchInputComponent extends InputComponent implements OnInit {
   }
 
   private showDropdown() {
-    this.dropdown.open();
+    if (!this.destroyed) {
+      this.dropdown.open();
+    }
   }
 
   private hideDropdown() {

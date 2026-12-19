@@ -1,98 +1,109 @@
 <app-page [title]="title"
-          help="products">
-    <form [formGroup]="form"
-          [class.ficha]="isViewAction">
-        <section>
-            <div class="row">
-                <div class="col-8">
-                    <div class="row">
-                        <div class="col-12 p-2">
-                            <app-text-input label="Nombre"
-                                            [control]="form.controls.name"
-                                            messageWhenValueIsMissing="Ponle un nombre"
-                                            [readonly]="isViewAction"></app-text-input>
-                        </div>
-                        <div class="col-12 p-2">
-                            <app-textarea-input label="Descripción"
-                                                [control]="form.controls.description"
-                                                [readonly]="isViewAction"></app-textarea-input>
-                        </div>
-                    </div>
-                </div>
-                <div class="col-4 p-2 text-center"
-                     style="max-height: 250px;">
-                    <img *ngIf="imgPath"
-                         [src]="previewSrc | imageUrl"
-                         class="clickable"
-                         (click)="clickOnImage()"
-                         style="height: 100%; width: 100%; margin: 0 auto;" />
-                    <app-icon *ngIf="!imgPath"
-                              src="camera.svg"
-                              class="clickable"
-                              (onClick)="clickOnImage()"
-                              style="height: 100%; width: 100%; margin: 0 auto;"></app-icon>
-                </div>
-                <div class="col-12 p-2 product-summary"
-                     *ngIf="productVariants.length > 0"
-                     data-testid="product-summary">
-                    <span>Te cuesta hacerlo: <strong>{{costText}}</strong></span>
-                    <span>PVP sugerido: <strong>{{priceText}}</strong></span>
-                    <span>Hechas: <strong>{{unitsProduced}}</strong></span>
-                    <span>Vendidas: <strong>{{unitsSold}}</strong></span>
-                </div>
+  help="products">
+  <form [formGroup]="form"
+    [class.ficha]="isViewAction">
+    <section>
+      <div class="row">
+        <div class="col-8">
+          <div class="row">
+            <div class="col-12 p-2">
+              <app-text-input label="Nombre"
+                [control]="form.controls.name"
+                messageWhenValueIsMissing="Ponle un nombre"
+              [readonly]="isViewAction"></app-text-input>
             </div>
-            <div class="row mt-2">
-                <div class="col-12 d-flex align-items-center gap-3 mb-2">
-                    <h2 class="mb-0">Variantes ({{productVariants.length}})</h2>
-                    <app-button text="Nueva variante"
-                                type="primary"
-                                [outline]="true"
-                                (onClick)="newProductVariant()"
-                                *ngIf="!isViewAction"></app-button>
-                </div>
-                <div class="col-12 mb-2 text-secondary-light"
-                     *ngIf="!isViewAction">
-                    Cada variante es una versión del producto (otro color, otro tamaño...) con sus materiales y herramientas: con ellos se calcula lo que te cuesta.
-                </div>
-                <div class="col-12"
-                     *ngIf="productVariants.length > 0">
-                    <app-datatable [columns]="isViewAction ? viewColumns : columns"
-                                   [data]="productVariants"
-                                   keyField="id"
-                                   (onRowAction)="handleRowAction($event)">
-
-                    </app-datatable>
-                </div>
-                <div class="col-12"
-                     *ngIf="productVariants.length == 0">
-                    Este producto todavía no tiene variantes. Crea una por cada versión que hagas (por ejemplo, «Gota azul» y «Gota dorada»).
-                </div>
+            <div class="col-12 p-2">
+              <app-textarea-input label="Descripción"
+                [control]="form.controls.description"
+              [readonly]="isViewAction"></app-textarea-input>
             </div>
-        </section>
-        <div class="ficha-buttons">
-            <ng-container *ngIf="isViewAction">
-                <app-button text="Editar"
-                            type="primary"
-                            (onClick)="edit()"></app-button>
-                <app-button text="Volver"
-                            type="secondary"
-                            (onClick)="back()"></app-button>
-            </ng-container>
-            <ng-container *ngIf="!isViewAction">
-                <app-button text="Guardar"
-                            type="primary"
-                            (onClick)="save(false)"></app-button>
-                <app-button *ngIf="isNewAction"
-                            text="Guardar y añadir otro"
-                            type="primary"
-                            [outline]="true"
-                            (onClick)="save(true)"></app-button>
-                <app-button text="Cancelar"
-                            type="secondary"
-                            (onClick)="back()"></app-button>
-            </ng-container>
+          </div>
         </div>
-    </form>
+        <div class="col-4 p-2 text-center"
+          style="max-height: 250px;">
+          @if (imgPath) {
+            <img
+              [src]="previewSrc | imageUrl"
+              class="clickable"
+              (click)="clickOnImage()"
+              style="height: 100%; width: 100%; margin: 0 auto;" />
+          }
+          @if (!imgPath) {
+            <app-icon
+              src="camera.svg"
+              class="clickable"
+              (onClick)="clickOnImage()"
+            style="height: 100%; width: 100%; margin: 0 auto;"></app-icon>
+          }
+        </div>
+        @if (productVariants.length > 0) {
+          <div class="col-12 p-2 product-summary"
+            data-testid="product-summary">
+            <span>Te cuesta hacerlo: <strong>{{costText}}</strong></span>
+            <span>PVP sugerido: <strong>{{priceText}}</strong></span>
+            <span>Hechas: <strong>{{unitsProduced}}</strong></span>
+            <span>Vendidas: <strong>{{unitsSold}}</strong></span>
+          </div>
+        }
+      </div>
+      <div class="row mt-2">
+        <div class="col-12 d-flex align-items-center gap-3 mb-2">
+          <h2 class="mb-0">Variantes ({{productVariants.length}})</h2>
+          @if (!isViewAction) {
+            <app-button text="Nueva variante"
+              type="primary"
+              [outline]="true"
+              (onClick)="newProductVariant()"
+            ></app-button>
+          }
+        </div>
+        @if (!isViewAction) {
+          <div class="col-12 mb-2 text-secondary-light">
+            Cada variante es una versión del producto (otro color, otro tamaño...) con sus materiales y herramientas: con ellos se calcula lo que te cuesta.
+          </div>
+        }
+        @if (productVariants.length > 0) {
+          <div class="col-12">
+            <app-datatable [columns]="isViewAction ? viewColumns : columns"
+              [data]="productVariants"
+              keyField="id"
+              (onRowAction)="handleRowAction($event)">
+            </app-datatable>
+          </div>
+        }
+        @if (productVariants.length == 0) {
+          <div class="col-12">
+            Este producto todavía no tiene variantes. Crea una por cada versión que hagas (por ejemplo, «Gota azul» y «Gota dorada»).
+          </div>
+        }
+      </div>
+    </section>
+    <div class="ficha-buttons">
+      @if (isViewAction) {
+        <app-button text="Editar"
+          type="primary"
+        (onClick)="edit()"></app-button>
+        <app-button text="Volver"
+          type="secondary"
+        (onClick)="back()"></app-button>
+      }
+      @if (!isViewAction) {
+        <app-button text="Guardar"
+          type="primary"
+        (onClick)="save(false)"></app-button>
+        @if (isNewAction) {
+          <app-button
+            text="Guardar y añadir otro"
+            type="primary"
+            [outline]="true"
+          (onClick)="save(true)"></app-button>
+        }
+        <app-button text="Cancelar"
+          type="secondary"
+        (onClick)="back()"></app-button>
+      }
+    </div>
+  </form>
 </app-page>
 <app-product-variant-modal #productVariantModal></app-product-variant-modal>
 <app-add-production-modal #addProductionModal></app-add-production-modal>

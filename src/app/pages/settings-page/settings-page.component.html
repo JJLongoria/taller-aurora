@@ -1,53 +1,57 @@
 <app-page title="Ajustes"
-          help="prices">
-    <app-spinner *ngIf="loading"></app-spinner>
-    <form *ngIf="!loading"
-          [formGroup]="form">
-        <section class="settings-section">
-            <h2>Cómo se calcula el PVP sugerido</h2>
-            <p>
-                Para cada pieza, la app suma lo que cuestan sus materiales y el uso de las herramientas.
-                A eso le añade un tanto por ciento para <strong>imprevistos</strong> (lo que se derrama, se rompe o sale mal)
-                y lo multiplica para darte un <strong>precio de venta sugerido</strong>. El precio final siempre lo decides tú.
-            </p>
-            <div class="row">
-                <div class="col-4 p-2">
-                    <app-number-input label="Imprevistos (%)"
-                                      [control]="form.controls.contingencyPercent"
-                                      [min]="limits.contingencyPercent.min"
-                                      [max]="limits.contingencyPercent.max"
-                                      help="Se suma al coste de cada pieza. Lo normal es entre un 5 y un 20 %"
-                                      messageWhenValueIsMissing="Escribe un porcentaje (0 si no quieres sumar nada)"
-                                      messageWhenWrongMinValue="No puede ser negativo"
-                                      messageWhenWrongMaxValue="Es demasiado alto: como mucho {{limits.contingencyPercent.max}} %"></app-number-input>
-                </div>
-                <div class="col-4 p-2">
-                    <app-number-input label="Multiplicador del PVP"
-                                      [control]="form.controls.markup"
-                                      [min]="limits.markup.min"
-                                      [max]="limits.markup.max"
-                                      help="El coste con imprevistos se multiplica por este número. Con 3, una pieza que cuesta 10 € se vende a unos 33 €"
-                                      messageWhenValueIsMissing="Escribe por cuánto multiplicar"
-                                      messageWhenWrongMinValue="Como mínimo 1 (si no, venderías por debajo del coste)"
-                                      messageWhenWrongMaxValue="Es demasiado alto: como mucho {{limits.markup.max}}"></app-number-input>
-                </div>
-            </div>
-            <div class="example"
-                 data-testid="pricing-example">
-                Por ejemplo, una pieza que cuesta <strong>{{exampleCost}}</strong>:
-                con imprevistos sale a <strong>{{exampleEstimated}}</strong>
-                y su PVP sugerido es <strong>{{examplePrice}}</strong>.
-            </div>
-            <div class="mt-3">
-                <app-button text="Guardar"
-                            type="primary"
-                            style="margin-right: 5px;"
-                            (onClick)="save()"></app-button>
-                <app-button text="Volver a los de siempre ({{defaults.contingencyPercent}} % y ×{{defaults.markup}})"
-                            type="secondary"
-                            [disabled]="isDefault"
-                            (onClick)="restoreDefaults()"></app-button>
-            </div>
-        </section>
+  help="prices">
+  @if (loading) {
+    <app-spinner></app-spinner>
+  }
+  @if (!loading) {
+    <form
+      [formGroup]="form">
+      <section class="settings-section">
+        <h2>Cómo se calcula el PVP sugerido</h2>
+        <p>
+          Para cada pieza, la app suma lo que cuestan sus materiales y el uso de las herramientas.
+          A eso le añade un tanto por ciento para <strong>imprevistos</strong> (lo que se derrama, se rompe o sale mal)
+          y lo multiplica para darte un <strong>precio de venta sugerido</strong>. El precio final siempre lo decides tú.
+        </p>
+        <div class="row">
+          <div class="col-4 p-2">
+            <app-number-input label="Imprevistos (%)"
+              [control]="form.controls.contingencyPercent"
+              [min]="limits.contingencyPercent.min"
+              [max]="limits.contingencyPercent.max"
+              help="Se suma al coste de cada pieza. Lo normal es entre un 5 y un 20 %"
+              messageWhenValueIsMissing="Escribe un porcentaje (0 si no quieres sumar nada)"
+              messageWhenWrongMinValue="No puede ser negativo"
+            messageWhenWrongMaxValue="Es demasiado alto: como mucho {{limits.contingencyPercent.max}} %"></app-number-input>
+          </div>
+          <div class="col-4 p-2">
+            <app-number-input label="Multiplicador del PVP"
+              [control]="form.controls.markup"
+              [min]="limits.markup.min"
+              [max]="limits.markup.max"
+              help="El coste con imprevistos se multiplica por este número. Con 3, una pieza que cuesta 10 € se vende a unos 33 €"
+              messageWhenValueIsMissing="Escribe por cuánto multiplicar"
+              messageWhenWrongMinValue="Como mínimo 1 (si no, venderías por debajo del coste)"
+            messageWhenWrongMaxValue="Es demasiado alto: como mucho {{limits.markup.max}}"></app-number-input>
+          </div>
+        </div>
+        <div class="example"
+          data-testid="pricing-example">
+          Por ejemplo, una pieza que cuesta <strong>{{exampleCost}}</strong>:
+          con imprevistos sale a <strong>{{exampleEstimated}}</strong>
+          y su PVP sugerido es <strong>{{examplePrice}}</strong>.
+        </div>
+        <div class="mt-3">
+          <app-button text="Guardar"
+            type="primary"
+            style="margin-right: 5px;"
+          (onClick)="save()"></app-button>
+          <app-button text="Volver a los de siempre ({{defaults.contingencyPercent}} % y ×{{defaults.markup}})"
+            type="secondary"
+            [disabled]="isDefault"
+          (onClick)="restoreDefaults()"></app-button>
+        </div>
+      </section>
     </form>
+  }
 </app-page>

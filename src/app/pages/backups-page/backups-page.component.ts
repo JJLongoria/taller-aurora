@@ -1,11 +1,13 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { BackupInfo, BackupService, BACKUP_REASON_LABELS, DataInfo } from 'src/app/services/backup.service';
 import { NotificationService } from 'src/app/services/notification.service';
 
 @Component({
-  selector: 'app-backups-page',
-  templateUrl: './backups-page.component.html',
-  styleUrls: ['./backups-page.component.css']
+    selector: 'app-backups-page',
+    templateUrl: './backups-page.component.html',
+    styleUrls: ['./backups-page.component.css'],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class BackupsPageComponent implements OnInit {
 

@@ -1,0 +1,63 @@
+# Instalador de Windows y actualizaciones automáticas.
+# Ver docs/decisiones/0009-instalador-y-actualizaciones.md y docs/desarrollo.md («Publicar una versión nueva»).
+#
+#   npm run package       instalador en release/ (sin publicar nada)
+#   npm run release       todas las pruebas, instalador y borrador de publicación en GitHub (necesita GH_TOKEN)
+#   npm run test:paquete  instalador en release/ y prueba de la app empaquetada
+
+# No cambiar nunca: Windows reconoce la app por él (al actualizar y al desinstalar).
+appId: es.tallerdeaurora.gestion
+productName: El Taller de Aurora
+
+directories:
+  # dist/ es donde compila Angular.
+  output: release
+  # El icono (build/icon.png) es el logo de src/assets/img/icons/icon.png, recortado a cuadrado.
+  buildResources: build
+
+# Lo que entra en la app. De node_modules, electron-builder añade solo las «dependencies»
+# de package.json (electron-updater y lo que necesita): Angular y lo demás ya va compilado en dist/.
+files:
+  - main.js
+  - preload.js
+  - electron/**/*
+  - dist/**/*
+  - package.json
+
+# El proceso principal no usa módulos nativos: no hay nada que recompilar.
+npmRebuild: false
+
+# La ventana siempre está en español (main.js): sobran las traducciones de Chromium a otros idiomas.
+electronLanguages:
+  - es
+  - en-US
+
+win:
+  target: nsis
+  icon: build/icon.png
+
+nsis:
+  # Se instala con dos clics, sin preguntas y sin pedir permisos de administrador
+  # (en %LOCALAPPDATA%\Programs\El Taller de Aurora), y se abre al acabar.
+  oneClick: true
+  perMachine: false
+  runAfterFinish: true
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  shortcutName: El Taller de Aurora
+  # Desinstalar quita el programa, pero nunca toca los datos (Documentos\El Taller de Aurora).
+  deleteAppDataOnUninstall: false
+  installerLanguages:
+    - es_ES
+  language: "3082"
+  # Sin espacios: GitHub los cambia por puntos y el actualizador no encontraría el fichero.
+  artifactName: Instalar-El-Taller-de-Aurora-${version}.${ext}
+
+# Las versiones se publican en GitHub Releases (el repositorio es público: la app no necesita contraseña
+# para descargarlas). «draft»: npm run release deja un borrador, y la versión no le llega a nadie
+# hasta que lo publicas tú en GitHub.
+publish:
+  provider: github
+  owner: JJLongoria
+  repo: taller-aurora
+  releaseType: draft

@@ -1,29 +1,35 @@
 <app-page title="Ayuda">
-    <div class="row">
-        <nav class="col-3 help-menu"
-             aria-label="Temas de la ayuda">
-            <ng-container *ngFor="let group of groups">
-                <h2>{{group.name}}</h2>
-                <ul>
-                    <li *ngFor="let topic of group.topics">
-                        <a [routerLink]="['/help', topic.route]"
-                           routerLinkActive="active"
-                           ariaCurrentWhenActive="page">{{topic.label}}</a>
-                    </li>
-                </ul>
-            </ng-container>
-        </nav>
-        <div class="col-9">
-            <router-outlet></router-outlet>
-            <nav class="help-pager"
-                 aria-label="Tema anterior y siguiente">
-                <a *ngIf="previous"
-                   class="btn btn-outline-light"
-                   [routerLink]="['/help', previous.route]">← {{previous.label}}</a>
-                <a *ngIf="next"
-                   class="btn btn-primary ms-auto"
-                   [routerLink]="['/help', next.route]">Siguiente: {{next.label}} →</a>
-            </nav>
-        </div>
+  <div class="row">
+    <nav class="col-3 help-menu"
+      aria-label="Temas de la ayuda">
+      @for (group of groups; track group) {
+        <h2>{{group.name}}</h2>
+        <ul>
+          @for (topic of group.topics; track topic) {
+            <li>
+              <a [routerLink]="['/help', topic.route]"
+                routerLinkActive="active"
+              ariaCurrentWhenActive="page">{{topic.label}}</a>
+            </li>
+          }
+        </ul>
+      }
+    </nav>
+    <div class="col-9">
+      <router-outlet></router-outlet>
+      <nav class="help-pager"
+        aria-label="Tema anterior y siguiente">
+        @if (previous) {
+          <a
+            class="btn btn-outline-light"
+          [routerLink]="['/help', previous.route]">← {{previous.label}}</a>
+        }
+        @if (next) {
+          <a
+            class="btn btn-primary ms-auto"
+          [routerLink]="['/help', next.route]">Siguiente: {{next.label}} →</a>
+        }
+      </nav>
     </div>
+  </div>
 </app-page>

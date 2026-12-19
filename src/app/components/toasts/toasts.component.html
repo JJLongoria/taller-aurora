@@ -1,39 +1,51 @@
 <div class="toast-container position-fixed bottom-0 end-0 p-3">
-    <ngb-toast *ngFor="let toast of toastService.toasts"
-               [class]="toast.classname"
-               [autohide]="!toast.persistent"
-               [delay]="toast.delay || 5000"
-               (hidden)="toastService.remove(toast)">
-        <div class="d-flex align-items-start {{toast.classname}}">
-            <strong class="flex-grow-1 p-2 breakline">{{toast.header}}</strong>
-            <button type="button"
-                    class="btn-close m-2"
-                    [class.btn-close-white]="toast.type !== 'warning' && toast.type !== 'validation'"
-                    aria-label="Cerrar"
-                    title="Cerrar"
-                    (click)="toastService.remove(toast)"></button>
-        </div>
-        <div class="row"
-             *ngIf="toast.message || toast.link">
-            <hr>
+  @for (toast of toastService.toasts; track toast) {
+    <ngb-toast
+      [class]="toast.classname"
+      [autohide]="!toast.persistent"
+      [delay]="toast.delay || 5000"
+      (hidden)="toastService.remove(toast)">
+      <div class="d-flex align-items-start {{toast.classname}}">
+        <strong class="flex-grow-1 p-2 breakline">{{toast.header}}</strong>
+        <button type="button"
+          class="btn-close m-2"
+          [class.btn-close-white]="toast.type !== 'warning' && toast.type !== 'validation'"
+          aria-label="Cerrar"
+          title="Cerrar"
+        (click)="toastService.remove(toast)"></button>
+      </div>
+      @if (toast.message || toast.link) {
+        <div class="row">
+          <hr>
             <div class="col-12 p-2">
+              @if (toast.message) {
                 <span class="breakline"
-                      *ngIf="toast.message">{{toast.message}}</span>
-                <div class="mt-2"
-                     *ngIf="toast.link">
-                    <a *ngIf="!toast.link.actionLink && !toast.link.useRouter"
-                       [href]="toast.link.url"
-                       class="inherit-color fw-bold">{{toast.link.text}}</a>
-                    <a *ngIf="!toast.link.actionLink && toast.link.useRouter"
-                       [routerLink]="toast.link.url"
-                       (click)="toastService.remove(toast)"
-                       class="inherit-color fw-bold">{{toast.link.text}}</a>
-                    <a *ngIf="toast.link.actionLink"
-                       href="#"
-                       (click)="$event.preventDefault(); toast.link.action(toast.link.data)"
-                       class="inherit-color fw-bold">{{toast.link.text}}</a>
+                >{{toast.message}}</span>
+              }
+              @if (toast.link) {
+                <div class="mt-2">
+                  @if (!toast.link.actionLink && !toast.link.useRouter) {
+                    <a
+                      [href]="toast.link.url"
+                    class="inherit-color fw-bold">{{toast.link.text}}</a>
+                  }
+                  @if (!toast.link.actionLink && toast.link.useRouter) {
+                    <a
+                      [routerLink]="toast.link.url"
+                      (click)="toastService.remove(toast)"
+                    class="inherit-color fw-bold">{{toast.link.text}}</a>
+                  }
+                  @if (toast.link.actionLink) {
+                    <a
+                      href="#"
+                      (click)="$event.preventDefault(); toast.link.action(toast.link.data)"
+                    class="inherit-color fw-bold">{{toast.link.text}}</a>
+                  }
                 </div>
+              }
             </div>
-        </div>
-    </ngb-toast>
-</div>
+          </div>
+        }
+      </ngb-toast>
+    }
+  </div>

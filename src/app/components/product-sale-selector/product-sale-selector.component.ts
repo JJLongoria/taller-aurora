@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, OnInit, Output, ViewChild } from '@angular/core';
+import { Component, EventEmitter, Input, OnInit, Output, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { FormControl, FormGroup, Validators } from '@angular/forms';
 import { ProductService } from 'src/app/services/product.service';
 import { IProduct, IProductVariant } from 'src/libs/types/product.interface';
@@ -8,9 +8,11 @@ import { ProductVariantViewerModalComponent } from '../product-variant-viewer-mo
 import { ProductViewerModalComponent } from '../product-viewer-modal/product-viewer-modal.component';
 
 @Component({
-  selector: 'app-product-sale-selector',
-  templateUrl: './product-sale-selector.component.html',
-  styleUrls: ['./product-sale-selector.component.css']
+    selector: 'app-product-sale-selector',
+    templateUrl: './product-sale-selector.component.html',
+    styleUrls: ['./product-sale-selector.component.css'],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class ProductSaleSelectorComponent implements OnInit {
 

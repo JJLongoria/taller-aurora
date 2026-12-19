@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, OnInit, Output, ViewChild } from '@angular/core';
+import { Component, EventEmitter, Input, OnInit, Output, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { FormControl, FormGroup, Validators } from '@angular/forms';
 import { CategoryService } from 'src/app/services/category.service';
 import { MaterialService } from 'src/app/services/material.service';
@@ -7,9 +7,11 @@ import { firstValue, formatPriceRange, formatQuantity } from 'src/libs/domain';
 import { MaterialViewerModalComponent } from '../material-viewer-modal/material-viewer-modal.component';
 
 @Component({
-  selector: 'app-purchase-material-selector',
-  templateUrl: './purchase-material-selector.component.html',
-  styleUrls: ['./purchase-material-selector.component.css']
+    selector: 'app-purchase-material-selector',
+    templateUrl: './purchase-material-selector.component.html',
+    styleUrls: ['./purchase-material-selector.component.css'],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class PurchaseMaterialSelectorComponent implements OnInit {
 

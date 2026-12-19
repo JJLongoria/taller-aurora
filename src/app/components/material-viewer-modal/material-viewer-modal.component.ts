@@ -1,4 +1,4 @@
-import { Component, OnInit, ViewChild } from '@angular/core';
+import { Component, OnInit, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { FormControl, FormGroup } from '@angular/forms';
 import { DialogMode, DialogSize, ModalComponent } from 'src/app/base/modal/modal.component';
 import { MaterialService } from 'src/app/services/material.service';
@@ -6,9 +6,11 @@ import { IMaterial } from 'src/libs/types/material.interface';
 import { imageSrc } from 'src/libs/utils/image.utils';
 
 @Component({
-  selector: 'app-material-viewer-modal',
-  templateUrl: './material-viewer-modal.component.html',
-  styleUrls: ['./material-viewer-modal.component.css']
+    selector: 'app-material-viewer-modal',
+    templateUrl: './material-viewer-modal.component.html',
+    styleUrls: ['./material-viewer-modal.component.css'],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class MaterialViewerModalComponent implements OnInit {
   @ViewChild('modal') private modal!: ModalComponent;

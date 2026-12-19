@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { FormControl, FormGroup, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { DetailPage } from 'src/app/base/detail-page/detail-page';
@@ -10,9 +10,11 @@ import { IOrder } from 'src/libs/types/order.interface';
 import { formatDay } from 'src/libs/domain';
 
 @Component({
-  selector: 'app-client-page',
-  templateUrl: './client-page.component.html',
-  styleUrls: ['./client-page.component.css']
+    selector: 'app-client-page',
+    templateUrl: './client-page.component.html',
+    styleUrls: ['./client-page.component.css'],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class ClientPageComponent extends DetailPage implements OnInit {
 

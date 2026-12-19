@@ -1,4 +1,4 @@
-import { Component, Input, OnDestroy, OnInit } from '@angular/core';
+import { Component, Input, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { FormControl } from '@angular/forms';
 import { Subscription } from 'rxjs';
 import { InputComponent } from 'src/app/base/input/input.component';
@@ -9,9 +9,11 @@ export interface SelectItem {
 }
 
 @Component({
-  selector: 'app-select-input',
-  templateUrl: './select-input.component.html',
-  styleUrls: ['./select-input.component.css']
+    selector: 'app-select-input',
+    templateUrl: './select-input.component.html',
+    styleUrls: ['./select-input.component.css'],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class SelectInputComponent extends InputComponent implements OnInit, OnDestroy {
 

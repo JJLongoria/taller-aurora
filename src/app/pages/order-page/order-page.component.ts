@@ -1,4 +1,4 @@
-import { Component, OnInit, ViewChild } from '@angular/core';
+import { Component, OnInit, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { FormArray, FormControl, FormGroup, Validators } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { DetailPage } from 'src/app/base/detail-page/detail-page';
@@ -24,9 +24,11 @@ function pieceGroup() {
 }
 
 @Component({
-  selector: 'app-order-page',
-  templateUrl: './order-page.component.html',
-  styleUrls: ['./order-page.component.css']
+    selector: 'app-order-page',
+    templateUrl: './order-page.component.html',
+    styleUrls: ['./order-page.component.css'],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class OrderPageComponent extends DetailPage implements OnInit {
 

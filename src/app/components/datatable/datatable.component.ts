@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, OnInit, Output } from '@angular/core';
+import { Component, EventEmitter, Input, OnInit, Output, ChangeDetectionStrategy } from '@angular/core';
 import { CoreUtils } from 'src/libs/utils/core.utils';
 import { DateFormatOptions } from 'src/libs/utils/date.utils';
 import { formatDay, formatMoney, formatNumber } from 'src/libs/domain';
@@ -87,9 +87,11 @@ export interface CellActionEvent {
 }
 
 @Component({
-  selector: 'app-datatable',
-  templateUrl: './datatable.component.html',
-  styleUrls: ['./datatable.component.css']
+    selector: 'app-datatable',
+    templateUrl: './datatable.component.html',
+    styleUrls: ['./datatable.component.css'],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class DatatableComponent implements OnInit {
 

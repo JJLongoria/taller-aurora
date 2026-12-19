@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { FormArray, FormControl, FormGroup, Validators } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { DetailPage } from 'src/app/base/detail-page/detail-page';
@@ -22,9 +22,11 @@ function saleLine() {
 }
 
 @Component({
-  selector: 'app-sale-page',
-  templateUrl: './sale-page.component.html',
-  styleUrls: ['./sale-page.component.css']
+    selector: 'app-sale-page',
+    templateUrl: './sale-page.component.html',
+    styleUrls: ['./sale-page.component.css'],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class SalePageComponent extends DetailPage implements OnInit {
 

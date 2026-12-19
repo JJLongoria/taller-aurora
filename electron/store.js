@@ -120,10 +120,11 @@ class Store {
 
 	/**
 	 * Copia la base de datos entera a una carpeta nueva de `copias/` (sin las fotos).
+	 * Las copias que se hacen solas se van borrando: se guardan las últimas `keep` de su tipo (`storage.KEEP_BACKUPS`).
 	 * @param {{ reason?: string, now?: Date, keep?: number }} [options]
 	 * @returns {BackupInfo | undefined} undefined si no hay datos que copiar
 	 */
-	createBackup({ reason = 'manual', now = new Date(), keep = storage.DEFAULT_KEEP_AUTO_BACKUPS } = {}) {
+	createBackup({ reason = 'manual', now = new Date(), keep = storage.KEEP_BACKUPS[reason] } = {}) {
 		if (!this.hasData()) {
 			return undefined;
 		}
@@ -134,8 +135,8 @@ class Store {
 			fs.rmSync(dir, { recursive: true, force: true });
 			throw error;
 		}
-		if (reason === 'auto') {
-			storage.pruneAutoBackups(this.paths, keep);
+		if (keep !== undefined) {
+			storage.pruneBackups(this.paths, reason, keep);
 		}
 		return storage.listBackups(this.paths).find((backup) => backup.id === id);
 	}

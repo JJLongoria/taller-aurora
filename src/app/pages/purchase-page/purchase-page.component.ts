@@ -1,4 +1,4 @@
-import { Component, OnInit, ViewChild } from '@angular/core';
+import { Component, OnInit, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { FormArray, FormControl, FormGroup, Validators } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { DetailPage } from 'src/app/base/detail-page/detail-page';
@@ -24,9 +24,11 @@ function materialRow(materialId: string | null = null) {
 }
 
 @Component({
-  selector: 'app-purchase-page',
-  templateUrl: './purchase-page.component.html',
-  styleUrls: ['./purchase-page.component.css']
+    selector: 'app-purchase-page',
+    templateUrl: './purchase-page.component.html',
+    styleUrls: ['./purchase-page.component.css'],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class PurchasePageComponent extends DetailPage implements OnInit {
 

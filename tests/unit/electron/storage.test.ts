@@ -233,18 +233,24 @@ describe('carpetas de copias de seguridad', () => {
     expect(backups[0]).toMatchObject({ reason: 'manual', files: ['taller.db'] });
   });
 
-  it('conserva solo las N copias automáticas más recientes, pero nunca borra las demás', () => {
+  it('conserva solo las N copias más recientes de un tipo, sin tocar las de otros tipos', () => {
     makeBackup('manual', '2026-11-01T10:00:00');
+    makeBackup('antes-de-actualizar', '2026-11-02T10:00:00');
     for (let day = 1; day <= 5; day++) {
       makeBackup('auto', `2026-12-0${day}T10:00:00`);
     }
-    storage.pruneAutoBackups(paths, 3);
+    storage.pruneBackups(paths, 'auto', 3);
     expect(storage.listBackups(paths).map((b: any) => b.id)).toEqual([
       '2026-12-05_10-00-00_auto',
       '2026-12-04_10-00-00_auto',
       '2026-12-03_10-00-00_auto',
+      '2026-11-02_10-00-00_antes-de-actualizar',
       '2026-11-01_10-00-00_manual',
     ]);
+  });
+
+  it('solo se borran solas las copias automáticas y las de antes de actualizar', () => {
+    expect(storage.KEEP_BACKUPS).toEqual({ 'auto': 30, 'antes-de-actualizar': 10 });
   });
 
   it('ignora carpetas que no son copias', () => {

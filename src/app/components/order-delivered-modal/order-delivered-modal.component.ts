@@ -1,4 +1,4 @@
-import { Component, ElementRef, ViewChild } from '@angular/core';
+import { Component, ElementRef, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { fromDateInputValue, toDateInputValue } from 'src/libs/domain';
 import { FormControl, FormGroup, Validators } from '@angular/forms';
 import { formIsReady } from 'src/app/base/detail-page/form-check';
@@ -11,9 +11,11 @@ import { describeProductionProblems } from 'src/libs/domain/production';
 import { IOrder } from 'src/libs/types/order.interface';
 
 @Component({
-  selector: 'app-order-delivered-modal',
-  templateUrl: './order-delivered-modal.component.html',
-  styleUrls: ['./order-delivered-modal.component.css']
+    selector: 'app-order-delivered-modal',
+    templateUrl: './order-delivered-modal.component.html',
+    styleUrls: ['./order-delivered-modal.component.css'],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class OrderDeliveredModalComponent {
 

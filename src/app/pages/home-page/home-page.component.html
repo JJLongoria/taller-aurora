@@ -1,6 +1,10 @@
 <app-page [title]="greeting"
-          help="introduction">
-    <p class="home-date text-secondary-light">{{today}}</p>
-    <app-summary *ngIf="!loading"></app-summary>
-    <app-spinner *ngIf="loading"></app-spinner>
+  help="introduction">
+  <p class="home-date text-secondary-light">{{today}}</p>
+  @if (!loading) {
+    <app-summary></app-summary>
+  }
+  @if (loading) {
+    <app-spinner></app-spinner>
+  }
 </app-page>

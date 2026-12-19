@@ -6,7 +6,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 /** Avisos que el proceso principal manda a la ventana. */
-const EVENTS = new Set(['window-maximized']);
+const EVENTS = new Set(['window-maximized', 'update-ready']);
 
 contextBridge.exposeInMainWorld('taller', {
 	/**

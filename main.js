@@ -1,4 +1,4 @@
-// Proceso principal de Electron: ventana, datos (SQLite), fotos y copias de seguridad.
+// Proceso principal de Electron: ventana, datos (SQLite), fotos, copias de seguridad y actualizaciones.
 const { app, BrowserWindow, ipcMain, dialog, screen, shell, protocol, net } = require('electron');
 const path = require('path');
 const fs = require('fs');
@@ -6,6 +6,10 @@ const crypto = require('crypto');
 const { pathToFileURL } = require('url');
 const storage = require('./electron/storage');
 const { Store } = require('./electron/store');
+const { startUpdates, updatesEnabled } = require('./electron/updates');
+// Se carga siempre, aunque solo se use con la app instalada: si faltara en el paquete, la app no arrancaría
+// y lo detectaría la prueba del paquete (tests/paquete/).
+const electronUpdater = require('electron-updater');
 
 const DEBUG = false;
 
@@ -20,6 +24,12 @@ protocol.registerSchemesAsPrivileged([
 	{ scheme: IMAGE_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } },
 ]);
 
+// El mismo que «appId» en electron-builder.yml: así Windows junta la ventana con el acceso directo
+// anclado en la barra de tareas, que el instalador crea con ese nombre.
+if (app.isPackaged) {
+	app.setAppUserModelId('es.tallerdeaurora.gestion');
+}
+
 // La ventana siempre en español, aunque Windows esté en otro idioma: así los campos numéricos
 // admiten la coma decimal («2,5») y los de fecha se leen como día/mes/año (U20).
 app.commandLine.appendSwitch('lang', 'es-ES');
@@ -30,6 +40,8 @@ let paths;
 let store;
 /** Resultado del arranque (datos traídos de la versión anterior, copia automática, errores) para mostrarlo en la app. */
 let startup = { migration: undefined, autoBackup: undefined, errors: [] };
+/** @type {ReturnType<typeof startUpdates> | undefined} solo con la app instalada */
+let updates;
 
 // Con dos ventanas abiertas a la vez, cada una guardaría encima de lo que hace la otra.
 // (Las pruebas usan TALLER_DATA_DIR y abren la app varias veces, una tras otra.)
@@ -53,6 +65,7 @@ if (!process.env.TALLER_DATA_DIR && !app.requestSingleInstanceLock()) {
 		registerImageProtocol();
 		registerHandlers();
 		createWindow();
+		startUpdatesIfEnabled();
 	});
 }
 
@@ -61,6 +74,14 @@ app.on('window-all-closed', () => {
 });
 
 app.on('will-quit', () => {
+	// La versión nueva se instala sola justo después de cerrar: antes, una copia de los datos por si acaso.
+	if (store && updates?.pendingVersion()) {
+		try {
+			store.createBackup({ reason: 'antes-de-actualizar' });
+		} catch (error) {
+			log('No se ha podido hacer la copia de antes de actualizar:', error);
+		}
+	}
 	store?.close();
 });
 
@@ -76,6 +97,27 @@ function prepareStorage() {
 	startup = store.start({ legacyCandidates });
 	if (startup.migration) {
 		log('Datos traídos de', startup.migration.from, startup.migration);
+	}
+}
+
+/** Busca versiones nuevas en GitHub; las descarga y las instala al cerrar (ver electron/updates.js). */
+function startUpdatesIfEnabled() {
+	if (!updatesEnabled({ isPackaged: app.isPackaged, env: process.env })) {
+		return;
+	}
+	try {
+		updates = startUpdates({
+			updater: electronUpdater.autoUpdater,
+			onReady: (version) => {
+				if (mainWindow && !mainWindow.isDestroyed()) {
+					mainWindow.webContents.send('update-ready', version);
+				}
+			},
+			log,
+			feedUrl: process.env.TALLER_ACTUALIZACIONES_DESDE,
+		});
+	} catch (error) {
+		log('No se pueden buscar actualizaciones:', error);
 	}
 }
 
@@ -206,6 +248,8 @@ function registerHandlers() {
 
 	// Información de arranque y carpeta de datos
 	ipcMain.handle('getDataInfo', () => ({
+		version: app.getVersion(),
+		update: updates?.status(),
 		hasData: store.hasData(),
 		root: paths.root,
 		dataDir: paths.data,

@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { FormControl } from '@angular/forms';
 import { Router } from '@angular/router';
 import { Subscription } from 'rxjs';
@@ -13,9 +13,11 @@ import { ITool } from 'src/libs/types/tool.interface';
 type ToolView = 'all' | 'not-amortized' | 'amortized' | 'broken';
 
 @Component({
-  selector: 'app-tools-page',
-  templateUrl: './tools-page.component.html',
-  styleUrls: ['./tools-page.component.css']
+    selector: 'app-tools-page',
+    templateUrl: './tools-page.component.html',
+    styleUrls: ['./tools-page.component.css'],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class ToolsPageComponent implements OnInit, OnDestroy {
 

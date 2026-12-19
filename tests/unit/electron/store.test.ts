@@ -131,6 +131,18 @@ describe('al arrancar', () => {
     }
     expect(store.listBackups()).toHaveLength(30);
   });
+
+  it('de las copias de antes de actualizar guarda las 10 últimas, y nunca borra las que haces tú', () => {
+    openStore().start();
+    save({ clients: { upsert: [{ id: 'c' }] } });
+    store.createBackup({ reason: 'manual', now: new Date(2025, 0, 1, 10) });
+    for (let day = 1; day <= 12; day++) {
+      store.createBackup({ reason: 'antes-de-actualizar', now: new Date(2026, 0, day, 10) });
+    }
+    const reasons = store.listBackups().map((backup: any) => backup.reason);
+    expect(reasons.filter((reason: string) => reason === 'antes-de-actualizar')).toHaveLength(10);
+    expect(reasons).toContain('manual');
+  });
 });
 
 describe('copias de seguridad', () => {

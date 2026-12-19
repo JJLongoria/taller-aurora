@@ -1,40 +1,44 @@
 <div class="header">
-    <nav class="app-menu"
-         aria-label="Menú principal">
-        <a routerLink="/"
-           class="home-link"
-           title="Inicio"
-           aria-label="Inicio"
-           [class.active]="section === ''">
-            <app-icon src="icon.png"
-                      [height]="32"
-                      className="d-inline-block align-text-top"></app-icon>
-        </a>
-        <ul class="nav menu-main">
-            <li *ngFor="let item of mainMenu">
-                <a [routerLink]="'/' + item.route"
-                   class="nav-link"
-                   [class.active]="section === item.route"
-                   [attr.aria-current]="section === item.route ? 'page' : null">
-                    <app-icon [src]="item.icon"
-                              [height]="20"
-                              className="bi d-block mx-auto mb-1"></app-icon>
-                    {{item.label}}
-                </a>
-            </li>
-        </ul>
-        <ul class="nav menu-secondary">
-            <li *ngFor="let item of secondaryMenu">
-                <a [routerLink]="'/' + item.route"
-                   class="nav-link"
-                   [class.active]="section === item.route"
-                   [attr.aria-current]="section === item.route ? 'page' : null">
-                    <app-icon [src]="item.icon"
-                              [height]="20"
-                              className="bi d-block mx-auto mb-1"></app-icon>
-                    {{item.label}}
-                </a>
-            </li>
-        </ul>
-    </nav>
+  <nav class="app-menu"
+    aria-label="Menú principal">
+    <a routerLink="/"
+      class="home-link"
+      title="Inicio"
+      aria-label="Inicio"
+      [class.active]="section === ''">
+      <app-icon src="icon.png"
+        [height]="32"
+      className="d-inline-block align-text-top"></app-icon>
+    </a>
+    <ul class="nav menu-main">
+      @for (item of mainMenu; track item) {
+        <li>
+          <a [routerLink]="'/' + item.route"
+            class="nav-link"
+            [class.active]="section === item.route"
+            [attr.aria-current]="section === item.route ? 'page' : null">
+            <app-icon [src]="item.icon"
+              [height]="20"
+            className="bi d-block mx-auto mb-1"></app-icon>
+            {{item.label}}
+          </a>
+        </li>
+      }
+    </ul>
+    <ul class="nav menu-secondary">
+      @for (item of secondaryMenu; track item) {
+        <li>
+          <a [routerLink]="'/' + item.route"
+            class="nav-link"
+            [class.active]="section === item.route"
+            [attr.aria-current]="section === item.route ? 'page' : null">
+            <app-icon [src]="item.icon"
+              [height]="20"
+            className="bi d-block mx-auto mb-1"></app-icon>
+            {{item.label}}
+          </a>
+        </li>
+      }
+    </ul>
+  </nav>
 </div>

@@ -1,65 +1,70 @@
 <div class="row">
-    <div class="col-4">
-        <app-search-input label="Producto"
-                          [control]="formGroup.controls.productId"
-                          model="Product"
-                          messageWhenRecordsNotFound="No hay ningún producto así"
-                          messageWhenValueIsMissing="Elige el producto"
-                          [disabled]="isViewAction"
-                          [required]="true">
-            <app-button type="secondary"
-                        [outline]="true"
-                        srcIcon="preview.svg"
-                        [iconSize]="15"
-                        title="Ver el producto"
-                        (onClick)="previewProduct()"
-                        [disabled]="!formGroup.controls.productId.value">
+  <div class="col-4">
+    <app-search-input label="Producto"
+      [control]="formGroup.controls.productId"
+      model="Product"
+      messageWhenRecordsNotFound="No hay ningún producto así"
+      messageWhenValueIsMissing="Elige el producto"
+      [disabled]="isViewAction"
+      [required]="true">
+      <app-button type="secondary"
+        [outline]="true"
+        srcIcon="preview.svg"
+        [iconSize]="15"
+        title="Ver el producto"
+        (onClick)="previewProduct()"
+        [disabled]="!formGroup.controls.productId.value">
 
-            </app-button>
-        </app-search-input>
+      </app-button>
+    </app-search-input>
+  </div>
+  <div class="col-4">
+    @if (!loadingVariants) {
+      <app-search-input label="Variante"
+        [control]="formGroup.controls.productVariantId"
+        [records]="productVariants"
+        model="ProductVariant"
+        messageWhenRecordsNotFound="Este producto no tiene ninguna variante así"
+        messageWhenValueIsMissing="Elige la variante"
+        [disabled]="isViewAction || !formGroup.controls.productId.value"
+        [required]="true">
+        <app-button type="secondary"
+          [outline]="true"
+          srcIcon="preview.svg"
+          [iconSize]="15"
+          title="Ver la variante"
+          (onClick)="previewVariant()"
+          [disabled]="!formGroup.controls.productVariantId.value">
+        </app-button>
+      </app-search-input>
+    }
+    @if (loadingVariants) {
+      <app-spinner
+      [size]="5"></app-spinner>
+    }
+  </div>
+  <div class="col">
+    <app-number-input label="Cuántas"
+      [control]="formGroup.controls.quantity"
+      messageWhenValueIsMissing="Escribe cuántas"
+      messageWhenWrongMinValue="Como mínimo 1"
+      [disabled]="isViewAction || !formGroup.controls.productVariantId.value"
+    [required]="true"></app-number-input>
+  </div>
+  @if (showCost) {
+    <div class="col piece-cost">
+      <span class="form-label">Te cuesta</span>
+      <strong>{{costText}}</strong>
     </div>
-    <div class="col-4">
-        <app-search-input label="Variante"
-                          [control]="formGroup.controls.productVariantId"
-                          [records]="productVariants"
-                          model="ProductVariant"
-                          messageWhenRecordsNotFound="Este producto no tiene ninguna variante así"
-                          messageWhenValueIsMissing="Elige la variante"
-                          [disabled]="isViewAction || !formGroup.controls.productId.value"
-                          *ngIf="!loadingVariants"
-                          [required]="true">
-            <app-button type="secondary"
-                        [outline]="true"
-                        srcIcon="preview.svg"
-                        [iconSize]="15"
-                        title="Ver la variante"
-                        (onClick)="previewVariant()"
-                        [disabled]="!formGroup.controls.productVariantId.value">
-            </app-button>
-        </app-search-input>
-        <app-spinner *ngIf="loadingVariants"
-                     [size]="5"></app-spinner>
+  }
+  @if (!isViewAction) {
+    <div class="col-auto pt-3">
+      <app-button type="danger"
+        title="Quitar esta pieza"
+        (onClick)="removeProduct()"
+      srcIcon="trash.svg"></app-button>
     </div>
-    <div class="col">
-        <app-number-input label="Cuántas"
-                          [control]="formGroup.controls.quantity"
-                          messageWhenValueIsMissing="Escribe cuántas"
-                          messageWhenWrongMinValue="Como mínimo 1"
-                          [disabled]="isViewAction || !formGroup.controls.productVariantId.value"
-                          [required]="true"></app-number-input>
-    </div>
-    <div class="col piece-cost"
-         *ngIf="showCost">
-        <span class="form-label">Te cuesta</span>
-        <strong>{{costText}}</strong>
-    </div>
-    <div class="col-auto pt-3"
-         *ngIf="!isViewAction">
-        <app-button type="danger"
-                    title="Quitar esta pieza"
-                    (onClick)="removeProduct()"
-                    srcIcon="trash.svg"></app-button>
-    </div>
+  }
 </div>
 <app-product-viewer-modal #productViewerModal></app-product-viewer-modal>
 <app-product-variant-viewer-modal #productVariantViewerModal></app-product-variant-viewer-modal>

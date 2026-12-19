@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { FormControl } from '@angular/forms';
 import { Router } from '@angular/router';
 import { Subscription } from 'rxjs';
@@ -14,9 +14,11 @@ import { IOrder } from 'src/libs/types/order.interface';
 type OrderView = 'pending' | 'delivered' | 'all';
 
 @Component({
-  selector: 'app-orders-page',
-  templateUrl: './orders-page.component.html',
-  styleUrls: ['./orders-page.component.css']
+    selector: 'app-orders-page',
+    templateUrl: './orders-page.component.html',
+    styleUrls: ['./orders-page.component.css'],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class OrdersPageComponent implements OnInit, OnDestroy {
 

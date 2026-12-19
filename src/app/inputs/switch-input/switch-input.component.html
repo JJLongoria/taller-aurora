@@ -1,8 +1,12 @@
 <div class="form-check form-switch">
-       <input class="form-check-input form-check-input-green"
-              type="checkbox"
-              role="switch"
-              [formControl]="control">
-       <label *ngIf="label"
-              class="form-check-label">{{label}} <app-help-tip *ngIf="help" [text]="help"></app-help-tip></label>
-</div>
+  <input class="form-check-input form-check-input-green"
+    type="checkbox"
+    role="switch"
+    [formControl]="control">
+    @if (label) {
+      <label
+        class="form-check-label">{{label}} @if (help) {
+        <app-help-tip [text]="help"></app-help-tip>
+      }</label>
+    }
+  </div>

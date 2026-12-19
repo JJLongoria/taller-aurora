@@ -1,148 +1,161 @@
 <app-page [title]="title"
-          help="purchases">
-    <form [formGroup]="form"
-          [class.ficha]="isViewAction">
-        <section>
-            <h2>Qué has comprado</h2>
-            <p class="text-secondary-light mb-1"
-               *ngIf="!isViewAction">
-                Elige el material. Si es un pack de varios materiales con la misma cantidad cada uno
-                (por ejemplo, 3 pigmentos de 10 g), añade los demás con «Añadir otro material del pack».
-            </p>
-            <div class="row"
-                 formArrayName="materialIds">
-                <div class="col-12 p-2">
-                    <ul class="list-group">
-                        <li *ngFor="let materialGroup of form.controls.materialIds.controls; index as i"
-                            class="list-group-item list-group-item-dark">
-                            <app-purchase-material-selector [index]="i"
-                                                            [formGroup]="materialGroup"
-                                                            [isViewAction]="isViewAction"
-                                                            [isEditAction]="isEditAction"
-                                                            [isNewAction]="isNewAction"
-                                                            [canRemove]="form.controls.materialIds.length > 1"
-                                                            (onRemove)="removeMaterial($event)"></app-purchase-material-selector>
-                        </li>
-                    </ul>
-                </div>
-                <div class="col-12 p-2"
-                     *ngIf="!isViewAction && unit !== 'u'">
-                    <app-button type="secondary"
-                                [outline]="true"
-                                srcIcon="add.svg"
-                                text="Añadir otro material del pack"
-                                (onClick)="addMaterial()"></app-button>
-                </div>
-            </div>
-
-            <h2 class="mt-3">Cuánto</h2>
-            <div class="row">
-                <div class="col-4 p-2">
-                    <app-number-input [label]="quantityLabel"
-                                      [control]="form.controls.quantity"
-                                      messageWhenValueIsMissing="Escribe cuánto has comprado"
-                                      messageWhenWrongMinValue="Tiene que ser más de 0"
-                                      [readonly]="isViewAction">
-                        <app-button type="secondary"
-                                    [outline]="true"
-                                    srcIcon="calculator.svg"
-                                    [iconSize]="15"
-                                    title="Calcular los metros cuadrados con el largo y el ancho"
-                                    (onClick)="openSurfaceCalculator()"
-                                    *ngIf="unit === 'm2' && !isViewAction"></app-button>
-                    </app-number-input>
-                </div>
-                <div class="col-4 p-2"
-                     *ngIf="scaleOptions.length > 0">
-                    <app-select-input label="En"
-                                      [control]="form.controls.scale"
-                                      help="En qué viene lo que compraste: para un kit de 1,5 kg, pon 1,5 y «Kilogramos». No hace falta pasarlo a gramos: la app lo hace sola."
-                                      [values]="scaleOptions"
-                                      messageWhenValueIsMissing="Elige en qué está la cantidad"
-                                      [readonly]="isViewAction"></app-select-input>
-                </div>
-                <div class="col-4 p-2 d-flex align-items-end"
-                     *ngIf="!unit">
-                    <p class="text-secondary-light mb-2">Elige antes el material: según cómo se mida, la cantidad irá en gramos, litros, metros...</p>
-                </div>
-            </div>
-
-            <h2 class="mt-3">Cuánto te costó</h2>
-            <div class="row">
-                <div class="col-4 p-2">
-                    <app-number-input label="Lo que pagaste (€)"
-                                      [control]="form.controls.totalPrice"
-                                      help="Todo lo que pagaste por esta compra (sin los gastos de envío, si quieres que el coste de cada pieza no los cuente)."
-                                      messageWhenWrongMinValue="No puede ser negativo"
-                                      messageWhenValueIsMissing="Escribe lo que pagaste (0 si fue un regalo)"
-                                      [readonly]="isViewAction"></app-number-input>
-                </div>
-                <div class="col-8 p-2 d-flex align-items-end">
-                    <p class="mb-2"
-                       *ngIf="unitPriceText"
-                       data-testid="purchase-unit-price">Te sale a <strong>{{unitPriceText}}</strong></p>
-                </div>
-            </div>
-
-            <h2 class="mt-3">Dónde y cuándo</h2>
-            <div class="row">
-                <div class="col-4 p-2">
-                    <app-date-input label="Fecha"
-                                    [control]="form.controls.date"
-                                    messageWhenValueIsMissing="Elige el día de la compra"
-                                    [disabled]="isViewAction"></app-date-input>
-                </div>
-                <div class="col-4 p-2">
-                    <app-text-input label="Tienda"
-                                    [control]="form.controls.sellerName"
-                                    [readonly]="isViewAction"></app-text-input>
-                </div>
-                <div class="col-4 p-2">
-                    <app-text-input label="Web de la tienda"
-                                    [control]="form.controls.sellerUrl"
-                                    help="Si quieres, la dirección de la web, para volver a comprarlo."
-                                    [readonly]="isViewAction"></app-text-input>
-                </div>
-                <div class="col-12 p-2">
-                    <app-textarea-input label="Notas"
-                                        [control]="form.controls.description"
-                                        [readonly]="isViewAction"></app-textarea-input>
-                </div>
-                <div class="col-12 p-2">
-                    <app-check-input label="Sumar lo comprado a la cantidad que tienes"
-                                     [control]="form.controls.updateMaterialsQuantity"
-                                     [disabled]="isViewAction"></app-check-input>
-                    <app-check-input label="Usar este precio para calcular el coste de tus productos"
-                                     [control]="form.controls.updateMaterialsPrice"
-                                     [disabled]="isViewAction"></app-check-input>
-                    <p class="text-secondary-light mt-1 mb-0"
-                       *ngIf="!isViewAction">Déjalas marcadas casi siempre. Desmarca la primera si apuntas una compra antigua que ya estaba contada.</p>
-                </div>
-            </div>
-        </section>
-        <div class="ficha-buttons">
-            <ng-container *ngIf="isViewAction">
-                <app-button text="Editar"
-                            type="primary"
-                            (onClick)="edit()"></app-button>
-                <app-button text="Volver"
-                            type="secondary"
-                            (onClick)="back()"></app-button>
-            </ng-container>
-            <ng-container *ngIf="!isViewAction">
-                <app-button text="Guardar"
-                            type="primary"
-                            (onClick)="save(false)"></app-button>
-                <app-button *ngIf="isNewAction"
-                            text="Guardar y añadir otra"
-                            type="primary"
-                            [outline]="true"
-                            (onClick)="save(true)"></app-button>
-                <app-button text="Cancelar"
-                            type="secondary"
-                            (onClick)="back()"></app-button>
-            </ng-container>
+  help="purchases">
+  <form [formGroup]="form"
+    [class.ficha]="isViewAction">
+    <section>
+      <h2>Qué has comprado</h2>
+      @if (!isViewAction) {
+        <p class="text-secondary-light mb-1">
+          Elige el material. Si es un pack de varios materiales con la misma cantidad cada uno
+          (por ejemplo, 3 pigmentos de 10 g), añade los demás con «Añadir otro material del pack».
+        </p>
+      }
+      <div class="row"
+        formArrayName="materialIds">
+        <div class="col-12 p-2">
+          <ul class="list-group">
+            @for (materialGroup of form.controls.materialIds.controls; track materialGroup; let i = $index) {
+              <li
+                class="list-group-item list-group-item-dark">
+                <app-purchase-material-selector [index]="i"
+                  [formGroup]="materialGroup"
+                  [isViewAction]="isViewAction"
+                  [isEditAction]="isEditAction"
+                  [isNewAction]="isNewAction"
+                  [canRemove]="form.controls.materialIds.length > 1"
+                (onRemove)="removeMaterial($event)"></app-purchase-material-selector>
+              </li>
+            }
+          </ul>
         </div>
+        @if (!isViewAction && unit !== 'u') {
+          <div class="col-12 p-2">
+            <app-button type="secondary"
+              [outline]="true"
+              srcIcon="add.svg"
+              text="Añadir otro material del pack"
+            (onClick)="addMaterial()"></app-button>
+          </div>
+        }
+      </div>
+
+      <h2 class="mt-3">Cuánto</h2>
+      <div class="row">
+        <div class="col-4 p-2">
+          <app-number-input [label]="quantityLabel"
+            [control]="form.controls.quantity"
+            messageWhenValueIsMissing="Escribe cuánto has comprado"
+            messageWhenWrongMinValue="Tiene que ser más de 0"
+            [readonly]="isViewAction">
+            @if (unit === 'm2' && !isViewAction) {
+              <app-button type="secondary"
+                [outline]="true"
+                srcIcon="calculator.svg"
+                [iconSize]="15"
+                title="Calcular los metros cuadrados con el largo y el ancho"
+                (onClick)="openSurfaceCalculator()"
+              ></app-button>
+            }
+          </app-number-input>
+        </div>
+        @if (scaleOptions.length > 0) {
+          <div class="col-4 p-2">
+            <app-select-input label="En"
+              [control]="form.controls.scale"
+              help="En qué viene lo que compraste: para un kit de 1,5 kg, pon 1,5 y «Kilogramos». No hace falta pasarlo a gramos: la app lo hace sola."
+              [values]="scaleOptions"
+              messageWhenValueIsMissing="Elige en qué está la cantidad"
+            [readonly]="isViewAction"></app-select-input>
+          </div>
+        }
+        @if (!unit) {
+          <div class="col-4 p-2 d-flex align-items-end">
+            <p class="text-secondary-light mb-2">Elige antes el material: según cómo se mida, la cantidad irá en gramos, litros, metros...</p>
+          </div>
+        }
+      </div>
+
+      <h2 class="mt-3">Cuánto te costó</h2>
+      <div class="row">
+        <div class="col-4 p-2">
+          <app-number-input label="Lo que pagaste (€)"
+            [control]="form.controls.totalPrice"
+            help="Todo lo que pagaste por esta compra (sin los gastos de envío, si quieres que el coste de cada pieza no los cuente)."
+            messageWhenWrongMinValue="No puede ser negativo"
+            messageWhenValueIsMissing="Escribe lo que pagaste (0 si fue un regalo)"
+          [readonly]="isViewAction"></app-number-input>
+        </div>
+        <div class="col-8 p-2 d-flex align-items-end">
+          @if (unitPriceText) {
+            <p class="mb-2"
+              data-testid="purchase-unit-price">Te sale a <strong>{{unitPriceText}}</strong></p>
+            }
+          </div>
+        </div>
+
+        <h2 class="mt-3">Dónde y cuándo</h2>
+        <div class="row">
+          <div class="col-4 p-2">
+            <app-date-input label="Fecha"
+              [control]="form.controls.date"
+              messageWhenValueIsMissing="Elige el día de la compra"
+            [disabled]="isViewAction"></app-date-input>
+          </div>
+          <div class="col-4 p-2">
+            <app-text-input label="Tienda"
+              [control]="form.controls.sellerName"
+            [readonly]="isViewAction"></app-text-input>
+          </div>
+          <div class="col-4 p-2">
+            <app-text-input label="Web de la tienda"
+              [control]="form.controls.sellerUrl"
+              help="Si quieres, la dirección de la web, para volver a comprarlo."
+            [readonly]="isViewAction"></app-text-input>
+          </div>
+          <div class="col-12 p-2">
+            <app-textarea-input label="Notas"
+              [control]="form.controls.description"
+            [readonly]="isViewAction"></app-textarea-input>
+          </div>
+          <div class="col-12 p-2">
+            <app-check-input label="Sumar lo comprado a la cantidad que tienes"
+              [control]="form.controls.updateMaterialsQuantity"
+            [disabled]="isViewAction"></app-check-input>
+            <app-check-input label="Usar este precio para calcular el coste de tus productos"
+              [control]="form.controls.updateMaterialsPrice"
+            [disabled]="isViewAction"></app-check-input>
+            @if (!isViewAction) {
+              <p class="text-secondary-light mt-1 mb-0"
+              >Déjalas marcadas casi siempre. Desmarca la primera si apuntas una compra antigua que ya estaba contada.</p>
+            }
+          </div>
+        </div>
+      </section>
+      <div class="ficha-buttons">
+        @if (isViewAction) {
+          <app-button text="Editar"
+            type="primary"
+          (onClick)="edit()"></app-button>
+          <app-button text="Volver"
+            type="secondary"
+          (onClick)="back()"></app-button>
+        }
+        @if (!isViewAction) {
+          <app-button text="Guardar"
+            type="primary"
+          (onClick)="save(false)"></app-button>
+          @if (isNewAction) {
+            <app-button
+              text="Guardar y añadir otra"
+              type="primary"
+              [outline]="true"
+            (onClick)="save(true)"></app-button>
+          }
+          <app-button text="Cancelar"
+            type="secondary"
+          (onClick)="back()"></app-button>
+        }
+      </div>
     </form>
-</app-page>
-<app-surface-calculator #surfaceCalculatorModal></app-surface-calculator>
+  </app-page>
+  <app-surface-calculator #surfaceCalculatorModal></app-surface-calculator>

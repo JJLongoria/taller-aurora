@@ -2,7 +2,7 @@ import { Injectable } from '@angular/core';
 import { IpcService } from './ipc.service';
 import { NotificationService } from './notification.service';
 
-export type BackupReason = 'auto' | 'manual' | 'antes-de-restaurar' | 'antes-de-importar';
+export type BackupReason = 'auto' | 'manual' | 'antes-de-restaurar' | 'antes-de-importar' | 'antes-de-actualizar';
 
 export interface BackupInfo {
   id: string;
@@ -21,7 +21,18 @@ export interface MigrationReport {
   skipped: string[];
 }
 
+/** Actualizaciones automáticas (solo con la app instalada; ver electron/updates.js). */
+export interface UpdateStatus {
+  state: 'idle' | 'downloading' | 'downloaded';
+  /** La versión nueva, si se está descargando o ya está lista para instalarse al cerrar. */
+  version?: string;
+}
+
 export interface DataInfo {
+  /** Versión de la app (la de package.json). */
+  version: string;
+  /** Sin valor si la app no busca actualizaciones (en desarrollo y en las pruebas). */
+  update?: UpdateStatus;
   /** true si ya hay algún dato guardado. */
   hasData: boolean;
   root: string;
@@ -37,6 +48,7 @@ export const BACKUP_REASON_LABELS: Record<BackupReason, string> = {
   'manual': 'Hecha por ti',
   'antes-de-restaurar': 'Guardada antes de restaurar otra copia',
   'antes-de-importar': 'Guardada antes de traer los datos de la versión antigua',
+  'antes-de-actualizar': 'Guardada antes de instalar una versión nueva de la app',
 };
 
 export interface ImportResult {
