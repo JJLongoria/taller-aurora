@@ -421,6 +421,8 @@ function toForwardSlashes(p) {
 
 module.exports = {
 	COLLECTIONS,
+	DATA_FILES,
+	LEGACY_README,
 	APP_FOLDER_NAME,
 	DATABASE_FILE,
 	BACKUP_REASONS,

@@ -109,6 +109,25 @@ class Store {
 	}
 
 	/**
+	 * Las fotos que se guardan con su ruta completa: de versiones anteriores, cuando la foto no estaba en la
+	 * carpeta de fotos al traer los datos (ver `normalizeImagePaths`). Antes de quitar la versión antigua se
+	 * comprueba que ninguna esté en su carpeta. Lanza DataReadError si alguna lista no se puede leer.
+	 * @returns {string[]}
+	 */
+	externalImages() {
+		/** @type {string[]} */
+		const found = [];
+		/** @param {any} item */
+		const visit = (item) => {
+			if (!item || typeof item !== 'object') return;
+			if (typeof item.image === 'string' && item.image && !storage.isImageName(item.image)) found.push(item.image);
+			if (Array.isArray(item.variants)) item.variants.forEach(visit);
+		};
+		for (const collection of DATA_COLLECTIONS) this.load(collection).forEach(visit);
+		return found;
+	}
+
+	/**
 	 * @param {string} materialId
 	 * @param {{ limit?: number }} [options]
 	 */

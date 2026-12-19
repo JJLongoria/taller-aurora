@@ -41,6 +41,8 @@ export interface DataInfo {
   migration?: MigrationReport;
   autoBackup?: BackupInfo;
   errors: string[];
+  /** Si en esta sesión se ha quitado la versión antigua: dónde se guarda la copia de sus datos. */
+  oldAppCopies?: string;
 }
 
 export const BACKUP_REASON_LABELS: Record<BackupReason, string> = {
@@ -128,8 +130,7 @@ export class BackupService {
       await this.notificationService.alert({
         title: '¡Tus datos ahora están en un sitio fijo!',
         message: `He traído tus datos desde «${info.migration.from}» a «${info.dataDir}». `
-          + 'A partir de ahora se guardan siempre ahí, y cada vez que abras la app se hace una copia de seguridad. '
-          + 'La carpeta antigua no se ha borrado.',
+          + 'A partir de ahora se guardan siempre ahí, y cada vez que abras la app se hace una copia de seguridad.',
         danger: false,
         acceptLabel: 'Entendido',
       })?.catch(() => undefined);

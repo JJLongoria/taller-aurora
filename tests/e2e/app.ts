@@ -1,4 +1,5 @@
 import { _electron as electron, ElectronApplication, expect, Locator, Page } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -40,6 +41,34 @@ export function removeSandbox(sandbox: Sandbox) {
 /** Pone datos antiguos en `<cwd>/data`, como los dejaba la versión anterior de la app. */
 export function seedLegacyData(sandbox: Sandbox) {
   fs.cpSync(LEGACY_FIXTURES, path.join(sandbox.cwd, 'data'), { recursive: true });
+}
+
+/** Como la hacía electron-packager: la carpeta que se copió a mano al ordenador de tu madre, y su .exe. */
+export const OLD_APP_FOLDER = 'El Taller de Aurora - Gestion-win32-x64';
+export const OLD_APP_EXE = 'El Taller de Aurora - Gestion.exe';
+
+/**
+ * Pone la versión antigua de la app (un .exe de mentira, su package.json «epoxy» y sus datos en `data`)
+ * en `<sandbox>/Programas`, con un acceso directo de verdad en `<sandbox>/Escritorio` que arranca en su carpeta.
+ * La app solo la busca ahí si se lanza con `env: { TALLER_VERSION_ANTIGUA_EN: desktop }`.
+ *
+ * `appDir` es la ruta de verdad, la que da el acceso directo y la que enseña la app. En GitHub la carpeta
+ * temporal tiene un nombre corto (`C:\Users\RUNNER~1\...`), y Windows devuelve el largo (`runneradmin`).
+ */
+export function seedOldApp(sandbox: Sandbox): { appDir: string; desktop: string; shortcut: string } {
+  fs.mkdirSync(path.join(sandbox.dir, 'Programas', OLD_APP_FOLDER, 'resources', 'app'), { recursive: true });
+  const appDir = fs.realpathSync.native(path.join(sandbox.dir, 'Programas', OLD_APP_FOLDER));
+  fs.writeFileSync(path.join(appDir, 'resources', 'app', 'package.json'), JSON.stringify({ name: 'epoxy', version: '0.0.1' }));
+  fs.writeFileSync(path.join(appDir, OLD_APP_EXE), 'MZ');
+  fs.cpSync(LEGACY_FIXTURES, path.join(appDir, 'data'), { recursive: true });
+  const desktop = path.join(sandbox.dir, 'Escritorio');
+  fs.mkdirSync(desktop, { recursive: true });
+  const shortcut = path.join(desktop, 'El Taller de Aurora.lnk');
+  // Las rutas van en variables de entorno: así no hay que escaparlas dentro del comando.
+  execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
+    '$s = (New-Object -ComObject WScript.Shell).CreateShortcut($env:LNK); $s.TargetPath = $env:TARGET; $s.WorkingDirectory = $env:START_IN; $s.Save()'],
+  { env: { ...process.env, LNK: shortcut, TARGET: path.join(appDir, OLD_APP_EXE), START_IN: appDir } });
+  return { appDir, desktop, shortcut };
 }
 
 /**

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { answerNextFolderDialog, createSandbox, goTo, launchApp, LEGACY_FIXTURES, readList, readPreviousVersionFile, removeSandbox, rowAction, Sandbox, seedData, seedLegacyData, expectNoAppErrors, seedDemoData, allowAppErrors, clickNew, numberInput } from './app';
+import { answerNextFolderDialog, createSandbox, goTo, launchApp, LEGACY_FIXTURES, readList, readPreviousVersionFile, removeSandbox, rowAction, Sandbox, seedData, seedLegacyData, expectNoAppErrors, seedDemoData, allowAppErrors, clickNew, numberInput, seedOldApp, OLD_APP_FOLDER } from './app';
 import { DEMO } from '../fixtures/demo-data';
 
 const MATERIALS = [
@@ -169,6 +169,39 @@ test('se pueden traer a mano los datos de la versión antigua eligiendo la carpe
     await expect(page.locator('app-datatable tbody tr', { hasText: 'yresdfsdf' })).toBeVisible();
     // Lo que había antes se guardó en una copia.
     expect(fs.readdirSync(sandbox.backups).filter((d) => d.endsWith('_antes-de-importar'))).toHaveLength(1);
+  } finally {
+    await app.close();
+  }
+});
+
+test('encuentra la versión antigua por su acceso directo, trae sus datos y después la quita y avisa', async () => {
+  const { appDir, desktop, shortcut } = seedOldApp(sandbox);
+  const { app, page } = await launchApp(sandbox, { env: { TALLER_VERSION_ANTIGUA_EN: desktop } });
+  try {
+    // No estaba en ninguno de los sitios donde se buscan los datos: se encuentran por el acceso directo.
+    await expect(page.getByText('¡Tus datos ahora están en un sitio fijo!')).toBeVisible();
+    await expect(page.locator('.modal-dialog')).toContainText(path.join(appDir, 'data'));
+    await page.getByRole('button', { name: 'Entendido' }).click();
+    expect(readList(sandbox, 'materials')).toHaveLength(4);
+
+    // Unos segundos después, como ya no hace falta, se quita (en las pruebas, a una papelera de mentira).
+    const notice = page.locator('ngb-toast', { hasText: 'He quitado la versión antigua de la app' });
+    await expect(notice).toBeVisible({ timeout: 15_000 });
+    await expect(notice).toContainText('la he dejado en la Papelera');
+    expect(fs.existsSync(appDir)).toBe(false);
+    expect(fs.existsSync(shortcut)).toBe(false);
+    const trash = path.join(sandbox.root, 'papelera-de-prueba');
+    expect(fs.readdirSync(trash).sort()).toEqual([`1-${OLD_APP_FOLDER}`, '2-El Taller de Aurora.lnk']);
+    // Antes, una copia de sus datos.
+    const copy = path.join(sandbox.data, 'app-antigua', OLD_APP_FOLDER);
+    expect(fs.existsSync(path.join(copy, 'data', 'materials.json'))).toBe(true);
+    expect(fs.readFileSync(path.join(copy, 'LEEME.txt'), 'utf8')).toContain(appDir);
+
+    await goTo(page, 'Copias');
+    const section = page.getByTestId('old-version');
+    await expect(section).toContainText('la he llevado a la Papelera');
+    await expect(section).toContainText(path.join(sandbox.data, 'app-antigua'));
+    await expect(section).not.toContainText('no se ha borrado');
   } finally {
     await app.close();
   }

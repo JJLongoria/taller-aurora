@@ -7,6 +7,7 @@ const { pathToFileURL } = require('url');
 const storage = require('./electron/storage');
 const { Store } = require('./electron/store');
 const { startUpdates, updatesEnabled } = require('./electron/updates');
+const legacyApp = require('./electron/legacy-app');
 // Se carga siempre, aunque solo se use con la app instalada: si faltara en el paquete, la app no arrancaría
 // y lo detectaría la prueba del paquete (tests/paquete/).
 const electronUpdater = require('electron-updater');
@@ -17,6 +18,8 @@ const MIN_WIDTH = 1024;
 const MIN_HEIGHT = 640;
 const IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'bmp', 'gif', 'webp', 'svg'];
 const INDEX_HTML = path.join(__dirname, 'dist', 'index.html');
+/** Cuánto se espera, tras abrir la ventana, para buscar la versión antigua y quitarla: no hay prisa. */
+const LEGACY_APP_DELAY_MS = 3000;
 /** Las fotos se muestran con direcciones `taller-imagen://imagenes/<nombre>` (ver `imageSrc` en el renderer). */
 const IMAGE_SCHEME = 'taller-imagen';
 
@@ -42,6 +45,13 @@ let store;
 let startup = { migration: undefined, autoBackup: undefined, errors: [] };
 /** @type {ReturnType<typeof startUpdates> | undefined} solo con la app instalada */
 let updates;
+/**
+ * Lo que se ha hecho con la versión antigua (ver electron/legacy-app.js), cuando termina.
+ * @type {Promise<import('./electron/legacy-app').CleanupReport | undefined> | undefined}
+ */
+let legacyCleanup;
+/** @type {import('./electron/legacy-app').CleanupReport | undefined} */
+let legacyReport;
 
 // Con dos ventanas abiertas a la vez, cada una guardaría encima de lo que hace la otra.
 // (Las pruebas usan TALLER_DATA_DIR y abren la app varias veces, una tras otra.)
@@ -66,6 +76,7 @@ if (!process.env.TALLER_DATA_DIR && !app.requestSingleInstanceLock()) {
 		registerHandlers();
 		createWindow();
 		startUpdatesIfEnabled();
+		startLegacyCleanup();
 	});
 }
 
@@ -127,15 +138,102 @@ function legacyCandidates() {
 		path.join(path.dirname(process.execPath), 'data'),
 		path.join(process.cwd(), 'data'),
 	];
+	// Donde arrancaba la versión antigua según sus accesos directos: puede estar en cualquier carpeta.
+	const places = legacyAppPlaces();
+	if (places) {
+		try {
+			candidates.push(...legacyApp.legacyDataDirs(legacySearch(places)));
+		} catch (error) {
+			log('No se ha podido buscar la versión antigua por sus accesos directos:', error);
+		}
+	}
 	// La versión nueva puede estar en otra carpeta que la antigua: se buscan sus datos en los sitios habituales.
 	// Solo con la app instalada y sin TALLER_DATA_DIR, para no recorrer el disco en desarrollo ni en los tests.
 	if (app.isPackaged && !process.env.TALLER_DATA_DIR) {
-		const bases = ['desktop', 'downloads', 'documents', 'home'].map((name) => {
-			try { return app.getPath(name); } catch { return ''; }
-		});
+		const bases = ['desktop', 'downloads', 'documents', 'home'].map(appPath);
 		candidates.push(...storage.findDataFolders(bases, { maxDepth: 3 }));
 	}
 	return candidates;
+}
+
+/**
+ * Dónde se busca la versión antigua (ver electron/legacy-app.js): sus accesos directos en el Escritorio y en el
+ * menú Inicio, y carpetas en el Escritorio, Descargas, Documentos y la carpeta personal.
+ * Solo con la app instalada y sin TALLER_DATA_DIR. Las pruebas le dicen dónde buscar con TALLER_VERSION_ANTIGUA_EN.
+ * @returns {{ shortcutDirs: string[], searchDirs: string[] } | undefined}
+ */
+function legacyAppPlaces() {
+	const testDir = process.env.TALLER_VERSION_ANTIGUA_EN;
+	if (testDir) {
+		return { shortcutDirs: [testDir], searchDirs: [testDir] };
+	}
+	if (!app.isPackaged || process.env.TALLER_DATA_DIR) {
+		return undefined;
+	}
+	const appData = appPath('appData');
+	return {
+		shortcutDirs: [appPath('desktop'), appData && path.join(appData, 'Microsoft', 'Windows', 'Start Menu', 'Programs')],
+		searchDirs: ['desktop', 'downloads', 'documents', 'home'].map(appPath),
+	};
+}
+
+/** @param {{ shortcutDirs: string[], searchDirs: string[] }} places */
+function legacySearch(places) {
+	return {
+		shortcutDirs: places.shortcutDirs.filter(Boolean),
+		searchDirs: places.searchDirs.filter(Boolean),
+		// La app nueva y sus datos no se tocan nunca.
+		protectedDirs: [path.dirname(process.execPath), __dirname, paths.root],
+		readShortcut: (/** @type {string} */ file) => shell.readShortcutLink(file),
+	};
+}
+
+/**
+ * Busca la versión antigua y, si es seguro, la lleva a la Papelera (después de copiar sus datos a
+ * `datos/app-antigua`). La ventana pregunta por el resultado con `legacyAppRemoved` para avisar.
+ */
+function startLegacyCleanup() {
+	const places = legacyAppPlaces();
+	if (!places) {
+		return;
+	}
+	legacyCleanup = new Promise((resolve) => setTimeout(resolve, LEGACY_APP_DELAY_MS))
+		.then(() => legacyApp.removeLegacyApps({
+			...legacySearch(places),
+			copyDir: path.join(paths.data, legacyApp.OLD_APP_COPY_FOLDER),
+			trash: process.env.TALLER_VERSION_ANTIGUA_EN ? moveToTestTrash : (/** @type {string} */ file) => shell.trashItem(file),
+			filesInUse: () => store.externalImages(),
+			log,
+		}))
+		.then((report) => {
+			legacyReport = report;
+			log('Versión antigua:', report);
+			return report;
+		})
+		.catch((error) => {
+			log('No se ha podido quitar la versión antigua:', error);
+			return undefined;
+		});
+}
+
+/**
+ * Solo en las pruebas (TALLER_VERSION_ANTIGUA_EN): en vez de a la Papelera de Windows, a `papelera-de-prueba`
+ * dentro de la carpeta de datos.
+ * @param {string} file
+ */
+async function moveToTestTrash(file) {
+	const dir = path.join(paths.root, 'papelera-de-prueba');
+	fs.mkdirSync(dir, { recursive: true });
+	fs.renameSync(file, path.join(dir, `${fs.readdirSync(dir).length + 1}-${path.basename(file)}`));
+}
+
+/** @param {string} name */
+function appPath(name) {
+	try {
+		return app.getPath(/** @type {any} */ (name));
+	} catch {
+		return '';
+	}
 }
 
 function createWindow() {
@@ -257,7 +355,16 @@ function registerHandlers() {
 		migration: startup.migration,
 		autoBackup: startup.autoBackup,
 		errors: startup.errors,
+		oldAppCopies: legacyReport?.removed.length ? path.join(paths.data, legacyApp.OLD_APP_COPY_FOLDER) : undefined,
 	}));
+	// Al arrancar, la ventana pregunta si se ha quitado la versión antigua, para avisar. Espera a que se sepa,
+	// y solo responde a la primera pregunta: si la ventana se vuelve a cargar, no se repite el aviso.
+	ipcMain.handle('legacyAppRemoved', async () => {
+		const pending = legacyCleanup;
+		legacyCleanup = undefined;
+		const report = await pending;
+		return report?.removed.length ?? 0;
+	});
 	ipcMain.handle('openDataFolder', () => shell.openPath(paths.root));
 
 	// Copias de seguridad
