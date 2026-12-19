@@ -87,17 +87,23 @@ La configuración está en `electron-builder.yml` ([decisión 0009](decisiones/0
 
 Como no se puede revisar su ordenador antes, la app busca sola los datos antiguos y, si no los encuentra, ella puede traerlos con un botón.
 
-1. Hazle llegar el instalador: el enlace al fichero `Instalar-El-Taller-de-Aurora-<versión>.exe` de la versión en GitHub (Releases), o el fichero por correo o en un pendrive. **No hace falta que borre la versión antigua.**
+1. Hazle llegar el instalador: el enlace al fichero `Instalar-El-Taller-de-Aurora-<versión>.exe` de la versión en GitHub (Releases), o el fichero por correo o en un pendrive. **No hace falta que borre la versión antigua:** la app la quita sola (paso 7). Eso sí, que la cierre antes de instalar.
 2. Que lo abra con doble clic. Como el instalador no está firmado, Windows avisa con «Windows protegió su PC»: tiene que pulsar **Más información** y después **Ejecutar de todas formas**. Si al descargarlo el navegador dice que no se descarga con frecuencia, hay que elegir **Conservar**. Solo pasa en la primera instalación: las versiones nuevas las descarga la propia app.
 3. Se instala en unos segundos, sin preguntar nada, y se abre. Deja un acceso directo **El Taller de Aurora** en el escritorio y en el menú Inicio.
 4. La primera vez, si todavía no tiene datos guardados, la app busca una carpeta `data` de la versión antigua (con `materials.json` y similares) en el Escritorio, Descargas, Documentos y la carpeta personal, hasta 3 niveles por debajo, sin entrar en carpetas del sistema ni ocultas.
 
-   Si encuentra varias, elige la que tiene cambios más recientes. Copia los datos y las fotos, avisa con un mensaje y hace una copia de seguridad. La carpeta antigua no se borra: se queda con un fichero `LEEME`.
+   También mira dónde arrancaba la versión antigua según sus accesos directos del Escritorio y del menú Inicio, así que la encuentra aunque esté en otra carpeta.
+
+   Si encuentra varias, elige la que tiene cambios más recientes. Copia los datos y las fotos, avisa con un mensaje y hace una copia de seguridad. La carpeta antigua se queda con un fichero `LEEME`.
 5. Si no encontró nada (o encontró una que no era), en **Copias → «¿Usabas la versión antigua de la app?» → «Traer los datos de la versión antigua...»** se elige la carpeta del programa antiguo o su carpeta `data`. Antes de traerlos se hace una copia de seguridad de lo que hubiera, para poder deshacerlo restaurándola.
 6. Pídele que te diga qué pone en **Copias**: «Dónde están tus datos» y, abajo del todo, «Versión de la app». Y que mire si ve sus materiales y productos.
-7. Cuando esté todo, que borre el acceso directo de la versión antigua, para no abrirla sin querer y apuntar cosas en ella.
+7. Unos segundos después de abrirse, la app quita sola la versión antigua, para que no la abra sin querer y apunte cosas en ella ([decisión 0011](decisiones/0011-quitar-la-version-antigua.md), `electron/legacy-app.js`). La reconoce por su `package.json` («epoxy»), y solo la quita si sus datos ya se trajeron, no se ha usado después, no está abierta y la app nueva no muestra fotos de su carpeta.
+   - Antes copia su carpeta `data` a `datos\app-antigua`. Después manda a la Papelera la carpeta y sus accesos directos del Escritorio y del menú Inicio.
+   - Le avisa: «He quitado la versión antigua de la app». En Copias, «Tus datos de la versión antigua» dice dónde está la copia.
+   - Si no se puede, la deja como está y lo intenta la próxima vez que abra la app. Si sigue viendo el icono viejo, mira el paso 6 con ella: puede que tuviera datos que no se trajeron.
+   - Un icono anclado a la barra de tareas no se quita. Si lo pulsa, Windows dice que ya no está y ofrece quitarlo: que diga que sí.
 
-La búsqueda automática solo se hace con la app empaquetada y sin `TALLER_DATA_DIR`, para no recorrer tu disco en desarrollo ni en los tests.
+La búsqueda automática de los datos y de la versión antigua solo se hace con la app empaquetada y sin `TALLER_DATA_DIR`, para no recorrer tu disco en desarrollo ni en los tests. Ojo: con la app instalada en tu ordenador, también manda a la Papelera las copias empaquetadas de la versión antigua que tengas en el Escritorio, Descargas o Documentos (si sus datos ya se trajeron).
 
 ## Cómo le llegan las versiones nuevas
 
@@ -168,5 +174,6 @@ En tu ordenador se instala igual que en el suyo, y usa tu `Documentos\El Taller 
 
 ## Si algo va mal
 
+- **Falta algo de la versión antigua:** la carpeta del programa antiguo está en la Papelera (se recupera con clic derecho → Restaurar), y una copia de su carpeta `data` en `Documentos\El Taller de Aurora\datos\app-antigua`. Desde Copias → «Traer los datos de la versión antigua...» se pueden traer otra vez, eligiendo esa carpeta.
 - **No le llega una versión nueva:** que mire en Copias qué versión pone. Si sigue en la antigua, mándale el instalador nuevo: instalarlo encima conserva sus datos.
 - **Una versión nueva estropeó algo:** sube el arreglo a `main` y se publica otra con un número mayor (la app nunca vuelve a una versión anterior). Si estropeó datos, en Copias está la copia «Guardada antes de instalar una versión nueva de la app».

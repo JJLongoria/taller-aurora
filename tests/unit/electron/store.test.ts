@@ -91,6 +91,17 @@ describe('al arrancar', () => {
     expect(fs.readdirSync(legacy).some((f) => f.startsWith('LEEME'))).toBe(true);
   });
 
+  it('sabe qué fotos se han quedado con su ruta completa (no estaban en la carpeta de fotos)', () => {
+    const legacy = copyFixtures();
+    openStore().start({ legacyCandidates: () => [legacy] });
+
+    const images = store.externalImages();
+
+    expect(images).toContain('D:/Workspace/Electron/epoxy/data/images/6b872e25-b281-42dd-acdb-0b9a8b8db01a.jpg');
+    expect(images.every((image: string) => image.includes('/') || image.includes('\\'))).toBe(true);
+    expect(images).not.toContain('ac4ac05d-075c-47db-8c51-314d73de260b.jpg');
+  });
+
   it('un fichero dañado se guarda tal cual, su lista queda bloqueada y se indica en el informe', () => {
     writeJson({ 'materials.json': [{ id: 'm' }], 'sales.json': '[{"roto"' });
 
@@ -98,6 +109,7 @@ describe('al arrancar', () => {
 
     expect(report.migration.skipped).toEqual(['sales.json']);
     expect(() => store.load('sales')).toThrow(/sales.json/);
+    expect(() => store.externalImages()).toThrow(/sales.json/);
     expect(() => save({ sales: { upsert: [{ id: 'v' }] } })).toThrow();
     expect(store.load('materials')).toEqual([{ id: 'm' }]);
     expect(fs.readFileSync(path.join(paths.previousVersion, 'sales.json'), 'utf8')).toBe('[{"roto"');

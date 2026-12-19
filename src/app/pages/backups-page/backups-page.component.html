@@ -18,13 +18,23 @@
           type="secondary"
         (onClick)="openDataFolder()"></app-button>
       </section>
-      @if (info?.migration?.kind === 'legacy') {
-        <section class="backup-section">
+      @if (info?.migration?.kind === 'legacy' || info?.oldAppCopies) {
+        <section class="backup-section" data-testid="old-version">
           <h2>Tus datos de la versión antigua</h2>
-          <p>
-            Al abrir esta versión por primera vez traje tus datos desde <span class="data-path-inline">{{info?.migration?.from}}</span>.
-            Esa carpeta no se ha borrado.
-          </p>
+          @if (info?.migration?.kind === 'legacy') {
+            <p>
+              Al abrir esta versión por primera vez traje tus datos desde <span class="data-path-inline">{{info?.migration?.from}}</span>.
+              @if (!info?.oldAppCopies) {
+                Esa carpeta no se ha borrado.
+              }
+            </p>
+          }
+          @if (info?.oldAppCopies) {
+            <p>
+              La versión antigua de la app ya no hacía falta, así que la he llevado a la Papelera.
+              Por si acaso, he guardado una copia de sus datos en <span class="data-path-inline">{{info?.oldAppCopies}}</span>.
+            </p>
+          }
         </section>
       }
       <section class="backup-section">

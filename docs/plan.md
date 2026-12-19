@@ -196,7 +196,7 @@ Fallo encontrado de paso: con datos de la versión antigua, una herramienta que 
 
 ## Clientes con más datos
 
-En la rama `improve_customers`. Al fusionarla en `main` será la 1.0.1, la versión con la que se prueba la actualización de verdad (abajo).
+Fusionada en `main` y publicada como la 1.0.1. Con ella se probó la actualización de verdad: le llegó sola a la 1.0.0 instalada en tu ordenador.
 
 - [x] Datos nuevos en la ficha del cliente, todos opcionales:
   - particular o tienda, y NIF o CIF;
@@ -219,9 +219,29 @@ En la rama `improve_customers`. Al fusionarla en `main` será la 1.0.1, la versi
 - [x] Las reglas (cumpleaños, provincia, Instagram, NIF, resumen y búsqueda) están en `src/libs/domain/clients.ts`, con tests. También hay E2E nuevos de la ficha, del resumen y del inicio. La ayuda de Clientes y sus capturas están al día.
 - Fallo encontrado de paso: en los desplegables, la opción vacía (`firstValueLabel`) no funcionaba. El campo saltaba a la primera opción y, sin valor, salía en blanco. No la usaba nadie todavía; ahora sí, y funciona.
 
+## Quitar la versión antigua
+
+En la rama `delete_old_app` ([decisión 0011](decisiones/0011-quitar-la-version-antigua.md)). A tu madre le diste la versión antigua copiando la carpeta, con un acceso directo. Al instalar la nueva tendría las dos, y podría seguir abriendo la vieja por costumbre.
+
+- [x] La app nueva busca la versión antigua (`electron/legacy-app.js`):
+  - por los accesos directos del Escritorio y del menú Inicio;
+  - y en carpetas del Escritorio, Descargas, Documentos y la carpeta personal.
+
+  La reconoce por su `package.json` («epoxy») y nunca toca su propia carpeta ni la de los datos.
+- [x] Solo la quita si es seguro:
+  - sus datos ya se trajeron (tienen el `LEEME`) y no han cambiado después;
+  - no está abierta;
+  - la app nueva no muestra fotos de su carpeta.
+
+  Si no, la deja y lo intenta la próxima vez.
+- [x] Antes copia su carpeta `data` a `datos\app-antigua`. Después manda a la Papelera la carpeta, sus accesos directos y los accesos directos rotos a ella.
+- [x] Avisa a tu madre con un mensaje. En Copias se dice dónde está la copia de sus datos, y ya no dice «Esa carpeta no se ha borrado» cuando sí se ha quitado.
+- [x] Al traer los datos la primera vez, también se mira dónde arrancaba la versión antigua según sus accesos directos. Así se encuentran aunque estuviera en una carpeta rara.
+- [x] Tests unitarios (`tests/unit/electron/legacy-app.test.ts`) y una prueba E2E con un acceso directo de verdad, que comprueba todo junto: encuentra la versión antigua, trae sus datos, la quita y avisa.
+
 ## Entrega
 
-- [ ] Probar una actualización de verdad en tu ordenador: con la 1.0.0 instalada, fusionar «Clientes con más datos» para que se publique la 1.0.1, y comprobar que llega sola ([desarrollo.md](desarrollo.md#antes-de-dársela-prueba-una-actualización-de-verdad)).
+- [x] Probar una actualización de verdad en tu ordenador: con la 1.0.0 instalada, fusionar «Clientes con más datos» para que se publique la 1.0.1, y comprobar que llega sola ([desarrollo.md](desarrollo.md#antes-de-dársela-prueba-una-actualización-de-verdad)).
 - [ ] Dársela a tu madre ([desarrollo.md](desarrollo.md#primera-instalación-en-el-ordenador-de-tu-madre)) y comprobar con ella, en Copias, que ve sus datos y su versión.
 
 ## Fuera de alcance por ahora

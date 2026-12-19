@@ -33,3 +33,4 @@ Qué cambia, qué se gana y qué se pierde.
 | [0008](0008-fichas-ventanas-y-ayuda.md) | Fichas que avisan, una ventana cada vez y una ayuda enlazada desde cada pantalla, con capturas hechas solas | aceptada |
 | [0009](0009-instalador-y-actualizaciones.md) | Instalador de Windows de un clic y actualizaciones automáticas desde GitHub, que se instalan al cerrar la app | aceptada; publicar, cambiado en 0010 |
 | [0010](0010-integracion-y-publicacion-continuas.md) | Pruebas en cada pull request y publicación automática de cada cambio que llega a `main`, con el número de versión puesto solo | aceptada |
+| [0011](0011-quitar-la-version-antigua.md) | La app quita sola la versión antigua (a la Papelera, con una copia de sus datos) cuando sus datos ya se han traído y no se ha usado después | aceptada |
