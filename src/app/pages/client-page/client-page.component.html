@@ -17,59 +17,221 @@
           [readonly]="isViewAction"></app-text-input>
         </div>
         <div class="col-6 p-2">
-          <app-text-input label="Teléfono"
-            [control]="form.controls.phone"
-          [readonly]="isViewAction"></app-text-input>
+          <app-select-input label="Particular o tienda"
+            [control]="form.controls.kind"
+            [values]="kinds"
+          [readonly]="isViewAction"></app-select-input>
         </div>
         <div class="col-6 p-2">
-          <app-text-input label="Email"
-            [control]="form.controls.email"
+          <app-text-input label="NIF o CIF"
+            [control]="form.controls.taxId"
+            help="Por si te pide factura."
           [readonly]="isViewAction"></app-text-input>
-        </div>
-        <div class="col-12 p-2">
-          <app-text-input label="Dirección"
-            [control]="form.controls.address"
-            help="Para los envíos."
-          [readonly]="isViewAction"></app-text-input>
-        </div>
-        <div class="col-12 p-2">
-          <app-textarea-input label="Notas"
-            [control]="form.controls.notes"
-            help="Lo que quieras recordar: lo que le gusta, si tiene alergia a algún metal, su talla de anillo..."
-          [readonly]="isViewAction"></app-textarea-input>
         </div>
       </div>
-      @if (!isNewAction) {
-        <div
-          class="row">
-          <div class="col-12 mt-4 d-flex align-items-center gap-3">
-            <h2 class="mb-0">Sus encargos</h2>
-            <app-button text="Nuevo encargo"
-              type="primary"
-              [outline]="true"
-            (onClick)="newOrder()"></app-button>
-          </div>
-          @if (orders.length > 0) {
-            <div class="col-12"
-              style="max-height: 300px;">
-              @if (!loadingOrders) {
-                <app-datatable [data]="orders"
-                  [columns]="columns"
-                ></app-datatable>
-              }
-              @if (loadingOrders) {
-                <app-spinner></app-spinner>
-              }
-            </div>
-          }
-          @if (orders.length == 0) {
-            <div class="col-12 text-align-center">
-              Todavía no te ha hecho ningún encargo.
-            </div>
-          }
-        </div>
-      }
     </section>
+
+    @if (hasAny('phone', 'otherPhone', 'email', 'instagram')) {
+      <section class="client-section"
+        data-testid="client-contact">
+        <h2 class="client-section-title">Contacto</h2>
+        <div class="row">
+          <div class="col-6 p-2">
+            <app-text-input label="Teléfono"
+              [control]="form.controls.phone"
+            [readonly]="isViewAction"></app-text-input>
+          </div>
+          <div class="col-6 p-2">
+            <app-text-input label="Otro teléfono"
+              [control]="form.controls.otherPhone"
+              help="El fijo de su tienda, el de casa..."
+            [readonly]="isViewAction"></app-text-input>
+          </div>
+          <div class="col-6 p-2">
+            <app-text-input label="Email"
+              [control]="form.controls.email"
+            [readonly]="isViewAction"></app-text-input>
+          </div>
+          <div class="col-6 p-2">
+            <app-text-input label="Instagram"
+              [control]="form.controls.instagram"
+              placeholder="@usuario"
+              help="Su usuario, con o sin @. También vale copiar aquí el enlace a su perfil."
+              messageWhenWrongPattern="Escribe solo su usuario, por ejemplo @tallerdeaurora"
+              [readonly]="isViewAction">
+              @if (isViewAction && instagramLink) {
+                <a class="btn btn-outline-light"
+                  data-testid="instagram-link"
+                  [href]="instagramLink"
+                  target="_blank"
+                rel="noopener">Ver su Instagram</a>
+              }
+            </app-text-input>
+          </div>
+        </div>
+      </section>
+    }
+
+    @if (hasAny('address', 'postalCode', 'city', 'province')) {
+      <section class="client-section"
+        data-testid="client-address">
+        <h2 class="client-section-title">Dirección para envíos</h2>
+        <div class="row">
+          <div class="col-12 p-2">
+            <app-text-input label="Calle, número y piso"
+              [control]="form.controls.address"
+            [readonly]="isViewAction"></app-text-input>
+          </div>
+          <div class="col-3 p-2">
+            <app-text-input label="Código postal"
+              [control]="form.controls.postalCode"
+              help="Al escribirlo, la provincia se pone sola."
+            [readonly]="isViewAction"></app-text-input>
+          </div>
+          <div class="col-5 p-2">
+            <app-text-input label="Población"
+              [control]="form.controls.city"
+            [readonly]="isViewAction"></app-text-input>
+          </div>
+          <div class="col-4 p-2">
+            <app-text-input label="Provincia"
+              [control]="form.controls.province"
+            [readonly]="isViewAction"></app-text-input>
+          </div>
+        </div>
+      </section>
+    }
+
+    @if (hasAny('birthdayMonth', 'source', 'notes')) {
+      <section class="client-section"
+        data-testid="client-remember">
+        <h2 class="client-section-title">Para recordar</h2>
+        <div class="row">
+          <div class="col-6 p-2">
+            <span class="form-label d-block">Cumpleaños <app-help-tip text="El día y el mes. En el inicio te avisa en la semana de su cumpleaños."></app-help-tip></span>
+            <!-- Mirando la ficha se lee «24 de diciembre»; al editarla, se elige el día y el mes. -->
+            @if (isViewAction) {
+              <input type="text"
+                class="form-control shows-dash"
+                aria-label="Cumpleaños"
+                data-testid="birthday-text"
+                readonly
+                placeholder="—"
+                [value]="birthdayText">
+            } @else {
+              <div class="birthday">
+                <app-select-input [attr.label]="'Cumpleaños'"
+                  ariaLabel="Día del cumpleaños"
+                  [control]="form.controls.birthdayDay"
+                  firstValueLabel="Día"
+                  [values]="days"
+                  messageWhenValueIsMissing="Falta el día"></app-select-input>
+                <app-select-input [attr.label]="'Cumpleaños'"
+                  ariaLabel="Mes del cumpleaños"
+                  [control]="form.controls.birthdayMonth"
+                  firstValueLabel="Mes"
+                  [values]="months"
+                  messageWhenValueIsMissing="Falta el mes"></app-select-input>
+              </div>
+            }
+          </div>
+          <div class="col-6 p-2">
+            <app-select-input label="Cómo te conoció"
+              [control]="form.controls.source"
+              [firstValueLabel]="isViewAction ? '—' : 'Sin apuntar'"
+              [values]="sources"
+            [readonly]="isViewAction"></app-select-input>
+          </div>
+          <div class="col-12 p-2">
+            <app-textarea-input label="Notas"
+              [control]="form.controls.notes"
+              help="Lo que quieras recordar: lo que le gusta, si tiene alergia a algún metal..."
+            [readonly]="isViewAction"></app-textarea-input>
+          </div>
+        </div>
+      </section>
+    }
+
+    @if (hasAny('ringSize', 'wristSize', 'necklaceLength')) {
+      <section class="client-section"
+        data-testid="client-sizes">
+        <h2 class="client-section-title">Medidas <app-help-tip text="Para hacerle anillos, pulseras y collares a su medida. Escríbelas como las midas: «14», «16 cm»..."></app-help-tip></h2>
+        <div class="row">
+          <div class="col-4 p-2">
+            <app-text-input label="Talla de anillo"
+              [control]="form.controls.ringSize"
+              placeholder="Por ejemplo, 14"
+            [readonly]="isViewAction"></app-text-input>
+          </div>
+          <div class="col-4 p-2">
+            <app-text-input label="Contorno de muñeca"
+              [control]="form.controls.wristSize"
+              placeholder="Por ejemplo, 16 cm"
+            [readonly]="isViewAction"></app-text-input>
+          </div>
+          <div class="col-4 p-2">
+            <app-text-input label="Largo de collar"
+              [control]="form.controls.necklaceLength"
+              placeholder="Por ejemplo, 45 cm"
+            [readonly]="isViewAction"></app-text-input>
+          </div>
+        </div>
+      </section>
+    }
+
+    @if (onlyName) {
+      <p class="client-only-name text-secondary-light"
+        data-testid="client-only-name">
+        De momento solo tienes apuntado su nombre. Con <strong>Editar</strong> puedes añadir su teléfono, su dirección, su cumpleaños...
+      </p>
+    }
+
+    @if (!isNewAction) {
+      <section class="client-section"
+        data-testid="client-orders">
+        <div class="d-flex align-items-center gap-3">
+          <h2 class="client-section-title">Sus encargos</h2>
+          <app-button text="Nuevo encargo"
+            type="primary"
+            [outline]="true"
+          (onClick)="newOrder()"></app-button>
+        </div>
+        @let summary = ordersSummary;
+        @if (summary.count > 0) {
+          <dl class="client-stats"
+            data-testid="client-stats">
+            <div>
+              <dt>Encargos</dt>
+              <dd>{{summary.count}}</dd>
+            </div>
+            <div>
+              <dt>Sin entregar</dt>
+              <dd>{{summary.pending}}</dd>
+            </div>
+            <div>
+              <dt>Te ha pagado</dt>
+              <dd>{{money(summary.paidTotal)}}</dd>
+            </div>
+            <div>
+              <dt>El último</dt>
+              <dd>{{lastOrderText}}</dd>
+            </div>
+          </dl>
+          <div style="max-height: 300px;">
+            @if (!loadingOrders) {
+              <app-datatable [data]="orders"
+                [columns]="columns"
+              ></app-datatable>
+            }
+            @if (loadingOrders) {
+              <app-spinner></app-spinner>
+            }
+          </div>
+        } @else {
+          <p class="p-2 mb-0">Todavía no te ha hecho ningún encargo.</p>
+        }
+      </section>
+    }
     <div class="ficha-buttons">
       @if (isViewAction) {
         <app-button text="Editar"

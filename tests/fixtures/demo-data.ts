@@ -11,7 +11,7 @@ import { saleLineProfit, saleTotals, saleUnitPrice } from 'src/libs/domain/sales
 import { roundMoney } from 'src/libs/domain/numbers';
 import { toBaseQuantity } from 'src/libs/domain/units';
 import { ICategory } from 'src/libs/types/category.interface';
-import { IClient } from 'src/libs/types/client.interface';
+import { IBirthday, IClient } from 'src/libs/types/client.interface';
 import { IMaterial } from 'src/libs/types/material.interface';
 import { IOrder } from 'src/libs/types/order.interface';
 import { IProduct, IProductVariant } from 'src/libs/types/product.interface';
@@ -66,6 +66,12 @@ const T = DEMO.tool;
 const P = DEMO.product;
 const V = DEMO.variant;
 const C = DEMO.client;
+
+/** Un cumpleaños (día y mes) que cae a `offset` días de `today`. */
+function birthdayIn(today: Date, offset: number): IBirthday {
+  const date = new Date(today.getFullYear(), today.getMonth(), today.getDate() + offset);
+  return { day: date.getDate(), month: date.getMonth() + 1 };
+}
 
 /** Fecha guardada como día (medianoche UTC), a `offset` días de `today`. */
 function day(today: Date, offset: number): Date {
@@ -192,9 +198,14 @@ export function demoData(today = new Date()): DemoData {
   const pricingOf = (variantId: string) => variantPricing(variantsById.get(variantId)!.variant, materials, tools);
 
   const clients: IClient[] = [
-    { id: C.carmen, name: 'Carmen López', alias: 'Carmen, la vecina', phone: '600 123 456' },
-    { id: C.lucia, name: 'Lucía Martín', alias: 'Tienda de regalos de Lucía', phone: '955 12 34 56', email: 'tienda@ejemplo.es',
-      address: 'Calle Mayor 3, bajo', notes: 'Paga al recoger. Prefiere colores dorados.' },
+    // Cumple años dentro de 2 días: sale en el inicio.
+    { id: C.carmen, name: 'Carmen López', alias: 'Carmen, la vecina', kind: 'person', phone: '600 123 456',
+      birthday: birthdayIn(today, 2), source: 'word-of-mouth', ringSize: '15' },
+    { id: C.lucia, name: 'Lucía Martín', alias: 'Tienda de regalos de Lucía', kind: 'shop', taxId: 'B41000000',
+      phone: '955 12 34 56', otherPhone: '600 98 76 54', email: 'tienda@ejemplo.es', instagram: 'regalosdelucia',
+      address: 'Calle Mayor 3, bajo', postalCode: '41701', city: 'Dos Hermanas', province: 'Sevilla',
+      birthday: birthdayIn(today, 40), source: 'fair', notes: 'Paga al recoger. Prefiere colores dorados.' },
+    // Solo se sabe su nombre.
     { id: C.ana, name: 'Ana García', alias: 'Ana, de la feria de artesanía' },
   ];
 

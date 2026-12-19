@@ -49,7 +49,7 @@
 - **Desde que tu madre tenga la app instalada, lo que llegue a `main` le llega a ella**, la próxima vez que abra la app con internet. Trabaja en una rama y fusiona cuando esté listo. Para subir algo a `main` sin publicar, usa `[skip ci]`.
 - **Si falla una prueba, no se publica nada.** GitHub te avisa por correo, y en la ejecución quedan las trazas de Playwright (`pruebas-fallidas`).
 - **Quien pueda subir a `main` puede mandarle una versión a tu madre.** Antes hacía falta poder publicar en Releases; ahora basta con subir a `main`. Protege la cuenta de GitHub con verificación en dos pasos.
-- **Cada ejecución tarda unos minutos**, más que en tu ordenador: el runner de Windows es más lento y hace el instalador. Las cachés de npm, Electron y electron-builder lo acortan a partir de la segunda vez.
+- **Cada ejecución tarda unos 4 o 5 minutos** (la primera, el 19-12-2026, tardó 4 y medio, y publicar 15 segundos). Las cachés de npm, Electron y electron-builder lo acortan a partir de la segunda vez.
 - **El workflow no se puede probar en tu ordenador.** Su lógica sí está probada: el número de versión y cuándo se publica, con tests unitarios y un repositorio git de verdad. El resto se comprueba en su primera ejecución en GitHub.
 - **Si se reescribe la historia de `main`** (un `push --force`), la última versión publicada puede dejar de ser anterior al commit nuevo, y el workflow no publica: lo dice en el resumen de la ejecución. Habría que publicar esa versión a mano.
 - Si algún día el repositorio pasa a privado, los minutos de Windows cuentan el doble. Además, las actualizaciones dejarían de llegar (ver la [0009](0009-instalador-y-actualizaciones.md)).
