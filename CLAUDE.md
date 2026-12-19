@@ -120,6 +120,7 @@ Pure functions with no Angular or Electron imports, tested in `tests/unit/domain
 | `stock-movements.ts` | `StockMovement`, `describeStockMovement` (Spanish text per reason), `formatStockDelta`. |
 | `summary.ts`, `dates.ts` | Home summary (totals and `thisMonth`), `firstSteps` for the empty app. Dates compare as calendar days (dates saved at UTC midnight are date-only); `sameMonth`. |
 | `search.ts` | `matchesSearch`: list search ignoring accents and case. |
+| `clients.ts` | Client kinds and sources (Spanish labels), birthdays (`daysUntilBirthday`, `upcomingBirthdays` for the home, 29 Feb → 28 Feb in non-leap years), `instagramUser`/`instagramUrl`, `normalizeTaxId`, `provinceFromPostalCode` (Spanish postal codes), `clientSearchText`, `clientOrdersSummary`. |
 | `numbers.ts` | `roundTo`, `roundMoney`, `roundQuantity`, `firstValue`, `formatMoney`. |
 
 **`OperationsService`** (`src/app/services/operations.service.ts`) is the only place that applies cross-entity changes: `savePurchase`/`deletePurchase`, `planProduction`/`registerProduction`, `saveSale`/`deleteSale`, `saveOrder`/`deleteOrder`/`deliverOrder`, `syncUnitsSold` (also run once at startup from `AppComponent`), and `productsUsingMaterial`/`productsUsingTool`.
@@ -158,6 +159,9 @@ Pure functions with no Angular or Electron imports, tested in `tests/unit/domain
   - `angular.json` loads Bootstrap's CSS **before** `src/styles.css`, so the app's rules win. The root font is 16 px (U32); use `rem`. Links use a light blue (`--bs-link-color` in `:root`) that reads on the dark background.
   - Global classes: `ficha` (a detail page or modal in view mode: reads like a record card, empty fields show «—» through `shows-dash`), `required-mark`, `field-error`, `check-cell` (a checkbox in a row of fields), `text-secondary-light` (secondary text with enough contrast), `help-topic` and `help-note` (help pages).
 - **Select inputs** (`app-select-input`) render two `<select>`s, one for `multiple`: binding `[multiple]` made Angular use the multiple-select accessor for every select, and a value that wasn't an array showed the first option. The single select accepts a string or a one-element array.
+  - `firstValueLabel` adds an empty option whose value is `''`, not `null`: with `null`, no option would be selected. It can change at run time, for example to `'—'` when viewing.
+  - Without `firstValueLabel`, an empty control gets the first option, but only from `ngOnInit` on, so the order of the inputs in the template doesn't matter.
+  - `ariaLabel` names a select that has no visible label of its own, such as the day and month of a birthday.
 - **Locale**: main sets `lang es-ES`, so number inputs accept a decimal comma.
 - **Header menu**: the sections are in `components/header/header-menu.ts` (`MAIN_MENU`, `SECONDARY_MENU`, `sectionOf(url)`), plain TS so Vitest can test them.
 - **Help** (`pages/help/`): the topics, their order and groups are in `help-topics.ts`; each topic is a component under `pages/help/pages/` whose template is one `<article class="help-topic">` (never an `<app-page>`), routed as a child of `/help`. A new screen gets `help="<topic>"` on its `app-page`; screenshots come from `npm run capturas-ayuda`. Use `<app-help-tip text="...">` for a «?» outside a field.

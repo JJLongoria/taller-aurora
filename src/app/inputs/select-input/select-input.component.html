@@ -15,6 +15,7 @@
     @if (multiple) {
       <select
         class="form-select"
+        [attr.aria-label]="ariaLabel || null"
         multiple
         [formControl]="control"
         [size]="size"
@@ -28,6 +29,7 @@
     @if (!multiple) {
       <select
         class="form-select"
+        [attr.aria-label]="ariaLabel || null"
         [formControl]="control"
         [disabled]="disabled || readonly">
         @for (item of items; track item) {

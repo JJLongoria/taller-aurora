@@ -55,6 +55,7 @@ test('recorrido de capturas', async () => {
     ['14-producto-nuevo', 'product/new'],
     ['15-clientes', 'clients'],
     ['16-cliente-ver', `client/view/${DEMO.client.lucia}`],
+    ['16-cliente-nuevo', 'client/new'],
     ['17-encargos', 'orders'],
     ['18-encargo-ver', 'order/view/demo-enc-4'],
     ['19-encargo-nuevo', 'order/new'],

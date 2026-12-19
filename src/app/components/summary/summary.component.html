@@ -47,6 +47,33 @@
         href="/purchase/new"></app-button>
       </nav>
     }
+    <!-- Solo si alguien cumple años esta semana. -->
+    @if (birthdays.length > 0) {
+      <section class="home-card"
+        data-testid="birthdays">
+        <h2>Cumpleaños de tus clientes</h2>
+        <ul class="home-list">
+          @for (upcoming of birthdays; track upcoming.client.id) {
+            <li>
+              <a [routerLink]="'/client/view/' + upcoming.client.id">
+                <span class="home-list-main">
+                  <strong>{{upcoming.client.name}}</strong>
+                  @if (upcoming.client.alias) {
+                    <span class="text-secondary-light">{{upcoming.client.alias}}</span>
+                  }
+                </span>
+                <span class="home-list-side">
+                  <span class="badge"
+                    [class.text-bg-success]="upcoming.days === 0"
+                  [class.text-bg-info]="upcoming.days > 0">{{birthdayText(upcoming)}}</span>
+                  <span class="small text-secondary-light">{{birthdayDate(upcoming.client.birthday)}}</span>
+                </span>
+              </a>
+            </li>
+          }
+        </ul>
+      </section>
+    }
     <div class="home-grid">
       <section class="home-card"
         data-testid="orders-to-deliver">

@@ -1,0 +1,42 @@
+/* Cada apartado de la ficha, separado del anterior por una línea. */
+.client-section {
+    margin-top: 1rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid #3d434a;
+}
+
+/* A la altura de las etiquetas de los campos (las columnas tienen p-2 dentro del margen negativo de la fila). */
+.client-section-title {
+    font-size: 1.25rem;
+    margin: 0 0 0 -0.25rem;
+}
+
+/* Día y mes del cumpleaños, uno al lado del otro. */
+.birthday {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    gap: 0.5rem;
+}
+
+.client-only-name {
+    margin: 1rem -0.25rem 0;
+}
+
+/* El resumen de sus encargos: cuatro datos en fila. */
+.client-stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 2.5rem;
+    margin: 0.75rem -0.25rem;
+}
+
+.client-stats dt {
+    font-weight: normal;
+    font-size: 0.875rem;
+    color: #aeb4ba;
+}
+
+.client-stats dd {
+    margin: 0;
+    font-size: 1.125rem;
+}

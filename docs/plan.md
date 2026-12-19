@@ -192,11 +192,36 @@ Fallo encontrado de paso: con datos de la versión antigua, una herramienta que 
   - No se publica si solo cambian documentos o pruebas, ni un commit ya publicado o más antiguo que el último publicado.
   - El script tiene tests, también con un repositorio git de verdad.
 - [x] Ya no hacen falta `npm run release` ni un token de GitHub: publica el propio workflow.
-- [ ] Ver la primera ejecución en GitHub (Actions): es la primera vez que las pruebas corren fuera de tu ordenador. Como todavía no hay ninguna versión publicada, al llegar a `main` publicará la 1.0.0.
+- [x] Primera ejecución en GitHub (19-12-2026): todo en verde a la primera, sin reintentos, en unos 4 minutos y medio. Publicó la 1.0.0 con sus tres ficheros (instalador, `.blockmap` y `latest.yml`).
+
+## Clientes con más datos
+
+En la rama `improve_customers`. Al fusionarla en `main` será la 1.0.1, la versión con la que se prueba la actualización de verdad (abajo).
+
+- [x] Datos nuevos en la ficha del cliente, todos opcionales:
+  - particular o tienda, y NIF o CIF;
+  - otro teléfono e Instagram;
+  - la dirección por partes: calle, código postal, población y provincia;
+  - cumpleaños (día y mes), cómo te conoció y medidas (talla de anillo, muñeca y largo de collar).
+
+  Los clientes de antes no cambian: su dirección de una línea se queda en «Calle, número y piso».
+- [x] La ficha va por apartados: Contacto, Dirección para envíos, Para recordar, Medidas y Sus encargos.
+  - Al mirarla, solo salen los apartados con algo apuntado. Si solo se sabe el nombre, lo dice y explica que con «Editar» se añade lo demás.
+  - Al editarla salen todos.
+- [x] Ayudas al rellenar la ficha:
+  - La provincia se pone sola con el código postal.
+  - De Instagram vale el usuario con o sin @, o el enlace a su perfil. Se guarda solo el usuario, y en la ficha «Ver su Instagram» lo abre en el navegador.
+  - El NIF se guarda en mayúsculas y sin espacios ni guiones.
+  - El cumpleaños pide el día y el mes, y cada mes ofrece solo sus días.
+- [x] Resumen de sus encargos en la ficha: cuántos tiene, cuántos sin entregar, cuánto te ha pagado y cuál fue el último.
+- [x] En el inicio, los cumpleaños de los clientes de los próximos 7 días. Solo sale si hay alguno.
+- [x] En la lista: la etiqueta «Tienda», la población, y búsqueda también por el otro teléfono, Instagram, población, provincia, código postal y NIF.
+- [x] Las reglas (cumpleaños, provincia, Instagram, NIF, resumen y búsqueda) están en `src/libs/domain/clients.ts`, con tests. También hay E2E nuevos de la ficha, del resumen y del inicio. La ayuda de Clientes y sus capturas están al día.
+- Fallo encontrado de paso: en los desplegables, la opción vacía (`firstValueLabel`) no funcionaba. El campo saltaba a la primera opción y, sin valor, salía en blanco. No la usaba nadie todavía; ahora sí, y funciona.
 
 ## Entrega
 
-- [ ] Probar una actualización de verdad en tu ordenador: instalar la 1.0.0 publicada, hacer que se publique una 1.0.1 y comprobar que llega sola ([desarrollo.md](desarrollo.md#antes-de-dársela-prueba-una-actualización-de-verdad)).
+- [ ] Probar una actualización de verdad en tu ordenador: con la 1.0.0 instalada, fusionar «Clientes con más datos» para que se publique la 1.0.1, y comprobar que llega sola ([desarrollo.md](desarrollo.md#antes-de-dársela-prueba-una-actualización-de-verdad)).
 - [ ] Dársela a tu madre ([desarrollo.md](desarrollo.md#primera-instalación-en-el-ordenador-de-tu-madre)) y comprobar con ella, en Copias, que ve sus datos y su versión.
 
 ## Fuera de alcance por ahora

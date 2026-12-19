@@ -6,6 +6,7 @@ import { ProductService } from 'src/app/services/product.service';
 import { PurchaseService } from 'src/app/services/purchase.service';
 import { SaleService } from 'src/app/services/sale.service';
 import { ToolService } from 'src/app/services/tool.service';
+import { formatBirthday, upcomingBirthdays, UpcomingBirthday } from 'src/libs/domain/clients';
 import { formatDay } from 'src/libs/domain/dates';
 import { formatDaysFromToday, formatMoney } from 'src/libs/domain/numbers';
 import { buildSummary, DueOrder, firstSteps, FirstStepKey, FirstSteps, Summary, UPCOMING_ORDER_DAYS } from 'src/libs/domain/summary';
@@ -55,6 +56,9 @@ export class SummaryComponent implements OnInit {
   steps?: FirstSteps;
   /** Retrasados primero y luego los de los próximos días. */
   ordersToDeliver: DueOrder[] = [];
+  /** Clientes que cumplen años esta semana: solo se enseñan si hay alguno. */
+  birthdays: UpcomingBirthday[] = [];
+  readonly birthdayDate = formatBirthday;
   readonly stepTexts = STEP_TEXTS;
   readonly upcomingDays = UPCOMING_ORDER_DAYS;
   readonly money = formatMoney;
@@ -83,6 +87,7 @@ export class SummaryComponent implements OnInit {
       today: new Date(),
     });
     this.ordersToDeliver = [...this.summary.overdueOrders, ...this.summary.upcomingOrders];
+    this.birthdays = upcomingBirthdays(this.clientService.getAll(), new Date());
     this.hasMaterials = this.materialService.getAll().length > 0;
     this.steps = firstSteps({
       materials: this.materialService.getAll().length,
@@ -105,6 +110,15 @@ export class SummaryComponent implements OnInit {
       return 'Para hoy';
     }
     const text = formatDaysFromToday(due.days);
+    return text.charAt(0).toUpperCase() + text.slice(1);
+  }
+
+  /** «¡Hoy!», «Mañana», «En 3 días». */
+  birthdayText(upcoming: UpcomingBirthday): string {
+    if (upcoming.days === 0) {
+      return '¡Hoy!';
+    }
+    const text = formatDaysFromToday(upcoming.days);
     return text.charAt(0).toUpperCase() + text.slice(1);
   }
 

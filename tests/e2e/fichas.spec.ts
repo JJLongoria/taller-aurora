@@ -123,6 +123,121 @@ test('un encargo se crea desde su cliente y lleva el precio que se acuerda, no s
   }
 });
 
+test('la ficha de un cliente va por apartados, pone sola la provincia y guarda los datos limpios', async () => {
+  const { app, page } = await launchApp(sandbox);
+  const select = (label: string) => page.locator(`app-select-input[label="${label}"] select`);
+  try {
+    await goTo(page, 'Clientes');
+    await clickNew(page);
+    await textInput(page, 'Nombre').fill('Lucía Martín');
+    await textInput(page, 'Cómo la conoces').fill('Tienda de regalos');
+    await select('Particular o tienda').selectOption({ label: 'Tienda o empresa' });
+    await textInput(page, 'NIF o CIF').fill(' b-41.000 000');
+    await textInput(page, 'Teléfono').fill('955 12 34 56');
+    await textInput(page, 'Otro teléfono').fill('600 98 76 54');
+    await textInput(page, 'Email').fill('tienda@ejemplo.es');
+
+    // Instagram: si no es un usuario, dice cómo escribirlo.
+    await textInput(page, 'Instagram').fill('Tienda de Lucía');
+    await button(page, 'Guardar').click();
+    await expect(toast(page, 'Falta algo por rellenar')).toContainText('Instagram');
+    await expect(page.locator('app-text-input[label="Instagram"] .field-error')).toContainText('Escribe solo su usuario');
+    // Vale también el enlace a su perfil.
+    await textInput(page, 'Instagram').fill('https://www.instagram.com/regalosdelucia/?igsh=abc');
+
+    // La provincia sale del código postal.
+    await textInput(page, 'Calle, número y piso').fill('Calle Mayor 3, bajo');
+    await textInput(page, 'Código postal').fill('41701');
+    await expect(textInput(page, 'Provincia')).toHaveValue('Sevilla');
+    await textInput(page, 'Población').fill('Dos Hermanas');
+
+    // Del cumpleaños hacen falta el día y el mes, y cada mes tiene sus días.
+    const day = page.getByLabel('Día del cumpleaños');
+    const month = page.getByLabel('Mes del cumpleaños');
+    await month.selectOption({ label: 'febrero' });
+    await expect(day.locator('option')).toHaveCount(30); // «Día» y del 1 al 29
+    await button(page, 'Guardar').click();
+    // (El aviso de Instagram puede seguir a la vista.)
+    await expect(toast(page, 'Revisa este campo: Cumpleaños')).toBeVisible();
+    await expect(page.locator('app-select-input .field-error')).toHaveText('Falta el día');
+    await month.selectOption({ label: 'marzo' });
+    await day.selectOption('31');
+    // Abril no tiene 31: hay que volver a elegir el día.
+    await month.selectOption({ label: 'abril' });
+    await expect(day).toHaveValue('');
+    await day.selectOption('30');
+
+    await select('Cómo te conoció').selectOption({ label: 'En una feria o un mercadillo' });
+    await textInput(page, 'Talla de anillo').fill('14');
+    await textInput(page, 'Contorno de muñeca').fill('16 cm');
+    await button(page, 'Guardar').click();
+    await expect(toast(page, 'Cliente guardado')).toBeVisible();
+
+    const [saved] = readList(sandbox, 'clients');
+    expect(saved).toMatchObject({
+      name: 'Lucía Martín', alias: 'Tienda de regalos', kind: 'shop', taxId: 'B41000000',
+      phone: '955 12 34 56', otherPhone: '600 98 76 54', email: 'tienda@ejemplo.es', instagram: 'regalosdelucia',
+      address: 'Calle Mayor 3, bajo', postalCode: '41701', city: 'Dos Hermanas', province: 'Sevilla',
+      birthday: { day: 30, month: 4 }, source: 'fair', ringSize: '14', wristSize: '16 cm',
+    });
+    // Lo que no se rellena no se guarda.
+    expect(saved).not.toHaveProperty('necklaceLength');
+    expect(saved).not.toHaveProperty('notes');
+
+    // En la lista: es una tienda, se ve dónde está y se encuentra por su población.
+    const row = page.locator('app-datatable tbody tr', { hasText: 'Lucía Martín' });
+    await expect(row).toContainText('Tienda');
+    await expect(row).toContainText('Dos Hermanas');
+    await page.getByLabel('Buscar').fill('dos hermanas');
+    await expect(page.locator('app-datatable tbody tr')).toHaveCount(1);
+
+    // Mirando la ficha: su Instagram se abre con un enlace.
+    await rowAction(page, 'Lucía Martín', 'Ver');
+    await expect(textInput(page, 'Instagram')).toHaveValue('@regalosdelucia');
+    await expect(page.getByTestId('instagram-link')).toHaveAttribute('href', 'https://www.instagram.com/regalosdelucia/');
+    await expect(page.getByTestId('birthday-text')).toHaveValue('30 de abril');
+  } finally {
+    await app.close();
+  }
+});
+
+test('mirando la ficha de un cliente salen solo los apartados con algo apuntado y el resumen de sus encargos', async () => {
+  seedDemoData(sandbox);
+  const { app, page } = await launchApp(sandbox);
+  const today = new Date().toLocaleDateString('es-ES');
+  try {
+    // De Ana solo se sabe el nombre.
+    await goTo(page, 'Clientes');
+    await rowAction(page, 'Ana García', 'Ver');
+    for (const section of ['client-contact', 'client-address', 'client-remember', 'client-sizes']) {
+      await expect(page.getByTestId(section), section).toHaveCount(0);
+    }
+    await expect(page.getByTestId('client-only-name')).toContainText('solo tienes apuntado su nombre');
+    const stats = page.getByTestId('client-stats');
+    await expect(stats).toContainText(/Encargos\s*1/);
+    await expect(stats).toContainText(/Sin entregar\s*1/);
+    await expect(stats).toContainText(/Te ha pagado\s*0,00\s€/);
+    // Al editar salen todos los apartados, para rellenarlos.
+    await button(page, 'Editar').click();
+    await expect(page.getByTestId('client-sizes')).toBeVisible();
+    await expect(page.getByTestId('client-only-name')).toHaveCount(0);
+    await button(page, 'Cancelar').click();
+
+    // Lucía tiene casi todo, pero no sus medidas.
+    await rowAction(page, 'Lucía Martín', 'Ver');
+    await expect(page.getByTestId('client-contact')).toBeVisible();
+    await expect(page.getByTestId('client-address')).toBeVisible();
+    await expect(page.getByTestId('client-remember')).toBeVisible();
+    await expect(page.getByTestId('client-sizes')).toHaveCount(0);
+    await expect(stats).toContainText(/Encargos\s*2/);
+    await expect(stats).toContainText(/Sin entregar\s*1/);
+    await expect(stats).toContainText(/Te ha pagado\s*60,00\s€/);
+    await expect(stats).toContainText(`E-00000003, para el ${today}`);
+  } finally {
+    await app.close();
+  }
+});
+
 test('una compra se apunta en orden natural, también un pack de varios materiales (U19, U24)', async () => {
   seedDemoData(sandbox);
   const { app, page } = await launchApp(sandbox);
@@ -291,6 +406,11 @@ test('el inicio dice qué encargos hay que entregar, con su cliente, y qué mate
     await expect(orders.locator('li').nth(2)).toContainText('En 3 días');
     await expect(page.getByTestId('materials-to-buy')).toContainText('Ganchos de pendiente de plata');
     await expect(page.getByTestId('materials-to-buy')).toContainText('Quedan 12 unidades');
+    // Carmen cumple años dentro de 2 días; Lucía, dentro de 40 (no sale).
+    const birthdays = page.getByTestId('birthdays');
+    await expect(birthdays.locator('li')).toHaveCount(1);
+    await expect(birthdays).toContainText('Carmen López');
+    await expect(birthdays).toContainText('En 2 días');
 
     await page.getByRole('link', { name: 'Apuntar una venta' }).click();
     await expect(page.locator('app-page h1')).toHaveText('Nueva venta');
