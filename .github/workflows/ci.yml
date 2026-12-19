@@ -1,0 +1,149 @@
+# Pruebas y publicación (ver docs/decisiones/0010-integracion-y-publicacion-continuas.md).
+#
+# - En cada pull request contra main: todas las pruebas (unitarias, E2E y de la app empaquetada). No publica nada.
+# - En cada cambio que llega a main (al fusionar una pull request o al subirlo directamente): las mismas pruebas,
+#   ya con el número de la versión nueva, y si pasan publica en GitHub Releases el instalador que acaba de probar.
+#   Las apps instaladas la descargan solas. Qué número lleva y si hay que publicar lo decide
+#   .github/scripts/next-version.js: no se publica si desde la última versión solo cambian documentos o pruebas.
+# - Para subir algo a main sin pasar por aquí, pon [skip ci] en el mensaje del commit.
+name: Pruebas y publicación
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  # Para relanzarlo a mano desde la pestaña Actions (sigue las mismas reglas: solo publica desde main).
+  workflow_dispatch:
+
+# Las publicaciones van de una en una, porque cada una calcula su número a partir de la anterior.
+# En una pull request, subir otro commit cancela las pruebas del anterior.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  # Sin la pregunta de Angular CLI sobre estadísticas de uso.
+  NG_CLI_ANALYTICS: 'false'
+
+jobs:
+  pruebas:
+    name: Pruebas
+    # Windows, como el ordenador de tu madre: el instalador y la app empaquetada solo se prueban ahí.
+    runs-on: windows-latest
+    timeout-minutes: 45
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      publicar: ${{ steps.version.outputs.publicar }}
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v7
+        with:
+          # Con todo el historial y las etiquetas: el número de versión sale de las ya publicadas.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Hora de España
+        # Las fechas de la app se comparan por días: que «hoy» sea el mismo día que en su ordenador.
+        run: tzutil /s "Romance Standard Time"
+
+      - name: Node 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Caché de Electron y de electron-builder
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~\AppData\Local\electron\Cache
+            ~\AppData\Local\electron-builder\Cache
+          key: electron-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: electron-${{ runner.os }}-
+
+      - name: Instalar las dependencias
+        run: npm ci
+
+      - name: Descargar Electron
+        run: node node_modules/electron/install.js
+
+      - name: Número de versión
+        id: version
+        shell: bash
+        run: node .github/scripts/next-version.js >> "$GITHUB_OUTPUT"
+
+      - name: Poner el número de versión
+        # Solo en esta ejecución: package.json no cambia en el repositorio.
+        if: steps.version.outputs.publicar == 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: npm version $env:VERSION --no-git-tag-version --allow-same-version
+
+      - name: Pruebas unitarias
+        run: npm test
+
+      - name: Pruebas de extremo a extremo
+        run: npm run test:e2e
+
+      - name: Pruebas de la app empaquetada
+        # También hace el instalador que se publica.
+        run: npm run test:paquete
+
+      - name: Guardar las trazas de las pruebas que fallaron
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: pruebas-fallidas
+          path: |
+            test-results/
+            tests/paquete/test-results/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Guardar el instalador para publicarlo
+        if: steps.version.outputs.publicar == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: instalador
+          path: |
+            release/Instalar-El-Taller-de-Aurora-${{ steps.version.outputs.version }}.exe
+            release/Instalar-El-Taller-de-Aurora-${{ steps.version.outputs.version }}.exe.blockmap
+            release/latest.yml
+          if-no-files-found: error
+          retention-days: 7
+          # El instalador ya va comprimido.
+          compression-level: 0
+
+  publicar:
+    name: Publicar la versión
+    needs: pruebas
+    if: needs.pruebas.outputs.publicar == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      # Para crear la versión, con su etiqueta, en GitHub Releases. Solo este paso puede escribir en el repositorio.
+      contents: write
+    steps:
+      - name: Recoger el instalador probado
+        uses: actions/download-artifact@v8
+        with:
+          name: instalador
+          path: instalador
+
+      - name: Publicar en GitHub Releases
+        # gh sube los ficheros a un borrador y lo publica al final: la app nunca ve una versión a medias.
+        # Sin latest.yml, la app no se enteraría de que hay una versión nueva.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.pruebas.outputs.version }}
+        run: |
+          gh release create "v$VERSION" instalador/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "Versión $VERSION" \
+            --generate-notes \
+            --latest

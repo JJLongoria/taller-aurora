@@ -27,7 +27,8 @@ node node_modules/electron/install.js
 | `npm run capturas-ayuda` | Rehace las capturas de la ayuda (`src/assets/img/help/`) con los datos de demostración y vuelve a compilar. Ejecútalo cuando cambie una pantalla que sale en la ayuda. |
 | `npm run package` | Compila y hace el instalador de Windows en `release/` (ver [Hacer el instalador](#hacer-el-instalador)). No publica nada. |
 | `npm run test:paquete` | Hace el instalador y prueba la app empaquetada, también una actualización (`tests/paquete/`). |
-| `npm run release` | Pasa todas las pruebas, hace el instalador y lo sube a GitHub como borrador. Necesita `GH_TOKEN` (ver [Publicar una versión nueva](#publicar-una-versión-nueva)). |
+
+Publicar no es un comando: lo hace GitHub al llegar un cambio a `main` (ver [Publicar una versión nueva](#publicar-una-versión-nueva)).
 
 ## Dónde se guardan los datos
 
@@ -56,7 +57,7 @@ Para tener datos de prueba en desarrollo, copia `tests/fixtures/legacy-data/` co
 
 ## Tests
 
-- **Unitarios** (`tests/unit/`): el núcleo de negocio (`tests/unit/domain/`, con fábricas de datos en `factories.ts`), las utilidades, los servicios y el proceso principal sin Electron: `electron/database.js` (la base de datos), `electron/store.js` (arranque, migración, copias) y `electron/storage.js` (ficheros). Importan el código con rutas `src/...`, igual que la app.
+- **Unitarios** (`tests/unit/`): el núcleo de negocio (`tests/unit/domain/`, con fábricas de datos en `factories.ts`), las utilidades, los servicios y el proceso principal sin Electron: `electron/database.js` (la base de datos), `electron/store.js` (arranque, migración, copias) y `electron/storage.js` (ficheros). Importan el código con rutas `src/...`, igual que la app. `tests/unit/ci/` prueba el número de versión y cuándo se publica (`.github/scripts/next-version.js`), también con un repositorio git de verdad.
   - Los tests de servicios construyen los servicios de verdad con un IPC falso en memoria (`tests/unit/services/fake-ipc.ts`), que guarda cada conjunto de cambios y puede simular fallos al guardar o listas que no se pudieron leer.
 - **Extremo a extremo** (`tests/e2e/`): `datos.spec.ts` (migración, copias, ficheros dañados), `recorridos.spec.ts` (compras, producción, ventas, encargos, ajustes) y `fichas.spec.ts` (cómo se comportan las fichas, las ventanas, el inicio y la ayuda). `tests/e2e/app.ts` tiene utilidades para crear una carpeta temporal, poner datos (`seedDemoData` pone los de demostración), arrancar la app, navegar por el menú, pulsar «Nuevo...» (`clickNew`), usar las acciones de las tablas, elegir en los buscadores (`pickFromSearch`) y encontrar campos numéricos por su etiqueta (`numberInput`).
   - Ninguna pantalla debe dejar errores en la consola: cada fichero llama a `expectNoAppErrors()` al acabar cada prueba, y la que provoca uno a propósito lo permite con `allowAppErrors(/patrón/)`.
@@ -110,34 +111,56 @@ Lo hace `electron/updates.js` con `electron-updater` ([decisión 0009](decisione
 
 ## Publicar una versión nueva
 
-Solo la primera vez, crea un token de GitHub para que `npm run release` pueda subir el instalador:
+Lo hace GitHub Actions (`.github/workflows/ci.yml`, [decisión 0010](decisiones/0010-integracion-y-publicacion-continuas.md)). No hace falta ningún token ni ningún comando.
 
-- GitHub → Settings → Developer settings → Personal access tokens → **Fine-grained tokens** → Generate new token.
-- Repository access: solo `taller-aurora`. Permissions: **Contents: Read and write**.
-- Guárdalo en un sitio seguro y no lo pongas en ningún fichero del repositorio. Protege la cuenta de GitHub con verificación en dos pasos: quien pueda publicar en el repositorio puede mandarle una versión a tu madre.
+**En cada pull request contra `main`**, en un Windows de GitHub y con la hora de España, pasan todas las pruebas: unitarias, E2E y de la app empaquetada. El resultado sale en la propia pull request. No se publica nada.
 
-Cada versión:
+**Cada cambio que llega a `main`**, al fusionar una pull request o al subirlo directamente:
 
-1. Sube el número de versión: `npm version patch --no-git-tag-version` (1.0.0 → 1.0.1; `minor` para algo más grande). La app solo se actualiza a una versión mayor que la suya.
-2. Haz commit y push. Al publicar el borrador, GitHub crea la etiqueta (`v1.0.1`) en el último commit de `main`.
-3. En PowerShell:
+1. pasa las mismas pruebas, ya con el número de la versión nueva;
+2. si pasan, publica en GitHub Releases el instalador que acaba de probar, con su `.blockmap` y `latest.yml`, y pone la etiqueta `v<versión>` en ese commit. Si falla algo, no publica nada y GitHub te avisa por correo;
+3. la próxima vez que tu madre abra la app con internet, se la descarga.
 
-   ```powershell
-   $env:GH_TOKEN = "<tu token>"
-   npm run release
-   ```
+> **Desde que tu madre tenga la app instalada, lo que llega a `main` le llega a ella.** Trabaja en una rama y fusiona cuando esté listo.
 
-   Pasa los tests unitarios, los E2E y los del paquete (tarda unos minutos), hace el instalador y lo sube como borrador a GitHub, con `latest.yml` y el `.blockmap`. Si falla una prueba, no sube nada.
-4. En GitHub → Releases, abre el borrador, escribe qué cambia (es para ti: ella no lo ve) y pulsa **Publish release**. A partir de ahí, la próxima vez que tu madre abra la app con internet, se la descargará.
+El número lo pone solo `.github/scripts/next-version.js`:
 
-Sin token también se puede: `npm run test:paquete` y, en una release de GitHub con la etiqueta `v<versión>`, sube a mano los tres ficheros de `release/` (el instalador, su `.blockmap` y `latest.yml`). Sin `latest.yml`, la app no se entera de que hay una versión nueva.
+- Sube el último número de la última versión publicada: 1.0.4 → 1.0.5.
+- Para un salto mayor (1.1.0, 2.0.0), cambia `version` en `package.json` en el mismo cambio: se usa si es mayor que la última publicada.
+- `package.json` no se actualiza en el repositorio. La versión de verdad está en las etiquetas, en GitHub Releases y en Copias de la app.
+
+Llega a `main` sin publicarse:
+
+- un cambio que, desde la última versión, solo toca documentos, pruebas o la integración continua (`docs/`, `tests/`, `.github/`, los `.md` de la raíz, `playwright.config.ts`, `vitest.config.mts`). Se prueba igual, pero la app sería la misma y a tu madre le saldría el aviso de versión nueva para nada;
+- un commit con `[skip ci]` en el mensaje, que ni siquiera se prueba.
+
+Lo que se decidió, y por qué, sale en el resumen de cada ejecución (pestaña **Actions** de GitHub).
+
+Para relanzarlo a mano: **Actions → Pruebas y publicación → Run workflow**, sobre `main`. Sigue las mismas reglas.
+
+Si fallan las pruebas en GitHub:
+
+1. abre la ejecución en Actions y mira el paso en rojo;
+2. descarga `pruebas-fallidas`, con las trazas de Playwright;
+3. ábrelas con `npx playwright show-trace <fichero>.zip`.
+
+Opcional: para que GitHub no deje fusionar una pull request con las pruebas en rojo, ve a Settings → Rules → Rulesets → New branch ruleset, sobre `main`.
+
+- Activa «Require status checks to pass» con la comprobación **Pruebas**.
+- Ponte en «Bypass list», para poder seguir subiendo directamente a `main`. Las pruebas pasan igual antes de publicar.
+
+A mano, si algún día hiciera falta:
+
+1. pon el número en `package.json` y ejecuta `npm run test:paquete`;
+2. en GitHub → Releases, crea una versión con la etiqueta `v<versión>`;
+3. sube los tres ficheros de `release/`: el instalador, su `.blockmap` y `latest.yml`. Sin `latest.yml`, la app no se entera de que hay una versión nueva.
 
 ## Antes de dársela: prueba una actualización de verdad
 
 Las pruebas del paquete hacen el ciclo con un servidor local, pero no prueban GitHub ni la instalación. Pruébalo una vez en tu ordenador:
 
-1. Publica la 1.0.0 (pasos de arriba) e instálala con su instalador.
-2. Publica una 1.0.1, aunque no cambie nada.
+1. La primera vez que llega a `main` un cambio con el workflow, como no hay ninguna versión publicada, se publica la 1.0.0. Mira en Actions que acabe en verde y en Releases que esté «Versión 1.0.0». Descarga su instalador e instálala.
+2. Haz que se publique una 1.0.1. Por ejemplo, cambia `version` en `package.json` a `1.0.1` y súbelo a `main`.
 3. Abre la 1.0.0 instalada y espera: a los pocos segundos debe salir «Hay una versión nueva de la app». Cierra la app, espera un momento y vuelve a abrirla.
 4. En Copias debe poner «Tienes la versión 1.0.1», y en la lista, una copia «Guardada antes de instalar una versión nueva de la app».
 
@@ -146,4 +169,4 @@ En tu ordenador se instala igual que en el suyo, y usa tu `Documentos\El Taller 
 ## Si algo va mal
 
 - **No le llega una versión nueva:** que mire en Copias qué versión pone. Si sigue en la antigua, mándale el instalador nuevo: instalarlo encima conserva sus datos.
-- **Una versión nueva estropeó algo:** publica otra con el arreglo (con un número mayor; la app nunca vuelve a una versión anterior). Si estropeó datos, en Copias está la copia «Guardada antes de instalar una versión nueva de la app».
+- **Una versión nueva estropeó algo:** sube el arreglo a `main` y se publica otra con un número mayor (la app nunca vuelve a una versión anterior). Si estropeó datos, en Copias está la copia «Guardada antes de instalar una versión nueva de la app».

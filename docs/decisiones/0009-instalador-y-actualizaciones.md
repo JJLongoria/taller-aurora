@@ -1,7 +1,7 @@
 # 0009. Instalador de Windows y actualizaciones automáticas desde GitHub
 
 - **Fecha:** 2026-12-19
-- **Estado:** aceptada
+- **Estado:** aceptada. El punto 3 (publicar a mano) lo cambia la [0010](0010-integracion-y-publicacion-continuas.md): ahora publica GitHub Actions.
 
 ## Contexto
 
@@ -33,6 +33,8 @@
    - lo sube a GitHub como **borrador**, con tu `GH_TOKEN`.
 
    La versión no le llega a nadie hasta que publicas el borrador en GitHub.
+
+   *Cambiado en la [0010](0010-integracion-y-publicacion-continuas.md):* ya no hay `npm run release`. Cada cambio que llega a `main` se prueba en GitHub Actions y, si pasan las pruebas, se publica solo.
 4. **Se prueba la app empaquetada** (`npm run test:paquete`, `tests/paquete/`):
    - qué lleva el paquete;
    - que arranca y trae los datos de la versión antigua;

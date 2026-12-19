@@ -10,13 +10,18 @@ Aquí se guardan los planes, las decisiones y el estado del trabajo sobre «El T
 - un instalador de Windows de un clic;
 - actualizaciones automáticas desde GitHub, que se instalan al cerrar la app después de una copia de seguridad.
 
-Lo siguiente es la [entrega](plan.md#entrega):
-1. probar una actualización de verdad en tu ordenador;
-2. darle a tu madre la versión 1.0.0 ([cómo](desarrollo.md#primera-instalación-en-el-ordenador-de-tu-madre)).
+Después se añadieron [pruebas y publicación en GitHub](plan.md#pruebas-y-publicación-en-github) ([decisión 0010](decisiones/0010-integracion-y-publicacion-continuas.md)):
+- cada pull request contra `main` pasa todas las pruebas en un Windows de GitHub;
+- cada cambio que llega a `main` se prueba y, si pasa, se publica solo como versión nueva.
 
-**Todavía no se entrega:** la app se le da a tu madre cuando esté pulida, en una sola versión. Lo que no puede fallar es traer los datos de la versión antigua (la carpeta `data/`). Eso lo comprueban las pruebas E2E en cada cambio, y `npm run test:paquete` con la app empaquetada.
+Lo siguiente:
+1. ver que la primera ejecución en GitHub acaba en verde, y que publica la 1.0.0;
+2. la [entrega](plan.md#entrega): probar una actualización de verdad en tu ordenador;
+3. darle a tu madre la app ([cómo](desarrollo.md#primera-instalación-en-el-ordenador-de-tu-madre)).
 
-**Tests:** `npm test` (239 unitarios), `npm run test:e2e` (27 de extremo a extremo) y `npm run test:paquete` (4 de la app empaquetada, también una actualización), todos en verde. Las capturas de la ayuda se rehacen con `npm run capturas-ayuda`. Publicar una versión: `npm run release` ([cómo](desarrollo.md#publicar-una-versión-nueva)).
+**Todavía no se entrega:** la app se le da a tu madre cuando esté pulida. Lo que no puede fallar es traer los datos de la versión antigua (la carpeta `data/`). Eso lo comprueban las pruebas E2E y las de la app empaquetada, en cada pull request y en cada cambio en `main`. **Desde que la tenga instalada, lo que llegue a `main` le llega a ella.**
+
+**Tests:** `npm test` (254 unitarios), `npm run test:e2e` (27 de extremo a extremo) y `npm run test:paquete` (4 de la app empaquetada, también una actualización), todos en verde en tu ordenador. Las capturas de la ayuda se rehacen con `npm run capturas-ayuda`. Publicar: lo hace GitHub al llegar un cambio a `main` ([cómo](desarrollo.md#publicar-una-versión-nueva)).
 
 ## Documentos
 

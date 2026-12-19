@@ -11,7 +11,8 @@ npm test               # tests unitarios
 npm run test:e2e       # pruebas de extremo a extremo
 npm run package        # instalador de Windows en release/
 npm run test:paquete   # instalador + pruebas de la app empaquetada
-npm run release        # todas las pruebas + instalador subido a GitHub como borrador (necesita GH_TOKEN)
 ```
+
+Cada pull request contra `main` pasa todas las pruebas en GitHub Actions. Cada cambio que llega a `main` se prueba y, si pasa, se publica solo como versión nueva en GitHub Releases, y la app instalada se actualiza sola.
 
 La documentación del proyecto (plan, decisiones, auditoría y guía de desarrollo) está en [docs/](docs/README.md).

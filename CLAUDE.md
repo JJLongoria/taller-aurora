@@ -26,7 +26,13 @@ Plans, decisions and status live in `docs/`, written in Spanish. Read `docs/READ
   - the package contents and `latest.yml`;
   - legacy import from the packaged exe;
   - a real update download from a local server (`TALLER_ACTUALIZACIONES_DESDE`). The test kills the app instead of closing it, so the update is never installed.
-- `npm run release`: runs every test suite, then uploads the installer to GitHub Releases as a draft (needs `GH_TOKEN`). Publishing is the user's job: never run it, and never publish the draft.
+- **CI/CD** (`.github/workflows/ci.yml`, `docs/decisiones/0010-integracion-y-publicacion-continuas.md`). It runs on `windows-latest`, set to Spain's time zone, and runs `npm test`, `test:e2e` and `test:paquete`. Playwright retries once in CI.
+  - On a PR against `main`: tests only.
+  - On a push to `main`: the same tests, built with the next version. If they pass, a separate job with `contents: write` publishes that exact installer, its `.blockmap` and `latest.yml` with `gh release create v<version>` (`GITHUB_TOKEN`, no personal token).
+  - `.github/scripts/next-version.js` (tested in `tests/unit/ci/`) picks the version and whether to publish: the highest `v*` tag plus one patch, or `package.json`'s version if that is higher. It never publishes on PRs, on commits that already have a tag, on commits older than the latest tag, or when only docs, tests or CI files changed since the latest tag.
+  - The version is never bumped in the repo's `package.json`.
+  - There is no `npm run release` any more, and electron-builder always runs with `--publish never`.
+  - **A push to `main` reaches the author's mother's PC.** Never push, merge, tag, create releases or run the workflow; that is the user's job.
 - `npm test`: Vitest unit tests in `tests/unit/`, which take a few seconds. To run one file: `npx vitest run tests/unit/path/x.test.ts`. They import app code through the `src/...` alias in `vitest.config.mts`. Domain tests build entities with the factories in `tests/unit/domain/factories.ts`. Service tests construct the real services with a fake in-memory IPC from `tests/unit/services/fake-ipc.ts` (`fakeIpc(initial, { unreadable })` records every change set and can fail saves; see `operations.service.test.ts`). Main-process tests in `tests/unit/electron/` use `node:sqlite` directly.
 - `npm run test:e2e`: builds, then runs Playwright against the real Electron app (`tests/e2e/`). `tests/e2e/app.ts` has helpers that:
   - create a temp data folder (`TALLER_DATA_DIR`);

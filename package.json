@@ -22,8 +22,7 @@
     "electron": "ng build --base-href \"./\" && electron . --remote-debugging-port=9222",
     "capturas-ayuda": "ng build --base-href ./ && playwright test --config tests/capturas/playwright.config.ts ayuda && ng build --base-href ./",
     "package": "ng build --base-href ./ && electron-builder --win --x64 --publish never",
-    "dist": "npm run package",
-    "release": "npm test && npm run test:e2e && npm run test:paquete && electron-builder --win --x64 --publish always"
+    "dist": "npm run package"
   },
   "dependencies": {
     "electron-updater": "^6.8.11"

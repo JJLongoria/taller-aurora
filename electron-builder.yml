@@ -2,8 +2,10 @@
 # Ver docs/decisiones/0009-instalador-y-actualizaciones.md y docs/desarrollo.md («Publicar una versión nueva»).
 #
 #   npm run package       instalador en release/ (sin publicar nada)
-#   npm run release       todas las pruebas, instalador y borrador de publicación en GitHub (necesita GH_TOKEN)
 #   npm run test:paquete  instalador en release/ y prueba de la app empaquetada
+#
+# electron-builder no publica nunca (--publish never). Publica GitHub Actions al llegar un cambio a main
+# (.github/workflows/ci.yml, decisión 0010), con el instalador que acaba de probar.
 
 # No cambiar nunca: Windows reconoce la app por él (al actualizar y al desinstalar).
 appId: es.tallerdeaurora.gestion
@@ -53,9 +55,9 @@ nsis:
   # Sin espacios: GitHub los cambia por puntos y el actualizador no encontraría el fichero.
   artifactName: Instalar-El-Taller-de-Aurora-${version}.${ext}
 
-# Las versiones se publican en GitHub Releases (el repositorio es público: la app no necesita contraseña
-# para descargarlas). «draft»: npm run release deja un borrador, y la versión no le llega a nadie
-# hasta que lo publicas tú en GitHub.
+# Dónde busca la app las versiones nuevas (va en resources/app-update.yml): en GitHub Releases. El repositorio
+# es público, así que la app no necesita contraseña para descargarlas.
+# «draft»: si alguien publicara a mano con electron-builder, se quedaría en borrador y no le llegaría a nadie.
 publish:
   provider: github
   owner: JJLongoria

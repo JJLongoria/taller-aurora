@@ -31,4 +31,5 @@ Qué cambia, qué se gana y qué se pierde.
 | [0006](0006-reglas-de-stock-precios-y-ventas.md) | Cómo se calculan el stock, los precios de los materiales y las unidades vendidas | aceptada |
 | [0007](0007-sqlite-como-almacen-de-documentos.md) | SQLite como almacén de documentos con `node:sqlite`, una transacción por operación, movimientos del almacén y ventana aislada | aceptada |
 | [0008](0008-fichas-ventanas-y-ayuda.md) | Fichas que avisan, una ventana cada vez y una ayuda enlazada desde cada pantalla, con capturas hechas solas | aceptada |
-| [0009](0009-instalador-y-actualizaciones.md) | Instalador de Windows de un clic y actualizaciones automáticas desde GitHub, que se instalan al cerrar la app | aceptada |
+| [0009](0009-instalador-y-actualizaciones.md) | Instalador de Windows de un clic y actualizaciones automáticas desde GitHub, que se instalan al cerrar la app | aceptada; publicar, cambiado en 0010 |
+| [0010](0010-integracion-y-publicacion-continuas.md) | Pruebas en cada pull request y publicación automática de cada cambio que llega a `main`, con el número de versión puesto solo | aceptada |
