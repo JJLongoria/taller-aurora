@@ -8,11 +8,43 @@ const storage = require('./electron/storage');
 const { Store } = require('./electron/store');
 const { startUpdates, updatesEnabled } = require('./electron/updates');
 const legacyApp = require('./electron/legacy-app');
+const { createAppLog } = require('./electron/app-log');
+const { showWhenReady, bringToFront } = require('./electron/window');
 // Se carga siempre, aunque solo se use con la app instalada: si faltara en el paquete, la app no arrancaría
 // y lo detectaría la prueba del paquete (tests/paquete/).
 const electronUpdater = require('electron-updater');
 
 const DEBUG = false;
+
+/** Cuándo empezó a arrancar la app, para apuntar en el registro cuánto tarda. */
+const STARTED_AT = Date.now();
+/**
+ * El registro (ver electron/app-log.js): `registro.txt` en la carpeta de datos, donde tu madre ve sus copias,
+ * o en la carpeta interna de la app si esa no se puede usar. Se apunta desde la primera línea.
+ */
+const LOG_FILE_NAME = 'registro.txt';
+const appLog = createAppLog({
+	files: [logFileInDataFolder(), path.join(appPath('userData'), LOG_FILE_NAME)],
+	echo: DEBUG || !app.isPackaged ? (line) => console.log('[taller]', line) : undefined,
+});
+log(`Arrancando El Taller de Aurora ${app.getVersion()} (Electron ${process.versions.electron}) en Windows ${process.getSystemVersion()} ${process.arch}`,
+	{ exe: process.execPath, empaquetada: app.isPackaged });
+
+/** Se está cerrando la app: que la ventana se cierre ya no es un fallo. */
+let quitting = false;
+/** La última vez que se recuperó la ventana tras cerrarse de golpe. */
+let lastRendererRecovery = 0;
+/** El aviso de fallo inesperado sale una sola vez. */
+let unexpectedShown = false;
+
+// Un fallo inesperado del proceso principal: se apunta y se dice (antes salía el aviso en inglés de Electron).
+// Las promesas rechazadas sin recoger solo se apuntan: suelen ser cosas de fondo, como mirar si hay versión nueva.
+process.on('uncaughtException', (error) => reportUnexpected(error));
+process.on('unhandledRejection', (reason) => log('Promesa rechazada sin recoger:', reason));
+
+// Sin aceleración gráfica: la app no la necesita (son listas y formularios), y con tarjetas gráficas o drivers
+// antiguos es lo que más a menudo deja la ventana en negro o sin aparecer.
+app.disableHardwareAcceleration();
 
 const MIN_WIDTH = 1024;
 const MIN_HEIGHT = 640;
@@ -56,19 +88,20 @@ let legacyReport;
 // Con dos ventanas abiertas a la vez, cada una guardaría encima de lo que hace la otra.
 // (Las pruebas usan TALLER_DATA_DIR y abren la app varias veces, una tras otra.)
 if (!process.env.TALLER_DATA_DIR && !app.requestSingleInstanceLock()) {
+	log('Ya estaba abierta: se le avisa para que ponga delante su ventana, y esta se cierra');
 	app.quit();
 } else {
 	app.on('second-instance', () => {
-		if (mainWindow) {
-			if (mainWindow.isMinimized()) mainWindow.restore();
-			mainWindow.focus();
-		}
+		// Si la ventana aún no se veía (tardaba en estar lista), se muestra ya.
+		log(bringToFront(mainWindow) ? 'La han vuelto a abrir: se pone delante la ventana' : 'La han vuelto a abrir mientras todavía arrancaba');
 	});
 	app.whenReady().then(() => {
+		log(`Electron listo (${Date.now() - STARTED_AT} ms)`);
 		try {
 			prepareStorage();
 		} catch (error) {
-			dialog.showErrorBox('El Taller de Aurora', `No se ha podido preparar la carpeta de datos:\n\n${error.message}`);
+			log('No se ha podido preparar la carpeta de datos:', error);
+			dialog.showErrorBox('El Taller de Aurora', `No se ha podido preparar la carpeta de datos:\n\n${error.message}${logHint()}`);
 			app.quit();
 			return;
 		}
@@ -83,6 +116,14 @@ if (!process.env.TALLER_DATA_DIR && !app.requestSingleInstanceLock()) {
 app.on('window-all-closed', () => {
 	app.quit();
 });
+
+app.on('before-quit', () => {
+	quitting = true;
+	log('Cerrando la app');
+});
+
+// La propia ventana, la parte gráfica o la de red: si alguna se cierra de golpe, queda apuntado.
+app.on('child-process-gone', (event, details) => log('Un proceso de la app se ha cerrado de golpe:', details));
 
 app.on('will-quit', () => {
 	// La versión nueva se instala sola justo después de cerrar: antes, una copia de los datos por si acaso.
@@ -104,11 +145,17 @@ function prepareStorage() {
 		appDir: __dirname,
 	});
 	paths = storage.getPaths(root);
+	log('Carpeta de datos:', root);
+	const startedAt = Date.now();
 	store = new Store(paths).open();
 	startup = store.start({ legacyCandidates });
 	if (startup.migration) {
 		log('Datos traídos de', startup.migration.from, startup.migration);
 	}
+	for (const error of startup.errors) {
+		log('Al arrancar:', error);
+	}
+	log(`Datos listos (${Date.now() - startedAt} ms)`, { hayDatos: store.hasData(), copia: startup.autoBackup?.id });
 }
 
 /** Busca versiones nuevas en GitHub; las descarga y las instala al cerrar (ver electron/updates.js). */
@@ -138,6 +185,7 @@ function legacyCandidates() {
 		path.join(path.dirname(process.execPath), 'data'),
 		path.join(process.cwd(), 'data'),
 	];
+	const startedAt = Date.now();
 	// Donde arrancaba la versión antigua según sus accesos directos: puede estar en cualquier carpeta.
 	const places = legacyAppPlaces();
 	if (places) {
@@ -153,6 +201,7 @@ function legacyCandidates() {
 		const bases = ['desktop', 'downloads', 'documents', 'home'].map(appPath);
 		candidates.push(...storage.findDataFolders(bases, { maxDepth: 3 }));
 	}
+	log(`Datos de la versión antigua buscados (${Date.now() - startedAt} ms)`, candidates.filter((dir) => fs.existsSync(dir)));
 	return candidates;
 }
 
@@ -256,12 +305,13 @@ function createWindow() {
 		frame: false,
 	});
 
-	mainWindow.once('ready-to-show', () => {
-		if (process.env.TALLER_NO_MAXIMIZE !== '1') {
-			mainWindow.maximize();
-		}
-		mainWindow.show();
+	log('Ventana creada');
+	showWhenReady(mainWindow, {
+		maximize: process.env.TALLER_NO_MAXIMIZE !== '1',
+		log,
+		elapsed: () => Date.now() - STARTED_AT,
 	});
+	watchWindow(mainWindow);
 	// La app nunca abre otras ventanas ni sale de sus pantallas: los enlaces a internet se abren en el navegador.
 	mainWindow.webContents.setWindowOpenHandler(({ url }) => {
 		openExternalLink(url);
@@ -291,6 +341,81 @@ function createWindow() {
 	}
 }
 
+/**
+ * Apunta lo que le pasa a la ventana; si se cierra de golpe, la vuelve a cargar.
+ * @param {BrowserWindow} win
+ */
+function watchWindow(win) {
+	const contents = win.webContents;
+	contents.on('did-finish-load', () => log('Pantalla cargada'));
+	contents.on('did-fail-load', (event, code, description, url, isMainFrame) => {
+		if (isMainFrame) log('No se ha podido cargar la pantalla:', { code, description, url });
+	});
+	contents.on('preload-error', (event, preloadPath, error) => log('Fallo en preload.js:', error));
+	contents.on('console-message', (event) => {
+		if (event.level === 'error') log('Error en la ventana:', event.message, `(${event.sourceId}:${event.lineNumber})`);
+	});
+	contents.on('render-process-gone', (event, details) => onWindowGone(details));
+	win.on('unresponsive', () => log('La ventana no responde'));
+	win.on('responsive', () => log('La ventana vuelve a responder'));
+}
+
+/**
+ * La ventana se ha cerrado de golpe (se queda en blanco): se vuelve a cargar. Si pasa otra vez enseguida,
+ * se avisa y se cierra la app, para que no se quede una ventana vacía.
+ * @param {Electron.RenderProcessGoneDetails} details
+ */
+function onWindowGone(details) {
+	log('La ventana se ha cerrado de golpe:', details);
+	if (quitting || details.reason === 'clean-exit' || !mainWindow || mainWindow.isDestroyed()) {
+		return;
+	}
+	if (Date.now() - lastRendererRecovery > 60_000) {
+		lastRendererRecovery = Date.now();
+		log('Se vuelve a cargar la ventana');
+		loadApp();
+		return;
+	}
+	dialog.showErrorBox('El Taller de Aurora', 'La ventana de la app se ha cerrado de golpe dos veces seguidas, así que la app se va a cerrar. '
+		+ `Lo que ya habías guardado no se pierde: vuelve a abrirla.${logHint()}`);
+	app.quit();
+}
+
+/** @param {unknown} error */
+function reportUnexpected(error) {
+	log('Fallo inesperado:', error);
+	if (unexpectedShown) {
+		return;
+	}
+	unexpectedShown = true;
+	try {
+		dialog.showErrorBox('El Taller de Aurora', `Algo ha fallado dentro de la app:\n\n${error instanceof Error ? error.message : String(error)}\n\n`
+			+ `Lo que ya habías guardado no se pierde. Si la app no va bien, ciérrala y vuelve a abrirla.${logHint()}`);
+	} catch {
+		// sin ventana de aviso: queda en el registro
+	}
+}
+
+/** Para los avisos de error: dónde está el registro. */
+function logHint() {
+	const file = appLog.file();
+	return file ? `\n\nLo he apuntado en:\n${file}` : '';
+}
+
+/** Dónde va el registro: en la carpeta de datos (la misma cuenta que `prepareStorage`), si se puede saber. */
+function logFileInDataFolder() {
+	try {
+		return path.join(storage.resolveRoot({
+			env: process.env,
+			isPackaged: app.isPackaged,
+			documentsDir: app.getPath('documents'),
+			appDir: __dirname,
+		}), LOG_FILE_NAME);
+	} catch {
+		return '';
+	}
+}
+
 /** @param {string} url */
 function openExternalLink(url) {
 	if (/^https?:\/\//i.test(url)) {
@@ -300,7 +425,9 @@ function openExternalLink(url) {
 
 /** @param {string} [route] pantalla de la app, por ejemplo «/backups» */
 function loadApp(route) {
-	return mainWindow.loadFile(INDEX_HTML, route ? { hash: route } : undefined);
+	// Si una carga se interrumpe (por ejemplo, con otra), no es un fallo: solo se apunta.
+	return mainWindow.loadFile(INDEX_HTML, route ? { hash: route } : undefined)
+		.catch((error) => log('Carga de la pantalla interrumpida:', error.message));
 }
 
 /** Vuelve a cargar la app para que todas las pantallas lean los datos nuevos (tras restaurar o traer datos). */
@@ -308,10 +435,9 @@ function reloadAppSoon(route) {
 	setTimeout(() => loadApp(route), 300);
 }
 
+/** Al registro (y, en desarrollo, a la consola). */
 function log(...args) {
-	if (DEBUG || !app.isPackaged) {
-		console.log('[taller]', ...args);
-	}
+	appLog.write(...args);
 }
 
 /** Sirve las fotos de `datos/imagenes`, y nada más. */

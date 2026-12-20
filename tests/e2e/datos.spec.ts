@@ -224,6 +224,41 @@ test('dice qué versión tiene y avisa cuando hay una nueva descargada', async (
   }
 });
 
+test('apunta en registro.txt cómo arranca, los errores de la ventana y cuándo se cierra', async () => {
+  const log = path.join(sandbox.root, 'registro.txt');
+  const readLog = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : '');
+  const { app, page } = await launchApp(sandbox);
+  try {
+    await expect.poll(readLog).toContain('Ventana mostrada');
+    expect(readLog()).toMatch(/Arrancando El Taller de Aurora \S+ \(Electron \S+\) en Windows/);
+    expect(readLog()).toContain('Datos listos');
+    // Lo que falla dentro de la ventana también queda apuntado.
+    allowAppErrors(/prueba del registro/);
+    await page.evaluate(() => console.error('prueba del registro'));
+    await expect.poll(readLog).toContain('Error en la ventana: prueba del registro');
+  } finally {
+    await app.close();
+  }
+  expect(readLog()).toContain('Cerrando la app');
+});
+
+test('si la ventana se cierra de golpe, se vuelve a cargar sola', async () => {
+  const log = path.join(sandbox.root, 'registro.txt');
+  const { app, page } = await launchApp(sandbox);
+  try {
+    await goTo(page, 'Materiales');
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.forcefullyCrashRenderer());
+
+    await expect.poll(() => fs.readFileSync(log, 'utf8')).toContain('Se vuelve a cargar la ventana');
+    // La app vuelve a estar ahí, con su menú (se mira desde el proceso principal: la ventana es otra).
+    await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents
+      .executeJavaScript('!!document.querySelector("app-header")').catch(() => false))).toBe(true);
+    expect(fs.readFileSync(log, 'utf8')).toMatch(/La ventana se ha cerrado de golpe: .*"reason":"(crashed|killed)"/);
+  } finally {
+    await app.close();
+  }
+});
+
 test('recargar la ventana (Ctrl+R) no la deja en blanco', async () => {
   seedData(sandbox, { 'materials.json': MATERIALS });
   const { app, page } = await launchApp(sandbox);

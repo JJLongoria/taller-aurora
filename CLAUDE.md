@@ -22,10 +22,18 @@ Plans, decisions and status live in `docs/`, written in Spanish. Read `docs/READ
   - `win-unpacked/`.
 
   Only `dependencies` go into the package's `node_modules`, and today that is just `electron-updater`. Angular and everything else the renderer uses is compiled into `dist/`, so they are `devDependencies`. If main needs a new npm module, put it in `dependencies`.
+
+  `build/installer.nsh` (NSIS, included automatically; `docs/decisiones/0013-el-instalador-no-se-queda-colgado.md`) changes the installer and uninstaller only through electron-builder's hook macros:
+  - `customCheckAppRunning` replaces electron-builder's PowerShell/WMI check, which can hang forever (electron-builder #10359), with the bundled `nsProcess` plugin: it closes the app (WM_CLOSE, then kill) and asks in Spanish only if it can't;
+  - the progress window says what each step is doing;
+  - every step is appended, with the time, to `instalacion.txt` (UTF-16) in the data root (`TALLER_DATA_DIR`, else `Documentos\El Taller de Aurora`).
+
+  electron-builder compiles with `-WX`, so a function is defined only in the pass that uses it (`BUILD_UNINSTALLER` is the uninstaller pass). Never add PowerShell or `nsExec` calls to the installer.
 - `npm run test:paquete`: builds the installer and runs `tests/paquete/` against `release/win-unpacked`. It checks:
   - the package contents and `latest.yml`;
   - legacy import from the packaged exe;
-  - a real update download from a local server (`TALLER_ACTUALIZACIONES_DESDE`). The test kills the app instead of closing it, so the update is never installed.
+  - a real update download from a local server (`TALLER_ACTUALIZACIONES_DESDE`). The test kills the app instead of closing it, so the update is never installed;
+  - the real installer (`instalador.spec.ts`), only with `CI` or `TALLER_PROBAR_INSTALADOR=1`. It installs silently into the sandbox (`/D=`), reinstalls with the installed app open (it must close it gracefully), uninstalls, and checks shortcuts, the registry and `instalacion.txt`. It refuses to run if the app is already installed on the machine. Locally it is run against an installer built under another name (`TALLER_INSTALADOR`; the command is in `docs/desarrollo.md`, «Probar el instalador»).
 - **CI/CD** (`.github/workflows/ci.yml`, `docs/decisiones/0010-integracion-y-publicacion-continuas.md`). It runs on `windows-latest`, set to Spain's time zone, and runs `npm test`, `test:e2e` and `test:paquete`. Playwright retries once in CI.
   - On a PR against `main`: tests only.
   - On a push to `main`: the same tests, built with the next version. If they pass, a separate job with `contents: write` publishes that exact installer, its `.blockmap` and `latest.yml` with `gh release create v<version>` (`GITHUB_TOKEN`, no personal token).
@@ -67,6 +75,11 @@ Plans, decisions and status live in `docs/`, written in Spanish. Read `docs/READ
     - copies `data` to `datos/app-antigua/<folder>/` first, then trashes the folder, its shortcuts and broken shortcuts to its exe.
 
     Main runs it 3 s after the window opens, only when packaged and without `TALLER_DATA_DIR`, logging errors only. Its `legacyDataDirs` are also legacy import candidates. `TALLER_VERSION_ANTIGUA_EN=<dir>` (tests only) searches only there and moves things to `<root>/papelera-de-prueba` instead of the Recycle Bin.
+  - `electron/app-log.js` and `electron/window.js`: the app never fails silently (`docs/decisiones/0012-la-app-nunca-falla-en-silencio.md`).
+    - `log()` in main writes to `registro.txt` in the data root (fallback `%APPDATA%\El Taller de Aurora`, rotated to `registro-anterior.txt` past 1 MB) from the first line of `main.js`, and echoes to the console in development. It records versions, timings, window events, renderer `console.error`, `child-process-gone`, `render-process-gone`, updates, the old-app cleanup and quitting.
+    - `showWhenReady` shows the window on `ready-to-show` or after 10 s anyway; `second-instance` calls `bringToFront`, which also shows a hidden window.
+    - A crashed renderer is reloaded once a minute at most; a second crash shows a Spanish dialog and quits. `uncaughtException` shows one Spanish dialog with the log path; `unhandledRejection` is only logged, so a new background promise must not rely on it to surface errors. `loadApp` catches interrupted loads.
+    - Hardware acceleration is disabled. `findDataFolders` stops after 5 s (`maxMs`), because it runs before the window opens.
 - **The window is isolated**: `contextIsolation: true`, `sandbox: true`, `nodeIntegration: false`. `preload.js` exposes only `window.taller.invoke(channel, ...args)` and `window.taller.on(event, listener)` for the events `window-maximized` and `update-ready` (it returns an unsubscribe function). Listeners run outside Angular's zone, so wrap them in `zone.run`. `app/services/ipc.service.ts` wraps it. Never give the renderer a channel that reads or writes a path it chooses.
 - `main.js` exposes these `ipcMain.handle` channels:
   - Window controls: `minimize`, `maximize`, `restore`, `close`, `isMaximized`. Main also sends a `window-maximized` event. The window is frameless (`frame: false`), and `components/title-bar` draws the controls.

@@ -71,7 +71,8 @@ Las etiquetas de los formularios no están enlazadas a sus campos (salvo las cas
 - **App empaquetada** (`tests/paquete/`, `npm run test:paquete`): prueba `release/win-unpacked`, que es lo que copia el instalador. Comprueba:
   - qué lleva el paquete (solo la app y `electron-updater`) y que `latest.yml` es de esta versión;
   - que la app arranca y trae los datos de la versión antigua;
-  - una actualización de verdad: la app, con un servidor local que anuncia la versión 99.0.0 (`TALLER_ACTUALIZACIONES_DESDE`), la busca, la descarga, comprueba que no está dañada y avisa. La prueba cierra la app a la fuerza para que no se instale en tu ordenador.
+  - una actualización de verdad: la app, con un servidor local que anuncia la versión 99.0.0 (`TALLER_ACTUALIZACIONES_DESDE`), la busca, la descarga, comprueba que no está dañada y avisa. La prueba cierra la app a la fuerza para que no se instale en tu ordenador;
+  - el instalador de verdad (`instalador.spec.ts`), solo en GitHub Actions: ver [Probar el instalador](#probar-el-instalador).
 
 ## Hacer el instalador
 
@@ -82,6 +83,36 @@ Las etiquetas de los formularios no están enlazadas a sus campos (salvo las cas
 - `win-unpacked/`: la app sin instalar, que es lo que copia el instalador. Su `El Taller de Aurora.exe` se puede abrir para probar. Ojo: usa `Documentos\El Taller de Aurora` de tu ordenador, como la app instalada, salvo que pongas `TALLER_DATA_DIR`.
 
 La configuración está en `electron-builder.yml` ([decisión 0009](decisiones/0009-instalador-y-actualizaciones.md)). De `node_modules` solo entran las `dependencies` de `package.json` (hoy solo `electron-updater`): Angular y lo demás ya van compilados en `dist/`. Si algún día el proceso principal necesita otro módulo, va en `dependencies`.
+
+Lo que cambiamos del instalador de electron-builder está en `build/installer.nsh`, que electron-builder incluye solo ([decisión 0013](decisiones/0013-el-instalador-no-se-queda-colgado.md)):
+- mira si la app está abierta sin PowerShell, y la cierra;
+- dice en su ventana lo que está haciendo;
+- apunta cada paso en `instalacion.txt`, junto a `registro.txt`.
+
+Está en el lenguaje de NSIS, y electron-builder lo compila con `-WX`: cualquier aviso es un error.
+
+### Probar el instalador
+
+`tests/paquete/instalador.spec.ts` instala de verdad:
+- instala sin ventana;
+- abre la app instalada y vuelve a instalar encima (tiene que cerrarla sola);
+- desinstala;
+- comprueba lo apuntado en `instalacion.txt`.
+
+Escribe en el registro de Windows y pone accesos directos en el Escritorio y en el menú Inicio, que quita al acabar. Por eso `npm run test:paquete` solo la ejecuta en GitHub Actions, y en tu ordenador la salta.
+
+No puedes probarla con el instalador normal: tienes la app instalada, y el instalador la quitaría (la prueba se niega). Hazlo con un instalador con otro nombre, que Windows ve como otra app:
+
+```powershell
+npm run package
+npx electron-builder --win --x64 --publish never -c.appId=es.tallerdeaurora.pruebas "-c.productName=Taller de pruebas" "-c.nsis.shortcutName=Taller de pruebas" -c.extraMetadata.name=taller-pruebas "-c.extraMetadata.productName=Taller de pruebas" -c.directories.output=release/pruebas -c.nsis.artifactName=Instalar-pruebas.exe
+$env:TALLER_PROBAR_INSTALADOR = '1'; $env:TALLER_INSTALADOR = "$PWD\release\pruebas\Instalar-pruebas.exe"
+npx playwright test --config tests/paquete/playwright.config.ts instalador
+```
+
+Si la prueba se corta a medias, puede quedar «Taller de pruebas» instalada: se quita desde Configuración → Aplicaciones, como cualquier otra. Al volver a hacer el instalador normal, `release/pruebas/` se queda: bórrala cuando acabes.
+
+No abras ese instalador con doble clic: al acabar abre la app sin `TALLER_DATA_DIR`, que usaría `Documentos\El Taller de Aurora` de tu ordenador y buscaría la versión antigua por tu disco.
 
 ## Primera instalación en el ordenador de tu madre
 
@@ -174,6 +205,17 @@ En tu ordenador se instala igual que en el suyo, y usa tu `Documentos\El Taller 
 
 ## Si algo va mal
 
+- **La app no se abre** ([decisión 0012](decisiones/0012-la-app-nunca-falla-en-silencio.md)):
+  1. Que reinicie el ordenador y vuelva a probar. Si una app anterior se quedó colgada sin verse, así se cierra.
+  2. Que abra **Documentos → El Taller de Aurora → `registro.txt`** y te lo mande, o míralo tú con **Asistencia rápida** (viene con Windows). Ahí se apunta, con la hora, hasta dónde llegó la app al arrancar: los datos, la ventana, los errores.
+  3. Si no está, mira en `%APPDATA%\El Taller de Aurora\registro.txt` (Windows + R y pegar la ruta): ahí va si no pudo escribir en Documentos.
+  4. Si no hay registro en ninguno de los dos sitios, la app ni siquiera llegó a arrancar: la paró Windows o un antivirus. Mira las notificaciones y la cuarentena del antivirus.
+- **El instalador se queda parado** ([decisión 0013](decisiones/0013-el-instalador-no-se-queda-colgado.md)):
+  1. Si la ventana dice «Copiando la app. Puede tardar unos minutos…», que espere: en un ordenador antiguo, con el antivirus revisándolo todo, la barra puede estar varios minutos quieta en la mitad.
+  2. Si pasa un buen rato (un cuarto de hora), que reinicie el ordenador y vuelva a abrir el instalador. Antes de reiniciar no sirve abrirlo otra vez: mientras el primero siga abierto, el segundo solo lo pone delante.
+  3. Mira **Documentos → El Taller de Aurora → `instalacion.txt`**: cada paso con su hora. La última línea dice dónde se paró, y se ve cuánto tardó cada paso.
+  4. Si no existe, el instalador no llegó ni a empezar: lo paró Windows o un antivirus.
+- **La versión que tiene no se abre y hay un arreglo:** la actualización automática no le llega, porque la busca la propia app. Mándale el instalador nuevo: instalarlo encima conserva sus datos.
 - **Falta algo de la versión antigua:** la carpeta del programa antiguo está en la Papelera (se recupera con clic derecho → Restaurar), y una copia de su carpeta `data` en `Documentos\El Taller de Aurora\datos\app-antigua`. Desde Copias → «Traer los datos de la versión antigua...» se pueden traer otra vez, eligiendo esa carpeta.
 - **No le llega una versión nueva:** que mire en Copias qué versión pone. Si sigue en la antigua, mándale el instalador nuevo: instalarlo encima conserva sus datos.
 - **Una versión nueva estropeó algo:** sube el arreglo a `main` y se publica otra con un número mayor (la app nunca vuelve a una versión anterior). Si estropeó datos, en Copias está la copia «Guardada antes de instalar una versión nueva de la app».

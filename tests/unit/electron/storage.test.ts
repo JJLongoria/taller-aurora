@@ -137,6 +137,18 @@ describe('buscar los datos de la versión antigua', () => {
     expect(storage.findDataFolders([base])).toEqual([]);
   });
 
+  it('deja de buscar cuando se acaba el tiempo (se hace antes de abrir la ventana)', () => {
+    const first = makeLegacy('a', 'antigua');
+    makeLegacy('b', 'antigua');
+    // Cada carpeta que se mira «tarda» un segundo. Se miran por niveles (a, b, a/antigua, b/antigua):
+    // con 3,5 s da tiempo a mirar tres, y la de b no se llega a ver.
+    let clock = 0;
+    const now = () => (clock += 1000);
+
+    expect(storage.findDataFolders([path.join(tmp, 'a'), path.join(tmp, 'b')], { maxMs: 3500, now })).toEqual([first]);
+    expect(storage.findDataFolders([path.join(tmp, 'a'), path.join(tmp, 'b')])).toHaveLength(2);
+  });
+
   it('no falla con carpetas base que no existen', () => {
     expect(storage.findDataFolders([path.join(tmp, 'no-existe'), ''])).toEqual([]);
   });
