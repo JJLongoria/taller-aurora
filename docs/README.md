@@ -4,7 +4,7 @@ Aquí se guardan los planes, las decisiones y el estado del trabajo sobre «El T
 
 ## Dónde estamos
 
-**Fecha:** 19-12-2026
+**Fecha:** 20-12-2026
 **Fase actual:** las cuatro fases del plan están terminadas. La [Fase 4](plan.md#fase-4-actualización-técnica-y-distribución) dejó:
 - Angular 22 (antes 14);
 - un instalador de Windows de un clic;
@@ -16,13 +16,19 @@ Después se añadieron [pruebas y publicación en GitHub](plan.md#pruebas-y-publ
 
 La primera ejecución en GitHub acabó en verde y publicó la **versión 1.0.0** en GitHub Releases, que instalaste en tu ordenador. Después, [clientes con más datos](plan.md#clientes-con-más-datos) se publicó como la **1.0.1**, y la actualización le llegó sola a la 1.0.0: la actualización de verdad está probada.
 
-**En curso:** [quitar la versión antigua](plan.md#quitar-la-versión-antigua), en la rama `delete_old_app` ([decisión 0011](decisiones/0011-quitar-la-version-antigua.md)). Al abrirse, la app busca la versión antigua (la carpeta copiada a mano y su acceso directo). Si sus datos ya se trajeron y no se ha usado después, copia sus datos a `datos\app-antigua`, la manda a la Papelera con sus accesos directos y se lo dice a tu madre. Está hecho y probado; falta fusionarlo.
+[Quitar la versión antigua](plan.md#quitar-la-versión-antigua) ([decisión 0011](decisiones/0011-quitar-la-version-antigua.md)) se publicó como la **1.0.2**. Al abrirse, la app busca la versión antigua, y si sus datos ya se trajeron, la manda a la Papelera con una copia de sus datos.
 
-Lo siguiente es la [entrega](plan.md#entrega): darle a tu madre la app ([cómo](desarrollo.md#primera-instalación-en-el-ordenador-de-tu-madre)).
+**Ya se la has dado a tu madre**, pero en su ordenador (Windows 10) no se abre, y no había forma de saber por qué. No es Node.js: el instalador lleva el suyo dentro. Después la desinstaló, y al volver a instalarla el instalador se quedó parado a mitad de la barra, sin decir nada.
 
-**Todavía no se entrega:** la app se le da a tu madre cuando esté pulida. Lo que no puede fallar es traer los datos de la versión antigua (la carpeta `data/`). Eso lo comprueban las pruebas E2E y las de la app empaquetada, en cada pull request y en cada cambio en `main`. **Desde que la tenga instalada, lo que llegue a `main` le llega a ella.**
+**En curso**, hecho y probado, falta fusionarlo:
+- [La app nunca falla en silencio](plan.md#la-app-nunca-falla-en-silencio) ([decisión 0012](decisiones/0012-la-app-nunca-falla-en-silencio.md)). Lleva un registro (`registro.txt` en la carpeta de datos), la ventana se ve aunque tarde, se recupera sola si se cierra de golpe y funciona sin aceleración gráfica.
+- [El instalador no se queda colgado](plan.md#el-instalador-no-se-queda-colgado) ([decisión 0013](decisiones/0013-el-instalador-no-se-queda-colgado.md)). Mira si la app está abierta sin PowerShell (un fallo conocido de electron-builder lo podía dejar esperando para siempre), dice lo que hace («Copiando la app. Puede tardar unos minutos…») y lo apunta en `instalacion.txt`.
 
-**Tests:** `npm test` (282 unitarios), `npm run test:e2e` (30 de extremo a extremo) y `npm run test:paquete` (4 de la app empaquetada, también una actualización), todos en verde en tu ordenador. Las capturas de la ayuda se rehacen con `npm run capturas-ayuda`. Publicar: lo hace GitHub al llegar un cambio a `main` ([cómo](desarrollo.md#publicar-una-versión-nueva)).
+Después, **mandarle a mano el instalador nuevo**, porque la versión que tiene no se abre y no le llegan las actualizaciones. Que reinicie antes de abrirlo. Si algo vuelve a fallar, `instalacion.txt` y `registro.txt` dirán dónde ([qué mirar](desarrollo.md#si-algo-va-mal)).
+
+Lo que no puede fallar es traer los datos de la versión antigua (la carpeta `data/`). Eso lo comprueban las pruebas E2E y las de la app empaquetada, en cada pull request y en cada cambio en `main`. **Lo que llegue a `main` le llega a ella**, en cuanto la app le funcione.
+
+**Tests:** `npm test` (291 unitarios), `npm run test:e2e` (32 de extremo a extremo) y `npm run test:paquete` (4 de la app empaquetada, también una actualización, y 1 que instala de verdad, solo en GitHub), todos en verde en tu ordenador; la que instala, con un instalador con otro nombre. Las capturas de la ayuda se rehacen con `npm run capturas-ayuda`. Publicar: lo hace GitHub al llegar un cambio a `main` ([cómo](desarrollo.md#publicar-una-versión-nueva)).
 
 ## Documentos
 

@@ -91,6 +91,13 @@ test('la app empaquetada arranca, trae los datos de la versión antigua y dice s
   } finally {
     await app.close();
   }
+  // Y lo ha apuntado todo en el registro, desde la primera línea.
+  const log = fs.readFileSync(path.join(sandbox.root, 'registro.txt'), 'utf8');
+  expect(log).toContain(`Arrancando El Taller de Aurora ${PACKAGE.version}`);
+  expect(log).toContain('"empaquetada":true');
+  expect(log).toContain('Datos traídos de');
+  expect(log).toContain('Ventana mostrada');
+  expect(log).toContain('Cerrando la app');
 });
 
 test('busca la versión nueva, la descarga, comprueba que no está dañada y avisa (sin instalarla)', async () => {

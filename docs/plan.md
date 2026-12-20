@@ -239,6 +239,31 @@ En la rama `delete_old_app` ([decisión 0011](decisiones/0011-quitar-la-version-
 - [x] Al traer los datos la primera vez, también se mira dónde arrancaba la versión antigua según sus accesos directos. Así se encuentran aunque estuviera en una carpeta rara.
 - [x] Tests unitarios (`tests/unit/electron/legacy-app.test.ts`) y una prueba E2E con un acceso directo de verdad, que comprueba todo junto: encuentra la versión antigua, trae sus datos, la quita y avisa.
 
+## La app nunca falla en silencio
+
+En el ordenador de tu madre (Windows 10), la app se instaló pero no se abría, y no había forma de saber por qué ([decisión 0012](decisiones/0012-la-app-nunca-falla-en-silencio.md)). No era Node.js: el instalador lleva el suyo dentro, y se comprobó abriendo la app empaquetada sin Node.js.
+
+- [x] `registro.txt` en la carpeta de datos, desde la primera línea: versiones, carpeta de datos, cuánto tarda cada paso, cuándo se ve la ventana, errores de la ventana y del proceso principal, procesos que se cierran de golpe y cuándo se cierra. Si ahí no se puede, en `%APPDATA%\El Taller de Aurora`. Pasado 1 MB se guarda como `registro-anterior.txt` (`electron/app-log.js`).
+- [x] La ventana se muestra aunque no esté pintada a los 10 segundos. Volver a abrir la app pone delante la ventana, aunque estuviera oculta (`electron/window.js`).
+- [x] Si la ventana se cierra de golpe, se vuelve a cargar sola. Si pasa dos veces seguidas, avisa y se cierra.
+- [x] Un fallo inesperado del proceso principal se le dice en español, con dónde está el registro.
+- [x] La búsqueda de datos antiguos, que se hace antes de abrir la ventana, se para a los 5 segundos.
+- [x] Sin aceleración gráfica: la app no la necesita, y con tarjetas gráficas antiguas es lo que más a menudo deja la ventana sin aparecer.
+- [x] Tests unitarios del registro y de la ventana, y E2E del registro, de los errores de la ventana y de la ventana que se recupera. La prueba de la app empaquetada comprueba que lleva el registro.
+- [ ] Mandarle a mano el instalador nuevo, porque la que tiene no se abre y no le llegan las actualizaciones. Si sigue sin abrirse, mirar con ella `registro.txt` ([desarrollo.md](desarrollo.md#si-algo-va-mal)).
+
+## El instalador no se queda colgado
+
+Tu madre desinstaló la app y, al volver a instalarla, el instalador se quedó parado a mitad de la barra sin decir nada ([decisión 0013](decisiones/0013-el-instalador-no-se-queda-colgado.md)). El de electron-builder tiene dos sitios donde puede pasar eso:
+- mira si la app está abierta con PowerShell, y esa pregunta a veces no vuelve nunca (fallo conocido de electron-builder, #10359);
+- al copiar la app, la barra se queda quieta en la mitad, sin decir nada, hasta que acaba.
+
+- [x] Mirar si la app está abierta sin PowerShell (`nsProcess`, que lee la lista de procesos sin abrir ningún programa) y cerrarla sola: por las buenas, y si no, a la fuerza. Solo si ni así se cierra, se lo dice en español (`build/installer.nsh`).
+- [x] La ventana del instalador dice lo que hace: «Cerrando…», «Copiando la app. Puede tardar unos minutos…», «Creando los accesos directos…», «Abriendo…».
+- [x] `instalacion.txt` en la carpeta de datos, junto a `registro.txt`: cada paso del instalador y del desinstalador, con su hora.
+- [x] Prueba que instala de verdad, vuelve a instalar con la app abierta y desinstala (`tests/paquete/instalador.spec.ts`), en GitHub Actions. En tu ordenador se probó con un instalador con otro nombre, también con la carpeta temporal en nombre corto, como en GitHub.
+- [ ] Al mandarle el instalador nuevo: que reinicie antes (si el instalador viejo sigue colgado, el nuevo solo lo pone delante), y que espere si pone «Copiando la app». Si se vuelve a parar, mirar con ella `instalacion.txt` ([desarrollo.md](desarrollo.md#si-algo-va-mal)).
+
 ## Entrega
 
 - [x] Probar una actualización de verdad en tu ordenador: con la 1.0.0 instalada, fusionar «Clientes con más datos» para que se publique la 1.0.1, y comprobar que llega sola ([desarrollo.md](desarrollo.md#antes-de-dársela-prueba-una-actualización-de-verdad)).

@@ -167,16 +167,20 @@ function findLegacyDataDir(candidates, exclude) {
 /**
  * Busca carpetas llamadas `data` con ficheros de la app dentro de las carpetas base, sin pasar de `maxDepth` niveles.
  * Sirve para encontrar los datos de la versión antigua aunque la nueva se haya puesto en otra carpeta.
+ *
+ * Se hace antes de abrir la ventana, así que tiene un límite de tiempo (`maxMs`): en un ordenador lento,
+ * con muchas carpetas, tu madre no vería nada mientras tanto.
  * @param {string[]} bases por ejemplo Escritorio, Descargas, Documentos y la carpeta del usuario
- * @param {{ maxDepth?: number, maxDirs?: number }} [options]
+ * @param {{ maxDepth?: number, maxDirs?: number, maxMs?: number, now?: () => number }} [options]
  * @returns {string[]}
  */
-function findDataFolders(bases, { maxDepth = 3, maxDirs = 20000 } = {}) {
+function findDataFolders(bases, { maxDepth = 3, maxDirs = 20000, maxMs = 5000, now = Date.now } = {}) {
 	const found = [];
 	const visited = new Set();
+	const deadline = now() + maxMs;
 	/** @type {{ dir: string, depth: number }[]} */
 	const queue = bases.filter(Boolean).map((dir) => ({ dir: path.resolve(dir), depth: 0 }));
-	while (queue.length > 0 && visited.size < maxDirs) {
+	while (queue.length > 0 && visited.size < maxDirs && now() < deadline) {
 		const { dir, depth } = /** @type {{ dir: string, depth: number }} */ (queue.shift());
 		const key = dir.toLowerCase();
 		if (visited.has(key)) continue;
